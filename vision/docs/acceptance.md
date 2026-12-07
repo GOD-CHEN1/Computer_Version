@@ -8,7 +8,7 @@
 | 2 | v1 帧 key 集合的契约断言 | ✅ | `vision/tests/emit-contract.test.mjs`（4 项） |
 | 3 | Node 测试命令与输出 | ✅ 163 项 / 25 文件 | 命令见下，与 CI 的 `vision-node` 使用同一套件 |
 | 4 | 真实 ONNX 异步方案，或明确限制 + 显式失败测试 | **明确限制 + 显式失败** | `vision/tests/onnx-dryrun.test.mjs`（六/七）、`emotion-model.test.mjs`（tracker Promise） |
-| 5 | 10 分钟真实录像的回放指标 | **3/4 达标；归零项已移交** | 真实 10.2 分钟：`vision/docs/samples/metrics-real-10min.md`；P95 264 ms ✅ / 翻转 0.07 ✅ / stop 0 ✅ / 归零 10.4 s ❌ → `docs/open-issues/baseline-drift.md`（负责人待指派） |
+| 5 | 10 分钟真实录像的回放指标 | **3/4 达标；归零项已移交** | 真实 10.2 分钟：`vision/docs/samples/metrics-real-10min.md`；P95 264 ms ✅ / 翻转 0.07 ✅ / stop 0 ✅ / 归零 10.4 s ❌ → [静息基线漂移](open-issues/baseline-drift.md)（负责人待指派） |
 
 ## 1. 视觉契约第 2 版已启用
 
@@ -120,7 +120,7 @@ node vision/tools/replay_metrics.mjs --input vision/recordings/synthetic-10min.j
 - **当前结果**：P95 **10396 ms**（目标 ≤1500 ms），静息地板 0.02、静息强度中位数 0.094
 - **已做的改进**：一次性校准基线 → 滚动静息参考（20 s p20），P95 从 31.9 s 降到 10.4 s
 - **事件侧状态**：悬空 0 / 泄漏 0（状态机是干净的，问题仅在强度归一化口径）
-- **移交文档**：`docs/open-issues/baseline-drift.md`（现象、复现、根因、四个候选方案、验收标准）
+- **移交文档**：[静息基线漂移](open-issues/baseline-drift.md)（现象、复现、根因、四个候选方案、验收标准）
 - **接口**：`createEmotionTracker({ restReferenceProvider })` —— 接手人实现一个函数即可替换，不改核心
 - **负责人**：待指派（建议：训练/基线负责人）
 

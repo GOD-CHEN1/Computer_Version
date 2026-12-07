@@ -143,8 +143,8 @@ attachVision({ video, sessionId, contractVersion, send: (frame) => transport.sen
 **v1 帧只带旧字段**：`toVisionFrame(obs, ctx)` 默认 `contractVersion=1`，
 会裁掉 `regions/asym/intensity/affect/events/blink/gaze/head/emission_status/label_version`
 以及生命周期字段（`phase/start_ms/peak_ms/peak_value/end_ms/duration_ms`）。
-这些字段只在 `contractVersion>=2` 时写入（`vision/tests/emit-contract.test.mjs` 有断言：
-v1 帧字段集合是 `contracts/events.v1.json` 中的 `common + required + optional` 排除 `EXTENDED_KEYS`）。
+这些字段在 `contractVersion >= 2` 时写入。`vision/tests/emit-contract.test.mjs` 校验旧帧的字段集合。
+v1 帧保留 `contracts/events.v1.json` 中 `common + required + optional` 的字段，排除 `EXTENDED_KEYS`。
 
 **跨语言验证**：`make_transport_frames.mjs` 生成旧帧，`make_v2_frames.mjs` 生成扩展帧。
 `test_transport_frames.py` 与 `test_contract_v2_gate.py` 将帧交给 `validate_message` 和
