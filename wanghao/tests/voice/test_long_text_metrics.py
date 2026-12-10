@@ -69,6 +69,109 @@ def test_evaluate_marks_pass_and_check():
     assert m.evaluate(bad)["status"] == "check"
 
 
+def test_evaluate_requires_cer_before_a_full_pass():
+    row = {"f0_drift_max_hz": 5.0, "longest_pause_s": 1.0,
+           "final_level_rel_db_median": -5.0, "cer": 0.03}
+    passed = m.evaluate(row)
+    assert passed["status"] == "pass"
+    assert passed["checks"]["cer"] is True
+
+    noisy = {**row, "cer": 0.2}
+    failed = m.evaluate(noisy)
+    assert failed["status"] == "check"
+    assert failed["checks"]["cer"] is False
+
+
+def test_cer_ignores_punctuation_and_whitespace():
+    assert m.cer("你好，世界。", "你好 世界") == 0.0
+    assert m.cer("你好世界", "你坏世界") == 0.25
+    assert m.cer("你好世界", "") == 1.0
+    assert m.cer("", "你好") is None
+
+
+def test_asr_summary_separates_failed_partial_and_complete():
+    empty = m._asr_summary([], {"asr": "not_run", "reason": "x"}, 0)
+    assert empty["overall"] == "no_rows"
+
+    failed = m._asr_summary([{"cer": None}, {"cer": None}],
+                            {"asr": "ok", "backend": "faster-whisper"}, 2)
+    assert failed["asr"] == "failed"
+    assert failed["overall"] == "incomplete_without_asr"
+
+    partial = m._asr_summary([{"cer": 0.1}, {"cer": None}], {"asr": "ok"}, 1)
+    assert partial["asr"] == "partial"
+    assert partial["overall"] == "incomplete_with_asr_gaps"
+
+    complete = m._asr_summary([{"cer": 0.1}],
+                              {"asr": "ok", "backend": "faster-whisper", "model": "m"}, 0)
+    assert complete["asr"] == "ok"
+    assert complete["overall"] == "complete"
+
+
+def test_resolve_asr_uses_the_first_installed_backend(monkeypatch):
+    monkeypatch.setattr(m, "_asr_available", lambda: ["faster-whisper"])
+    monkeypatch.setattr(m, "load_asr",
+                        lambda name, model, language: (lambda path: "你好，世界。"))
+    transcribe, status = m.resolve_asr("auto")
+    assert transcribe("unused.wav") == "你好，世界。"
+    assert status["asr"] == "ok"
+    assert status["backend"] == "faster-whisper"
+
+
+def test_model_label_hides_absolute_path():
+    assert m._model_label("/Users/someone/models/faster-whisper-large-v3") == "faster-whisper-large-v3"
+    assert m._model_label("large-v3") == "large-v3"
+
+
+def test_resolve_asr_reports_missing_backend(monkeypatch):
+    monkeypatch.setattr(m, "_asr_available", lambda: [])
+    transcribe, status = m.resolve_asr("auto")
+    assert transcribe is None
+    assert status["asr"] == "not_run"
+    assert "安装" in status["reason"]
+
+
+def test_resolve_asr_off_never_touches_imports(monkeypatch):
+    def boom():
+        raise AssertionError("--asr off 不应探测 ASR 后端")
+    monkeypatch.setattr(m, "_asr_available", boom)
+    transcribe, status = m.resolve_asr("off")
+    assert transcribe is None
+    assert status["asr"] == "not_run"
+
+
+def test_report_states_audio_coverage(tmp_path):
+    row = {
+        "text": "A", "voice": "B", "condition": "neutral", "chars": 100,
+        "duration_s": 20.0, "cps": 5.0, "pause_count": 3, "pause_total_s": 2.0,
+        "longest_pause_s": 0.8, "f0_median_hz": 200.0, "f0_drift_max_hz": 4.0,
+        "f0_drift_max_st": 0.3, "final_level_rel_db_median": -5.0,
+        "cer": 0.02,
+        "evaluation": {"status": "check", "checks": {
+            "f0_drift": True, "longest_pause": False,
+            "final_level": True, "cer": False}},
+    }
+    payload = {
+        "generated_at": "2026-12-10T00:00:00", "engine": "test", "gap_ms": 250.0,
+        "texts": [{"id": "A", "title": "标题", "style": "叙事"}], "conditions": ["neutral"],
+        "status": {"asr": "ok", "backend": "faster-whisper", "model": "large-v3"},
+        "coverage": {"requested": 12, "rendered": 1,
+                     "skipped_missing_audio": [{"key": "B_calm_B", "reason": "段落 WAV 不全"}]},
+        "errors": [], "rows": [row],
+        "summary": [{"voice": "B", "condition": "neutral", "n": 1, "cps": 5.0,
+                     "pause_count": 3, "longest_pause_s": 0.8, "f0_median_hz": 200.0,
+                     "f0_drift_max_hz": 4.0, "final_level_rel_db_median": -5.0,
+                     "cer_mean": 0.02, "cer_n": 1}],
+    }
+    path = tmp_path / "report.md"
+    m.write_report(path, payload)
+    text = path.read_text(encoding="utf-8")
+    assert "覆盖：1/12 个组合" in text
+    assert "缺段落 WAV 未跑：B_calm_B" in text
+    assert "| 2.0% |" in text
+    assert "| 停顿、CER |" in text
+
+
 def test_aggregate_adds_gap_between_paragraphs():
     paragraphs = [
         {"duration_s": 10.0, "chars": 50, "pause_count": 3, "pause_total_s": 2.0,
