@@ -193,7 +193,9 @@
   - 段内 F0 中位数漂移 ≤15 Hz；
   - 无 >2.5 s 异常停顿；
   - 句末能量不低于段中位 −12 dB。
-- 产出：`reports/voice-longtext-2026-12-09/{metrics.json,report.md}`；脚本 `wanghao/tools/voice/long_text_eval.py`，单元测试 `wanghao/tests/voice/test_long_text_metrics.py`。本机没有 ASR，CER 记为 `not_run`，不伪造。
+- 产出：`reports/voice-longtext-2026-12-09/{metrics.json,report.md}`；脚本 `wanghao/tools/voice/long_text_eval.py`，单元测试 `wanghao/tests/voice/test_long_text_metrics.py`。
+- CER：脚本用 `--asr auto` 依次探测 faster-whisper / openai-whisper / mlx-whisper，对现成拼接 WAV 转写；CER = 字符级编辑距离 / 参考字数（忽略标点与空白）。本机 2026-12-10 用 faster-whisper large-v3（CTranslate2，ModelScope `keepitsimple/faster-whisper-large-v3`）跑通；没有可用 ASR 时仍明确记 `not_run`，不伪造。
+- 2026-12-10 结果（18/18 组合）：默认红红 B 六条全过（CER 0.3%–2.9%，F0 漂移 ≤13.5 Hz，最长停顿 ≤1.11 s）；小U 13 四条过，两条 F0 漂移 17.7/21.2 Hz（1.42/1.72 半音）；小卡 01 六条 CER 5.2%–10.7%，中性版 A、C 各有一处 3.2–3.7 s 数字静音，calm 无长静音。CER 依赖 ASR 本身，不能直接等同听感；01 的一致偏高需人工抽听后再定验收结论。
 
 ### T2 情绪感知（主观，受控）
 

@@ -9,26 +9,32 @@
   python3 wanghao/tools/voice/long_text_eval.py --limit 1          # 冒烟
   python3 wanghao/tools/voice/long_text_eval.py --resume           # 全量
   python3 wanghao/tools/voice/long_text_eval.py --analyse-only     # 只重算指标
+  python3 wanghao/tools/voice/long_text_eval.py --analyse-only --only-existing \\
+      --asr auto --asr-model /path/to/ct2-model                   # 用现成 WAV 补 CER
+
+ASR 默认 auto：依次尝试 faster-whisper、openai-whisper、mlx-whisper；装了哪个
+就用哪个。没有安装时 CER 明确记为 not_run，不伪造数值。--asr-model 可传模型名
+或本地目录（faster-whisper 的 CTranslate2 目录、whisper 的 .pt、mlx 的 HF 目录）。
 
 输出（默认 reports/voice-longtext-2026-12-09/）：
   audio/<text>/<voice>_<condition>_p<N>.wav   逐段
   audio/<text>/<voice>_<condition>.wav        拼接（段间 250 ms）
   metrics.json                                逐段 + 汇总
   report.md                                   人读报告
-
-没有安装 ASR 时，CER 明确记为 not_run，不伪造数值。
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib
 import json
 import math
 import re
 import subprocess
 import sys
 import time
+import unicodedata
 import wave
 from datetime import datetime
 from pathlib import Path
@@ -53,6 +59,15 @@ MIN_PAUSE_MS = 120.0
 MERGE_PAUSE_MS = 80.0
 SILENCE_ABS_DB = -45.0
 SILENCE_REL_DB = 40.0
+CER_LIMIT = 0.05
+
+#: 依次尝试的 Whisper 实现；名字用 pip 包名，import 时把 - 换成 _。
+ASR_BACKENDS = ("faster-whisper", "whisper", "mlx-whisper")
+ASR_DEFAULT_MODELS = {
+    "faster-whisper": "large-v3",
+    "whisper": "large-v3",
+    "mlx-whisper": "mlx-community/whisper-large-v3-turbo",
+}
 
 
 # ---------------------------------------------------------------- 读写与分帧
@@ -407,17 +422,128 @@ def _median(values: list[float]) -> float | None:
     return float(np.median(values)) if values else None
 
 
-def evaluate(row: dict) -> dict:
+def evaluate(row: dict, cer_limit: float = CER_LIMIT) -> dict:
+    cer_value = row.get("cer")
     checks = {
         "f0_drift": (row.get("f0_drift_max_hz") is not None
                      and row["f0_drift_max_hz"] <= F0_DRIFT_LIMIT_HZ),
         "longest_pause": row.get("longest_pause_s", 0.0) <= LONGEST_PAUSE_LIMIT_S,
         "final_level": (row.get("final_level_rel_db_median") is not None
                         and row["final_level_rel_db_median"] >= FINAL_LEVEL_MIN_DB),
-        "cer": None,  # 本机没有 ASR，明确留空
+        "cer": None if cer_value is None else cer_value <= cer_limit,
     }
     ok = all(v for v in checks.values() if v is not None)
-    return {"checks": checks, "status": "pass_without_asr" if ok else "check"}
+    if checks["cer"] is None:
+        return {"checks": checks, "status": "pass_without_asr" if ok else "check"}
+    return {"checks": checks, "status": "pass" if ok else "check"}
+
+
+def _cer_text(text: str) -> str:
+    """只保留可用于字错率对齐的字符；标点、空白和符号不参与 CER。"""
+    text = unicodedata.normalize("NFKC", text or "").lower()
+    return "".join(ch for ch in text if CJK.match(ch) or ch.isalnum())
+
+
+def cer(reference: str, hypothesis: str) -> float | None:
+    """字符级 CER = 编辑距离 / 参考字数；空参考返回 None。"""
+    ref = _cer_text(reference)
+    hyp = _cer_text(hypothesis)
+    if not ref:
+        return None
+    if not hyp:
+        return 1.0
+    previous = list(range(len(hyp) + 1))
+    for i, rc in enumerate(ref, 1):
+        current = [i]
+        for j, hc in enumerate(hyp, 1):
+            current.append(min(
+                previous[j] + 1,            # 删除
+                current[j - 1] + 1,         # 插入
+                previous[j - 1] + (rc != hc),  # 替换/匹配
+            ))
+        previous = current
+    return previous[-1] / len(ref)
+
+
+def _asr_available() -> list[str]:
+    available = []
+    for name in ASR_BACKENDS:
+        try:
+            importlib.import_module(name.replace("-", "_"))
+        except Exception:
+            continue
+        available.append(name)
+    return available
+
+
+def _model_label(model: str) -> str:
+    """报告里只写模型名/目录名，不把个人绝对路径带进可共享的报告。"""
+    path = Path(model) if model else None
+    if path is not None and (path.is_absolute() or path.exists()):
+        return path.name
+    return model
+
+
+def load_asr(name: str, model: str, language: str = "zh"):
+    """加载一个 Whisper 后端，返回 ``transcribe(wav_path) -> str``。"""
+    model = model or ASR_DEFAULT_MODELS[name]
+    if name == "faster-whisper":
+        from faster_whisper import WhisperModel
+        try:
+            # CPU 上 int8 比 float32 快数倍，精度对 CER 的影响远小于 5% 阈值。
+            engine = WhisperModel(model, device="auto", compute_type="auto")
+        except Exception:
+            engine = WhisperModel(model, device="auto", compute_type="default")
+
+        def transcribe(path: Path) -> str:
+            segments, _info = engine.transcribe(
+                str(path), language=language, beam_size=5, vad_filter=False)
+            return "".join(segment.text for segment in segments)
+        return transcribe
+    if name == "whisper":
+        import whisper
+        engine = whisper.load_model(model)
+
+        def transcribe(path: Path) -> str:
+            return whisper.transcribe(engine, str(path), language=language)["text"]
+        return transcribe
+    if name == "mlx-whisper":
+        import mlx_whisper
+
+        def transcribe(path: Path) -> str:
+            return mlx_whisper.transcribe(
+                str(path), path_or_hf_repo=model, language=language)["text"]
+        return transcribe
+    raise ValueError(f"未知 ASR 后端：{name}")
+
+
+def resolve_asr(requested: str, model: str = "", language: str = "zh"):
+    """返回 ``(transcribe 或 None, status dict)``。
+
+    auto 只尝试已安装的实现；任何一个加载成功就使用它。加载失败（例如模型
+    未下载）会写进 status，不会让整个报告失败。
+    """
+    if requested == "off":
+        return None, {"asr": "not_run", "reason": "--asr off：本轮只算几何指标"}
+    names = _asr_available() if requested == "auto" else [requested]
+    if not names:
+        return None, {
+            "asr": "not_run",
+            "reason": ("未导入 faster-whisper / whisper / mlx-whisper；"
+                       "安装任一实现后重跑 --analyse-only 即可"),
+        }
+    errors = []
+    for name in names:
+        try:
+            transcribe = load_asr(name, model, language)
+        except Exception as exc:  # 模型缺失、CUDA/依赖问题等
+            errors.append(f"{name}: {exc}")
+            continue
+        return transcribe, {
+            "asr": "ok", "backend": name,
+            "model": _model_label(model or ASR_DEFAULT_MODELS[name]),
+        }
+    return None, {"asr": "not_run", "reason": "ASR 加载失败：" + "；".join(errors)}
 
 
 def _fmt(value, digits: int = 2) -> str:
@@ -428,8 +554,36 @@ def _fmt(value, digits: int = 2) -> str:
     return str(value)
 
 
+def _fmt_pct(value) -> str:
+    return "—" if value is None else f"{value * 100:.1f}%"
+
+
+CHECK_LABELS = {"f0_drift": "F0", "longest_pause": "停顿",
+                "final_level": "句末", "cer": "CER"}
+
+
+def _failed_checks(row: dict) -> str:
+    checks = (row.get("evaluation") or {}).get("checks") or {}
+    failed = [CHECK_LABELS.get(key, key) for key, ok in checks.items() if ok is False]
+    return "、".join(failed) or "—"
+
+
 def write_report(path: Path, payload: dict) -> None:
     rows = payload["rows"]
+    status = payload.get("status", {})
+    coverage = payload.get("coverage") or {}
+    requested = coverage.get("requested")
+    skipped_keys = [item["key"] for item in coverage.get("skipped_missing_audio", [])]
+    with_cer = [row for row in rows if row.get("cer") is not None]
+    if status.get("asr") == "ok" and rows and len(with_cer) == len(rows):
+        asr_note = (f"CER 由 {status.get('backend')}（{status.get('model')}）识别整段拼接音频后计算，"
+                    f"阈值 ≤ {CER_LIMIT:.0%}。")
+    elif with_cer:
+        asr_note = (f"CER 只覆盖 {len(with_cer)}/{len(rows)} 条（{status.get('backend', 'ASR')}）；"
+                    "其余条目没有识别结果，不能按整项通过处理。")
+    else:
+        asr_note = (f"CER 未运行（{status.get('reason', '没有可用的 ASR')}），"
+                    "所以报告只覆盖时长、停顿、F0 和句末能量。")
     lines = [
         "# T1 长文本韵律稳定性报告",
         "",
@@ -437,15 +591,19 @@ def write_report(path: Path, payload: dict) -> None:
         f"- 引擎：{payload['engine']}",
         f"- 材料：{', '.join(p['id'] + ' ' + p['title'] for p in payload['texts'])}",
         f"- 条件：{', '.join(payload['conditions'])}；段间拼接 {payload['gap_ms']:.0f} ms",
+        f"- ASR：{payload['status'].get('backend') or '—'}"
+        f"{' / ' + payload['status']['model'] if payload['status'].get('model') else ''}",
         f"- 渲染数：{len(rows)}；错误：{len(payload['errors'])}",
+        (f"- 覆盖：{len(rows)}/{requested} 个组合"
+         + (f"（缺段落 WAV 未跑：{', '.join(skipped_keys)}）" if skipped_keys else "")
+         if requested else f"- 覆盖：{len(rows)} 个组合"),
         "",
-        "> 这是工程稳定性测试，不是心理适当性测试。CER 未运行（本机没有 ASR），"
-        "所以报告只覆盖时长、停顿、F0 和句末能量。",
+        f"> 这是工程稳定性测试，不是心理适当性测试。{asr_note}",
         "",
         "## 逐条结果",
         "",
-        "| 文本 | 音色 | 条件 | 字数 | 总长 s | 字/秒 | 停顿数 | 停顿 s | 最长 s | F0 中位 Hz | F0 漂移 Hz | F0 漂移 st | 句末 250ms/段中位 dB | 判定 |",
-        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+        "| 文本 | 音色 | 条件 | 字数 | 总长 s | 字/秒 | 停顿数 | 停顿 s | 最长 s | F0 中位 Hz | F0 漂移 Hz | F0 漂移 st | 句末 250ms/段中位 dB | CER | 判定 | 未过项 |",
+        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|",
     ]
     for row in rows:
         lines.append(
@@ -454,20 +612,25 @@ def write_report(path: Path, payload: dict) -> None:
             f"| {_fmt(row['pause_total_s'], 1)} | {_fmt(row['longest_pause_s'], 2)} "
             f"| {_fmt(row['f0_median_hz'], 0)} | {_fmt(row['f0_drift_max_hz'], 1)} "
             f"| {_fmt(row['f0_drift_max_st'], 2)} "
-            f"| {_fmt(row['final_level_rel_db_median'], 1)} | {row['evaluation']['status']} |")
+            f"| {_fmt(row['final_level_rel_db_median'], 1)} "
+            f"| {_fmt_pct(row.get('cer'))} | {row['evaluation']['status']} "
+            f"| {_failed_checks(row)} |")
     lines += [
         "",
         "## 按音色/条件汇总",
         "",
-        "| 音色 | 条件 | 条数 | 字/秒 | 停顿/条 | 最长停顿 s | F0 中位 Hz | F0 漂移 Hz | 句末/段中位 dB |",
-        "|---|---|---:|---:|---:|---:|---:|---:|---:|",
+        "| 音色 | 条件 | 条数 | 字/秒 | 停顿/条 | 最长停顿 s | F0 中位 Hz | F0 漂移 Hz | 句末/段中位 dB | CER 均值 | CER 条数 |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for s in payload["summary"]:
         lines.append(
             f"| {s['voice']} | {s['condition']} | {s['n']} | {_fmt(s['cps'])} "
             f"| {_fmt(s['pause_count'])} | {_fmt(s['longest_pause_s'], 2)} "
             f"| {_fmt(s['f0_median_hz'], 0)} | {_fmt(s['f0_drift_max_hz'], 1)} "
-            f"| {_fmt(s['final_level_rel_db_median'], 1)} |")
+            f"| {_fmt(s['final_level_rel_db_median'], 1)} "
+            f"| {_fmt_pct(s.get('cer_mean'))} | {s.get('cer_n', 0)} |")
+    cer_line = (f"- CER ≤ {CER_LIMIT:.0%}（{status.get('backend')} 识别；专名、口音和同音字可能带来误判）"
+                if with_cer else "- CER ≤ 5%：本轮未运行，见 metrics.json 的 `status.asr`")
     lines += [
         "",
         "## 判定线（建议值，尚未用真人数据校准）",
@@ -475,14 +638,16 @@ def write_report(path: Path, payload: dict) -> None:
         f"- 段内 F0 中位漂移 ≤ {F0_DRIFT_LIMIT_HZ:.0f} Hz（同时报半音，避免高低音色不公平）",
         f"- 无 > {LONGEST_PAUSE_LIMIT_S:.1f} s 的异常停顿",
         f"- 句末 250 ms 中位电平不低于段内有声帧中位 {FINAL_LEVEL_MIN_DB:.0f} dB",
-        "- CER ≤ 5%：本机未运行（无 ASR），见 metrics.json 的 `status.asr`",
+        cer_line,
         "",
         "## 已知局限",
         "",
         "- 长文本是受控朗读/独白，不等于真实对话；不能据此判断共情或支持感。",
         "- 段落之间是客户端拼接，段间静音不计入停顿指标；跨段 F0 只作参考。",
         "- 句末指标按能量段近似，遇到段内长停顿会把一句切成两段。",
-        "- 判定为 `pass_without_asr` 只表示几何指标过线；缺少 CER 时不等于整项通过。",
+        ("- CER 依赖 ASR 自身的准确率；报告未做逐字人工校对，验收前应抽听关键段落。"
+         if with_cer else
+         "- 判定为 `pass_without_asr` 只表示几何指标过线；缺少 CER 时不等于整项通过。"),
     ]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -506,6 +671,26 @@ def _clean(value):
     return value
 
 
+def _asr_summary(rows: list[dict], asr_status: dict, asr_errors: int) -> dict:
+    """把加载状态和逐条结果合并成报告顶层的 status。"""
+    status = dict(asr_status)
+    with_cer = sum(1 for row in rows if row.get("cer") is not None)
+    status.update({"rows": len(rows), "rows_with_cer": with_cer, "errors": asr_errors})
+    if not rows:
+        status["overall"] = "no_rows"
+    elif with_cer == 0:
+        if status.get("asr") == "ok":
+            status["asr"] = "failed"
+        status["overall"] = "incomplete_without_asr"
+    elif with_cer < len(rows):
+        status["asr"] = "partial"
+        status["overall"] = "incomplete_with_asr_gaps"
+    else:
+        status["asr"] = "ok"
+        status["overall"] = "complete"
+    return status
+
+
 # ---------------------------------------------------------------- 主流程
 
 def main() -> int:
@@ -519,6 +704,13 @@ def main() -> int:
     ap.add_argument("--limit", type=int, default=0, help="只跑前 N 个 文本×音色×条件")
     ap.add_argument("--resume", action="store_true", help="已有 wav 就跳过合成")
     ap.add_argument("--analyse-only", action="store_true", help="不合成，只重算指标")
+    ap.add_argument("--only-existing", action="store_true",
+                    help="跳过段落 WAV 不全的组合，不报错（配合 --analyse-only）")
+    ap.add_argument("--asr", choices=("auto", "off") + ASR_BACKENDS, default="auto",
+                    help="auto：用已安装的 Whisper 实现；off：不算 CER")
+    ap.add_argument("--asr-model", default="",
+                    help="模型名或本地目录；空值用各后端默认")
+    ap.add_argument("--asr-language", default="zh", help="Whisper 语言，默认 zh")
     args = ap.parse_args()
 
     data = json.loads(args.cases.read_text(encoding="utf-8"))
@@ -535,7 +727,13 @@ def main() -> int:
 
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
-    rows, errors = [], []
+    asr, asr_status = resolve_asr(args.asr, args.asr_model, args.asr_language)
+    if asr is None:
+        print(f"ASR: 未运行（{asr_status.get('reason')}）", flush=True)
+    else:
+        print(f"ASR: {asr_status['backend']} / {asr_status['model']}", flush=True)
+    rows, errors, skipped = [], [], []
+    asr_errors = 0
     index = 0
     for text, voice, condition in combos:
         index += 1
@@ -543,25 +741,44 @@ def main() -> int:
         print(f"[{index}/{len(combos)}] {key}  "
               f"({len(text['paragraphs'])} 段, {sum(len(CJK.findall(p)) for p in text['paragraphs'])} 字)",
               flush=True)
-        paragraphs, paragraph_paths = [], []
+        paragraph_paths = [
+            out / "audio" / text["id"] / f"{key}_p{pi}.wav"
+            for pi in range(1, len(text["paragraphs"]) + 1)
+        ]
+        combined = out / "audio" / text["id"] / f"{key}.wav"
+        if args.only_existing and not all(p.exists() for p in paragraph_paths):
+            print("    = 跳过：段落 WAV 不全", flush=True)
+            skipped.append({"key": key, "reason": "段落 WAV 不全"})
+            continue
+        paragraphs = []
         try:
             for pi, paragraph in enumerate(text["paragraphs"], start=1):
-                dst = out / "audio" / text["id"] / f"{key}_p{pi}.wav"
+                dst = paragraph_paths[pi - 1]
                 if args.analyse_only or (args.resume and dst.exists() and dst.stat().st_size > 44):
                     if not dst.exists():
                         raise FileNotFoundError(f"缺少 {dst}，不能 --analyse-only/--resume")
                     print(f"    = 复用 {dst.name}", flush=True)
                 else:
                     synthesize_paragraph(paragraph, voice, condition, dst)
-                paragraph_paths.append(dst)
                 paragraphs.append(analyse_paragraph(dst, paragraph))
-            combined = out / "audio" / text["id"] / f"{key}.wav"
-            if not combined.exists() or not args.resume:
+            # --analyse-only 要测的是现成拼接音频，不能悄悄重建覆盖它。
+            if not combined.exists() or (not args.resume and not args.analyse_only):
                 build_combined(paragraph_paths, combined, args.gap_ms)
             row = aggregate(paragraphs, args.gap_ms)
             row.update({"text": text["id"], "title": text["title"],
                         "style": text["style"], "voice": voice,
-                        "condition": condition, "file": str(combined.relative_to(out))})
+                        "condition": condition, "file": str(combined.relative_to(out)),
+                        "cer": None, "asr_text": None})
+            if asr is not None:
+                try:
+                    hypothesis = asr(combined)
+                    row["asr_text"] = hypothesis
+                    row["cer"] = cer("".join(text["paragraphs"]), hypothesis)
+                    print(f"    ASR: CER {_fmt_pct(row['cer'])}", flush=True)
+                except Exception as exc:
+                    row["asr_error"] = str(exc)
+                    asr_errors += 1
+                    print(f"    ASR 失败: {exc}", flush=True)
             row["evaluation"] = evaluate(row)
             rows.append(row)
             print(f"    → {row['duration_s']:.1f}s, {row['cps']:.2f} 字/秒, "
@@ -587,6 +804,10 @@ def main() -> int:
                                         if r["f0_drift_max_hz"] is not None), default=None),
                 "final_level_rel_db_median": _median([r["final_level_rel_db_median"] for r in group
                                                       if r["final_level_rel_db_median"] is not None]),
+                "cer_mean": float(np.mean([r["cer"] for r in group
+                                           if r.get("cer") is not None]))
+                if any(r.get("cer") is not None for r in group) else None,
+                "cer_n": sum(1 for r in group if r.get("cer") is not None),
             })
 
     payload = {
@@ -600,14 +821,17 @@ def main() -> int:
             "final_level_min_db": FINAL_LEVEL_MIN_DB,
             "pause_min_ms": MIN_PAUSE_MS,
             "pause_merge_ms": MERGE_PAUSE_MS,
+            "cer_max": CER_LIMIT,
         },
         "texts": [{"id": t["id"], "title": t["title"], "style": t["style"],
                    "sha256": hashlib.sha256(
                        json.dumps(t, ensure_ascii=False, sort_keys=True).encode("utf-8")
                    ).hexdigest()[:16]} for t in texts],
         "conditions": conditions,
-        "status": {"asr": "not_run", "reason": "本机未安装 faster-whisper / whisper",
-                   "overall": "incomplete_without_asr"},
+        "status": {**_asr_summary(rows, asr_status, asr_errors),
+                   "coverage": f"{len(rows)}/{len(combos)}"},
+        "coverage": {"requested": len(combos), "rendered": len(rows),
+                     "skipped_missing_audio": skipped},
         "rows": rows,
         "summary": summary,
         "errors": errors,
