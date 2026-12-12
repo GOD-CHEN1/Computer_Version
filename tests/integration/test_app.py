@@ -256,41 +256,6 @@ def test_cancel_drops_late_reply(app, origin, monkeypatch):
         release.set()
 
 
-def test_memory_http_lifecycle_and_isolation(app):
-    a, b = app.test_client(), app.test_client()
-    assert a.get("/api/memories").status_code == 401
-    a.get("/")
-    b.get("/")
-    with a.session_transaction() as cookie:
-        user_id = cookie["user_id"]
-    ctx = {"user_id": user_id, "session_id": "S1", "turn_id": "R1", "input_id": "I1"}
-    service.record_source(ctx, "语速慢一点")
-    draft = service.apply_memory(user_id, {
-        "op": "propose", "request_id": "draft-1", "session_id": "S1", "source_turn_id": "R1",
-        "kind": "preference", "text": "语速慢一点",
-    })
-    path = "/api/memory-drafts/" + draft["draft_id"] + "/confirm"
-    origin = {"Origin": "http://localhost"}
-    assert a.post(path, json={}).status_code == 403
-    assert b.post(path, headers=origin, json={}).status_code == 404
-    created = a.post(path, headers=origin, json={})
-    assert created.status_code == 201
-    assert a.post(path, headers=origin, json={}).status_code == 200
-    assert a.get("/api/memories").json == {"items": [created.json]}
-    assert b.get("/api/memories").json == {"items": []}
-
-    item = "/api/memories/" + created.json["memory_id"]
-    edit = {"text": "语速正常一点", "revision": 1}
-    assert b.patch(item, headers=origin, json=edit).status_code == 404
-    updated = a.patch(item, headers=origin, json=edit)
-    assert updated.status_code == 200
-    assert updated.json["revision"] == 2
-    assert a.patch(item, headers=origin, json=edit).status_code == 409
-    deleted = a.delete(item, headers=origin)
-    assert deleted.status_code == 204 and not deleted.data
-    assert a.get("/api/memories").json == {"items": []}
-
-
 def test_archive_http_and_websocket_lifecycle(app, origin, caplog):
     owner, outsider = app.test_client(), app.test_client()
     for browser in (owner, outsider):
@@ -363,6 +328,41 @@ def test_archive_http_and_websocket_lifecycle(app, origin, caplog):
     assert any(f"session_id={sid} turn_id={first['turn_id']}" in line
                and first["sentence_id"] in line for line in audit)
     assert all("答辩" not in line and "用药" not in line for line in audit)
+
+
+def test_memory_http_lifecycle_and_isolation(app):
+    a, b = app.test_client(), app.test_client()
+    assert a.get("/api/memories").status_code == 401
+    a.get("/")
+    b.get("/")
+    with a.session_transaction() as cookie:
+        user_id = cookie["user_id"]
+    ctx = {"user_id": user_id, "session_id": "S1", "turn_id": "R1", "input_id": "I1"}
+    service.record_source(ctx, "语速慢一点")
+    draft = service.apply_memory(user_id, {
+        "op": "propose", "request_id": "draft-1", "session_id": "S1", "source_turn_id": "R1",
+        "kind": "preference", "text": "语速慢一点",
+    })
+    path = "/api/memory-drafts/" + draft["draft_id"] + "/confirm"
+    origin = {"Origin": "http://localhost"}
+    assert a.post(path, json={}).status_code == 403
+    assert b.post(path, headers=origin, json={}).status_code == 404
+    created = a.post(path, headers=origin, json={})
+    assert created.status_code == 201
+    assert a.post(path, headers=origin, json={}).status_code == 200
+    assert a.get("/api/memories").json == {"items": [created.json]}
+    assert b.get("/api/memories").json == {"items": []}
+
+    item = "/api/memories/" + created.json["memory_id"]
+    edit = {"text": "语速正常一点", "revision": 1}
+    assert b.patch(item, headers=origin, json=edit).status_code == 404
+    updated = a.patch(item, headers=origin, json=edit)
+    assert updated.status_code == 200
+    assert updated.json["revision"] == 2
+    assert a.patch(item, headers=origin, json=edit).status_code == 409
+    deleted = a.delete(item, headers=origin)
+    assert deleted.status_code == 204 and not deleted.data
+    assert a.get("/api/memories").json == {"items": []}
 
 
 def test_voice_interrupt_and_text_fallback(app, origin, media):
