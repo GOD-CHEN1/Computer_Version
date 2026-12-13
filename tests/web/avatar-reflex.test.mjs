@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildTrend } from "../../web/avatar-preview/affect-trend.mjs";
-import { audienceStatus, createReflex, mapAffectToExpression } from "../../web/avatar-preview/reflex.mjs";
+import { audienceCaption, audienceStatus, createReflex, mapAffectToExpression } from "../../web/avatar-preview/reflex.mjs";
 import { createTeacherTimeline } from "../../web/avatar-preview/teacher-timeline.mjs";
 
 test("trend captions never leak percentages or emotion words", () => {
@@ -51,6 +51,14 @@ test("local reflex drives blink, nod and mirrored gaze, and records paint latenc
   assert.equal(latencies.length, 1);
   assert.equal(latencies[0].ms, 80);
   assert.equal(mapAffectToExpression({ valence: 0.5, arousal: 0.6 }), "relief");
+});
+
+test("an interrupted reply never replays the opening subtitle", () => {
+  const opening = "今天想从什么开始聊？";
+  assert.equal(audienceCaption({ state: "ready", turn: null }, opening), opening);
+  assert.equal(audienceCaption({ state: "interrupted", turn: "a", caption: "" }, opening), "已停止回复。");
+  assert.equal(audienceCaption({ state: "preparing", turn: "b", caption: "" }, opening), "等待字幕");
+  assert.equal(audienceCaption({ state: "speaking", turn: "b", caption: "下一句" }, opening), "下一句");
 });
 
 test("audience status contains no scores, jargon or emotion words", () => {

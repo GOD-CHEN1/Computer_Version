@@ -15,6 +15,13 @@ export function mapAffectToExpression(affect) {
   return null;
 }
 
+export function audienceCaption({ caption, state, turn }, opening) {
+  if (state === "interrupted") return "已停止回复。";
+  if (caption) return caption;
+  if (!turn && state === "ready" && opening) return opening;
+  return "等待字幕";
+}
+
 export function audienceStatus({ state }) {
   const states = {
     ready: "准备开聊", listening: "我在听", waiting: "留白一会儿", preparing: "想一想",

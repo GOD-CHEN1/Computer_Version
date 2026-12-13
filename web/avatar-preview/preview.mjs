@@ -7,7 +7,7 @@ import { createUserClient } from "./user-ui.mjs";
 import { createVisionPanel } from "./vision-panel.mjs";
 import { mount as mountSession } from "./live-session.mjs";
 import { createMouthRenderer } from "./mouth-renderer.mjs";
-import { audienceStatus, composeAvatarPose, createReflex } from "./reflex.mjs";
+import { audienceCaption, audienceStatus, composeAvatarPose, createReflex } from "./reflex.mjs";
 import { bindInspector } from "./inspector.mjs";
 
 const manifestUrl = new URL("/assets/avatar/manifest.json", location.href);
@@ -396,7 +396,9 @@ function render() {
     ? audienceStatus(pose)
     : [labels.state[pose.state], labels.expression[pose.expression], labels.scene[pose.scene]].join(" · ");
   if (stageStatus.textContent !== statusText) stageStatus.textContent = statusText;
-  const subtitle = displayed.caption || (liveMode && characterOpening) || "等待字幕";
+  const subtitle = liveMode
+    ? audienceCaption(displayed, characterOpening)
+    : displayed.caption || "等待字幕";
   if (caption.textContent !== subtitle) caption.textContent = subtitle;
   notice.hidden = !displayed.notice;
   if (notice.textContent !== displayed.notice) notice.textContent = displayed.notice;
