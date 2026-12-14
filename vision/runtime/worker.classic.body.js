@@ -14,6 +14,9 @@
 var visionLandmarker = null;
 var visionPipeline = null;
 var visionEmotion = null;
+// 会话级聚合（P0-1）：只累计计数，不保存原始帧
+var visionWindow = null;
+var lastVisionStateAt = -Infinity;
 var visionScheduler = null;
 var visionGovernor = null;
 var visionProbe = null;
@@ -94,6 +97,9 @@ async function visionInit(config) {
   // 若校准在表情模块创建之前就已产出（极短窗口），补一次
   if (visionEmotion && visionPipeline.baseline) visionEmotion.setBaseline(visionPipeline.baseline);
   // 分时调度（与主线程同一套语义）：正常每帧全跑，超预算才丢姿态/手势
+  visionWindow = config.visionState
+    ? createSessionWindow(config.visionStateWindows || { shortMs: 2000, midMs: 12000, longMs: 60000 })
+    : null;
   visionScheduler = createFrameScheduler({ schedule: config.schedule });
   visionGovernor = createBudgetGovernor({
     budgetMs: config.budgetMs || (1000 / Math.max(6, config.fps || 12)) * 1.3,
@@ -189,6 +195,25 @@ self.onmessage = async function (event) {
           head: head,
           plan: plan,
         });
+        // 会话聚合：每帧喂一次摘要所需的原始计数（不保留帧）
+        if (visionWindow) {
+          var gazeX = gaze && Number.isFinite(gaze.gazeX) ? gaze.gazeX : null;
+          visionWindow.push(toAggregateSample({
+            tMs,
+            face,
+            quality: snapshot.quality,
+            snapshot,
+            model,
+            gazeX,
+            gazeSource: model && model.gaze ? model.gaze.source : null,
+          }));
+          // 帧循环里没有 config（那是 init 的局部变量），这里必须用 visionConfig
+          var interval = (visionConfig && visionConfig.visionStateIntervalMs) || 1000;
+          if (tMs - lastVisionStateAt >= interval) {
+            lastVisionStateAt = tMs;
+            self.postMessage({ type: "visionState", summary: visionWindow.summary(tMs) });
+          }
+        }
         // 弱证据不发 model_result（labels 必须非空；未知结果不触发分类反馈）
         // 12 Hz 过程量回传：页面录制基线报告需要（只在页面传了 onEmotion 时才开）
         if (model && visionConfig && visionConfig.stateStream) {
@@ -203,7 +228,7 @@ self.onmessage = async function (event) {
           };
           var extended = [
             "regions", "asym", "intensity", "affect", "events", "blink", "gaze", "head",
-            "emission_status", "label_version", "source",
+            "emission_status", "label_version", "source", "baseline_frames",
           ];
           for (var i = 0; i < extended.length; i++) {
             if (model[extended[i]] !== undefined) payload[extended[i]] = model[extended[i]];

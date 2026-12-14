@@ -260,7 +260,43 @@ function eyeGaze(landmarks) {
     }
   }
 
+  // 实测：虹膜不可靠时 gazeX 会饱和在 ±1（12-04 录像 100% 帧都是 1.000）。
+  // 这种值不能当"用户一直没看屏幕"，按契约"无虹膜时 gaze=null，不编造"处理。
+  if (Math.abs(gazeX) >= 0.98) return null;
   return { gazeX: round3(gazeX), gazeY: gazeY === null ? null : round3(gazeY) };
+}
+
+/**
+ * 用 blendshape 的 eyeLook* 估算视线方向（虹膜不可用时的回退）。
+ *
+ * MediaPipe 的虹膜点在不 refine 的情况下可能全是 0（实测 gazeX 饱和在 ±1），
+ * 而 eyeLookOut/In/Up/Down 是模型直接输出的注视方向证据，量级稳定。
+ *
+ * 约定：gazeX > 0 表示看向用户自身的左侧（与 eyeLookOutLeft 一致），
+ * 只用于"是否在屏"这类弱判断，不做精确角度。
+ */
+function gazeFromBlendshapes(map) {
+  if (!map || typeof map !== "object") return null;
+  const outL = map.eyeLookOutLeft ?? 0;
+  const inL = map.eyeLookInLeft ?? 0;
+  const outR = map.eyeLookOutRight ?? 0;
+  const inR = map.eyeLookInRight ?? 0;
+  const upL = map.eyeLookUpLeft ?? 0;
+  const upR = map.eyeLookUpRight ?? 0;
+  const downL = map.eyeLookDownLeft ?? 0;
+  const downR = map.eyeLookDownRight ?? 0;
+  const any = outL + inL + outR + inR + upL + upR + downL + downR;
+  if (any <= 0) return null;
+  // 两只眼睛看向同一侧时，一只 out、另一只 in
+  const horizontal = (outL + inR) / 2 - (inL + outR) / 2;
+  const vertical = (upL + upR) / 2 - (downL + downR) / 2;
+  // 与虹膜一致：饱和值不可信（实测真机导出里出现过常驻 ±1），按不可用处理
+  if (Math.abs(horizontal) >= 0.98) return null;
+  return {
+    gazeX: clamp(horizontal, -1, 1),
+    gazeY: clamp(vertical, -1, 1),
+    source: "blendshape",
+  };
 }
 
 /**
@@ -727,6 +763,237 @@ function round3(value) {
 }
 
 /**
+ * 会话级聚合（12 秒观测窗口的另一半：短/中/长三窗）。
+ *
+ * 对应《组内工作要求更新-2026-12-09》§2.6 与《long-dialogue-division-review》§5.4 P0-1：
+ * 视觉侧只给**摘要**，不给原始帧、关键点或逐帧序列。
+ *
+ * 输出字段（供 `ctx['vision_state']` 消费）：
+ *   engagement, affect_trend, presence_ratio, gaze_on_ratio, mouth_active_ratio,
+ *   head_turn_ratio, blink_count, blink_rate_per_min, blink_last_ms,
+ *   confidence, source:'vision-aggregate-v1', updated_at,
+ *   presence_at, motion_at
+ *
+ * 设计约束：
+ * - 固定环形缓冲，10 分钟内存不增长（不 push 到无限数组）；
+ * - 只累计计数/时间戳，不保存人脸点、图像或 52 维原值；
+ * - 视觉摘要**不得**包含"结束/打断"这类控制字段，避免视觉单独触发结束。
+ */
+
+const DEFAULT_SOURCE = "vision-aggregate-v1";
+
+/**
+ * @param {{shortMs?:number, midMs?:number, longMs?:number, expectedIntervalMs?:number}} [options]
+ */
+function createSessionWindow({
+  shortMs = 2000,
+  midMs = 12000,
+  longMs = 60000,
+  expectedIntervalMs = 83,
+} = {}) {
+  // 环形缓冲容量：按最长窗口 + 20% 余量；超出后覆盖最旧样本，内存恒定。
+  const capacity = Math.max(32, Math.ceil((longMs / expectedIntervalMs) * 1.2));
+  const samples = new Array(capacity).fill(null);
+  let cursor = 0;
+  let count = 0;
+
+  let presenceAt = null;
+  let motionAt = null;
+  let blinkAt = null;
+
+  function push(sample) {
+    if (!sample || !Number.isFinite(sample.t_ms)) return;
+    const frame = {
+      t: sample.t_ms,
+      face: Boolean(sample.facePresent),
+      good: sample.quality === "good",
+      unavailable: sample.quality === "unavailable",
+      gazeOn: sample.gazeOn === true,
+      // 没有脸就没有可信的视线：即使调用方给了 gazeOn 也不计入
+      gazeKnown: sample.facePresent === true && sample.gazeOn !== null && sample.gazeOn !== undefined,
+      gazeSource: sample.gazeSource ?? null,
+      gazeX: Number.isFinite(sample.gazeX) ? sample.gazeX : null,
+      mouth: sample.mouthActive === true,
+      headTurned: sample.headTurned === true,
+  blinkActive: sample.blinkActive === true,
+      valence: Number.isFinite(sample.affect?.valence) ? sample.affect.valence : null,
+    };
+    samples[cursor] = frame;
+    cursor = (cursor + 1) % capacity;
+    count = Math.min(count + 1, capacity);
+
+    // presence：有人脸且质量不是 unavailable 就刷新。
+    // 之前要求 quality=good，结果"转头超过 turnedYaw"被判 low 时在场直接掉 0，
+    // 与验收要求"转头不清空在场"冲突（见 2026-12-11 六场景数据）。
+    // 人确实在画面里 → 算在场；数据能不能用于判断由 quality 比例单独体现。
+    if (frame.face && !frame.unavailable) presenceAt = frame.t;
+    // 动作：嘴部活动或转头都算（presence 不受转头影响，只由 face+good 决定）
+    if (frame.mouth || frame.headTurned) motionAt = frame.t;
+    // 眨眼：只在 0→1 的上升沿计数，避免一次闭眼被多帧重复统计
+    const prev = count > 1 ? samples[(cursor - 1 + capacity) % capacity] : null;
+    if (frame.blinkActive && (!prev || !prev.blinkActive)) blinkAt = frame.t;
+  }
+
+  function recent(t, windowMs) {
+    const start = t - windowMs;
+    const out = [];
+    for (let i = 0; i < count; i += 1) {
+      const frame = samples[(cursor - 1 - i + capacity) % capacity];
+      if (!frame || frame.t < start) break;
+      out.push(frame);
+    }
+    return out;
+  }
+
+  function ratio(list, predicate, denominator = list.length) {
+    if (!list.length || denominator === 0) return 0;
+    return list.filter(predicate).length / denominator;
+  }
+
+  function meanValence(list) {
+    const values = list.map((f) => f.valence).filter((v) => v !== null);
+    if (!values.length) return null;
+    return values.reduce((a, b) => a + b, 0) / values.length;
+  }
+
+  /**
+   * @param {number} [tNow] 当前时刻；不传用最后一条样本
+   */
+  function summary(tNow = null, { presenceTtlMs = 1500 } = {}) {
+    if (!count) {
+      return {
+        engagement: 0,
+        affect_trend: "unknown",
+        presence_ratio: 0,
+        gaze_on_ratio: 0,
+        mouth_active_ratio: 0,
+        head_turn_ratio: 0,
+        blink_count: 0,
+        blink_rate_per_min: 0,
+        blink_last_ms: null,
+        confidence: 0,
+        source: DEFAULT_SOURCE,
+        updated_at: tNow ?? 0,
+        presence_at: presenceAt,
+        motion_at: motionAt,
+        blink_last_ms: null,
+        frames: 0,
+      };
+    }
+    const last = samples[(cursor - 1 + capacity) % capacity];
+    const t = tNow ?? last.t;
+    const long = recent(t, longMs);
+    const mid = recent(t, midMs);
+    const short = recent(t, shortMs);
+
+    // 窗口内眨眼次数：按时间顺序数 blinkActive 的 0→1 边沿
+    const countBlinks = (list) => {
+      let n = 0;
+      let prevBlink = false;
+      for (const f of list) {
+        if (f.blinkActive && !prevBlink) n += 1;
+        prevBlink = f.blinkActive;
+      }
+      return n;
+    };
+    const stats = (list) => {
+      const known = list.filter((f) => f.gazeKnown);
+      return {
+        presence_ratio: round3Agg(ratio(list, (f) => f.face && !f.unavailable)),
+        quality_good_ratio: round3Agg(ratio(list, (f) => f.good)),
+        quality_low_ratio: round3Agg(ratio(list, (f) => f.face && !f.good && !f.unavailable)),
+        quality_unavailable_ratio: round3Agg(ratio(list, (f) => f.unavailable)),
+        gaze_on_ratio: round3Agg(ratio(known, (f) => f.gazeOn, Math.max(1, known.length))),
+        mouth_active_ratio: round3Agg(ratio(list, (f) => f.mouth)),
+        head_turn_ratio: round3Agg(ratio(list.filter((f) => f.face), (f) => f.headTurned)),
+        blink_count: countBlinks(list),
+        blink_rate_per_min: round3Agg(countBlinks(list) / (midMs / 60000)),
+        frames: list.length,
+      };
+    };
+    const windows = { short: stats(short), mid: stats(mid), long: stats(long) };
+
+    // presence 过期：超过 presenceTtlMs 没有刷新 → 人已经不在（关镜/离镜）。
+    // 这样"关镜后 1.5 s 内归零"在摘要里直接可验，不必等窗口把旧帧挤出去。
+    const presenceStale = presenceAt === null || t - presenceAt > presenceTtlMs;
+    const presence = presenceStale ? 0 : ratio(mid, (f) => f.face && !f.unavailable);
+    // 原始 gazeX 中位数：用于校准 on_screen 阈值（摘要不暴露逐帧值）
+    const gazeXs = mid.map((f) => f.gazeX).filter((v) => v !== null).sort((a, b) => a - b);
+    const gazeXMedian = gazeXs.length ? gazeXs[Math.floor(gazeXs.length / 2)] : null;
+    const gazeSources = mid.map((f) => f.gazeSource).filter(Boolean);
+    const gaze_source = gazeSources.length ? gazeSources[gazeSources.length - 1] : null;
+    const gazeKnown = mid.filter((f) => f.gazeKnown);
+    const gazeOn = ratio(gazeKnown, (f) => f.gazeOn, Math.max(1, gazeKnown.length));
+    const mouthActive = ratio(mid, (f) => f.mouth);
+    const goodRatio = ratio(mid, (f) => f.good);
+
+    // 参与度：在场为主，视线上屏与嘴部活动为辅（权重写死并可测）
+    const engagement = 0.5 * presence + 0.3 * gazeOn + 0.2 * mouthActive;
+
+    // 情绪走向：短窗均值 vs 长窗均值
+    const vs = meanValence(short);
+    const vl = meanValence(long);
+    let trend = "unknown";
+    if (vs !== null && vl !== null) {
+      const delta = vs - vl;
+      trend = delta > 0.1 ? "rising" : delta < -0.1 ? "falling" : "stable";
+    }
+
+    return {
+      engagement: round3Agg(engagement),
+      affect_trend: trend,
+      presence_ratio: round3Agg(presence),
+      presence_stale: presenceStale,
+      quality: {
+        good_ratio: windows.mid.quality_good_ratio,
+        low_ratio: windows.mid.quality_low_ratio,
+        unavailable_ratio: windows.mid.quality_unavailable_ratio,
+      },
+      gaze_on_ratio: round3Agg(gazeOn),
+      gaze_source,
+      gaze_x_median: gazeXMedian === null ? null : round3Agg(gazeXMedian),
+      mouth_active_ratio: round3Agg(mouthActive),
+      head_turn_ratio: ratio(mid.filter((f) => f.face), (f) => f.headTurned),
+      blink_count: countBlinks(mid),
+      blink_rate_per_min: round3Agg(countBlinks(mid) / (midMs / 60000)),
+      blink_last_ms: blinkAt,
+      confidence: round3Agg(Math.min(1, goodRatio * Math.min(1, mid.length / 30))),
+      source: DEFAULT_SOURCE,
+      updated_at: t,
+      presence_at: presenceAt,
+      motion_at: motionAt,
+      frames: { short: short.length, mid: mid.length, long: long.length },
+      windows,
+    };
+  }
+
+  function reset() {
+    samples.fill(null);
+    cursor = 0;
+    count = 0;
+    presenceAt = null;
+    motionAt = null;
+    blinkAt = null;
+  }
+
+  return {
+    push,
+    summary,
+    reset,
+    get size() {
+      return count;
+    },
+    get capacity() {
+      return capacity;
+    },
+  };
+}
+
+function round3Agg(value) {
+  return Math.round(value * 1000) / 1000;
+}
+
+/**
  * 面部动作特征：52 维 blendshape → 区域聚合 / 左右差 / 强度。
  *
  * 对应 FR1（文档《一周技术路线与验收方案》§0.3）：
@@ -1075,7 +1342,25 @@ function createEventDetector({ thresholds = {} } = {}) {
     return events;
   }
 
-  return { update, reset, activeKinds: () => Array.from(active.keys()) };
+  /**
+   * 低质量 / 关镜时强制收尾：把仍在进行的事件按 phase=end 发出，并标注原因。
+   * 不这样做的话，事件会挂着直到 MAX_ACTIVE_MS，服务端会看到人已离开但事件没结束。
+   */
+  function flush(t_ms, reason = "quality_lost") {
+    const events = [];
+    for (const [kind, current] of active) {
+      if (current.announced) {
+        const duration = t_ms - current.start_ms;
+        events.push(stripInternal({
+          ...current, state: "end", end_ms: t_ms, duration_ms: duration, reason,
+        }));
+      }
+      active.delete(kind);
+    }
+    return events;
+  }
+
+  return { update, reset, flush, activeKinds: () => Array.from(active.keys()) };
 }
 
 function round3(value) {
@@ -1086,6 +1371,38 @@ function round3(value) {
 function stripInternal(event) {
   const { announced, ...rest } = event;
   return rest;
+}
+/**
+ * 把一帧的运行时状态压成聚合窗口的输入样本。
+ *
+ * 主线程（index.js）与 Worker（worker.classic.body.js）必须用**同一份**构造逻辑，
+ * 否则两个路径的摘要会悄悄不一致（历史上 Worker 少了 blink/gaze 来源，导致
+ * blink_count 恒为 0）。改这里即可同时影响两边。
+ */
+function toAggregateSample({
+  tMs,
+  face,
+  quality,
+  snapshot,
+  model,
+  gazeX = null,
+  gazeSource = null,
+}) {
+  const finiteGaze = Number.isFinite(gazeX) ? gazeX : null;
+  return {
+    t_ms: tMs,
+    facePresent: Boolean(face),
+    quality,
+    // 视线是否在屏：|gazeX| ≤ 0.35 视为看屏幕；没有虹膜数据时 null（不编造）
+    gazeOn: finiteGaze === null ? null : Math.abs(finiteGaze) <= 0.35,
+    mouthActive: Boolean(snapshot?.mouthActive),
+    // 眨眼看 blendshape level，>=0.5 记一次"闭眼帧"；上升沿由聚合窗口计数
+    blinkActive: ((model?.blink?.level ?? 0) >= 0.5),
+    gazeSource: gazeSource ?? model?.gaze?.source ?? null,
+    gazeX: finiteGaze,
+    headTurned: Boolean(snapshot?.headTurned),
+    affect: model?.affect ?? null,
+  };
 }
 
 /**
@@ -1588,6 +1905,8 @@ const EMOTION_LABEL_IDS = [
   "anger", "disgust", "fear", "contempt",
 ];
 
+const round3Field = (value) => Math.round(value * 1000) / 1000;
+
 const avg = (map, ...keys) => keys.reduce((sum, key) => sum + (map[key] ?? 0), 0) / keys.length;
 
 /** 52 维原值保留三位小数，避免 JSONL 录制文件过大 */
@@ -1682,6 +2001,10 @@ function createEmotionTracker({
   onClassifierError = null,
   /** 异步标签回来得太晚（超过这个毫秒数）就不再用，避免贴旧标签 */
   lateMaxAgeMs = 400,
+  /** 排队事件的最大滞留时间：超过就丢弃，不把几秒前的事件当现在 */
+  pendingMaxAgeMs = 400,
+  /** 质量心跳间隔（毫秒）：低质持续时按 1 Hz 报一次 quality+原因 */
+  qualityHeartbeatMs = 1000,
 } = {}) {
   const active = classifier ?? {
     modelVersion: EMOTION_MODEL_VERSION,
@@ -1709,6 +2032,17 @@ function createEmotionTracker({
   // 异步推理：请求在途时记下时间戳；回来后先存 lateLabels，下一帧再落库
   let pendingRequest = null;
   let lateLabels = null;
+
+  // P0-3 结构化字段的时序累计（只留计数与时间戳，不留坐标/帧）
+  let mouthActiveAt = null;
+  let lastBlinkAt = null;
+  const blinkTimes = []; // 最近 60 s 的眨眼时刻（固定上限，超出即 shift）
+  let gazeOffSince = null;
+  let gazeOffMs = 0;
+  // P0-4：质量心跳
+  let lastQuality = null;
+  let lastQualityAt = -Infinity;
+  let lastQualityReasons = [];
 
 
   /** 把分类器输出（数组或 Promise 的结果）换算成排序后的标签；顺带更新 EMA 平滑 */
@@ -1749,6 +2083,14 @@ function createEmotionTracker({
     pendingEvents = [];
     pendingRequest = null;
     lateLabels = null;
+    mouthActiveAt = null;
+    lastBlinkAt = null;
+    blinkTimes.length = 0;
+    gazeOffSince = null;
+    gazeOffMs = 0;
+    lastQuality = null;
+    lastQualityAt = -Infinity;
+    lastQualityReasons = [];
   }
 
   /**
@@ -1764,6 +2106,15 @@ function createEmotionTracker({
   function update(faceBlendshapes, t_ms, quality = "good", extras = {}) {
     // 只有完全不可用（没脸/没数据）才不产出；low 仍要给过程量与证据，
     // 否则低光或轻微偏头会让页面录制与基线报告整段空白
+    // ---- P0-4：质量心跳与低质收尾 ----
+    // 质量变差（low/unavailable）时，不能把进行中的事件挂在 ACTIVE 状态：
+    // 强制按 phase=end + reason=quality_lost 收尾，并复位手势。
+    if (quality !== "good") {
+      const flushed = detector ? detector.flush(t_ms, "quality_lost") : [];
+      gestures?.reset();
+      for (const event of flushed) pendingEvents.push({ ...event, _queuedAt: t_ms });
+    }
+
     if (quality === "unavailable") return null;
 
     const map = blendshapeMap(faceBlendshapes);
@@ -1782,7 +2133,9 @@ function createEmotionTracker({
     const labelDue = quality === "good" && t_ms - lastEmit >= intervalMs;
     if (!stateDue && !labelDue) {
       // 这一帧不发状态，但已检测到的事件（尤其是 end）必须排队，否则状态机会卡住
-      if (fired.length || gestured.length) pendingEvents.push(...fired, ...gestured);
+      if (fired.length || gestured.length) {
+        for (const event of [...fired, ...gestured]) pendingEvents.push({ ...event, _queuedAt: t_ms });
+      }
       return null;
     }
 
@@ -1831,6 +2184,72 @@ function createEmotionTracker({
       ? restReferenceProvider({ history: restHistory, regions: regionsNow, now: t_ms })
       : rollingRestReference(restHistory, { windowMs: 20000, quantile: 0.2, now: t_ms });
 
+    // ---- P0-3：gaze / head / mouth / blink 结构化字段 ----
+    // 只输出摘要型字段（是否在屏、累计离屏时长、嘴部活动与静默时长、眨眼频率），
+    // 不输出虹膜/关键点坐标；没有虹膜数据时 gaze 为 null，不编造。
+    // 优先用虹膜算出的 gaze；它饱和/缺失时退回 blendshape 的 eyeLook*
+    let gazeSource = extras.gaze ?? null;
+    if (!gazeSource) gazeSource = gazeFromBlendshapes(map);
+    const gazeX = gazeSource?.gazeX;
+    let gaze = null;
+    if (Number.isFinite(gazeX)) {
+      const onScreen = Math.abs(gazeX) <= 0.35;
+      if (onScreen) {
+        gazeOffSince = null;
+        gazeOffMs = 0;
+      } else if (gazeOffSince === null) {
+        gazeOffSince = t_ms;
+      }
+      if (gazeOffSince !== null) gazeOffMs = t_ms - gazeOffSince;
+      gaze = {
+        gazeX,
+        gazeY: Number.isFinite(gazeSource?.gazeY) ? gazeSource.gazeY : null,
+        source: gazeSource?.source ?? "iris",
+        on_screen: onScreen,
+        off_ms: Math.round(gazeOffMs),
+      };
+    }
+
+    const head = extras.head
+      ? { yaw: extras.head.yaw ?? 0, pitch: extras.head.pitch ?? 0, roll: extras.head.roll ?? 0 }
+      : null;
+
+    const mouthLevel = clamp01(mouthActivity(map));
+    const mouthActiveNow = mouthLevel >= 0.09; // 与 signals 的 mouthOn 保持一致
+    if (mouthActiveNow) mouthActiveAt = t_ms;
+    const mouth = {
+      active: mouthActiveNow,
+      // 嘴部"闭合比例"：活动越低越接近 1（只作弱线索，不做表情结论）
+      closed_ratio: round3Field(clamp01(1 - mouthLevel)),
+      silent_ms: mouthActiveAt === null ? Math.round(t_ms) : Math.round(t_ms - mouthActiveAt),
+    };
+
+    const blinkNow = blinkStats(map);
+    if (blinkNow.level >= 0.5 && (lastBlinkAt === null || t_ms - lastBlinkAt > 150)) {
+      lastBlinkAt = t_ms;
+      blinkTimes.push(t_ms);
+    }
+    while (blinkTimes.length && t_ms - blinkTimes[0] > 60000) blinkTimes.shift();
+    const blink = {
+      ...blinkNow,
+      // 最近 60 s 的眨眼次数（≈ 次/分钟）
+      rate: blinkTimes.length,
+      last_ms: lastBlinkAt === null ? null : Math.round(lastBlinkAt),
+    };
+
+    // 质量心跳：质量变化或每 qualityHeartbeatMs 报一次（供页面/服务端判断"还在不在看"）
+    const qualityChanged = quality !== lastQuality;
+    if (qualityChanged || t_ms - lastQualityAt >= qualityHeartbeatMs) {
+      lastQuality = quality;
+      lastQualityAt = t_ms;
+      lastQualityReasons = extras.qualityReasons ?? lastQualityReasons;
+    }
+    const qualityHeartbeat = {
+      quality,
+      reasons: lastQualityReasons,
+      at: Math.round(lastQualityAt),
+    };
+
     const affectResult = affect ? estimateAffect(map) : null;
     // 注入了分类器但没有预测结果、也没有事件、连 blendshape 都没有 → 没有任何可报的东西
     if (!sorted && !fired.length && !hasMap) return null;
@@ -1868,7 +2287,7 @@ function createEmotionTracker({
       values: roundMap(map),
       asym: asymmetry(map),
       intensity: intensity(map, restReference ?? baseline?.regions ?? baselineRegions),
-      blink: blinkStats(map),
+      blink,
       // FR2：动作直算的效价/唤醒 + 与标签的一致性（只报告矛盾，不互相修正）
       affect: affectResult
         ? {
@@ -1880,12 +2299,19 @@ function createEmotionTracker({
         }
         : undefined,
       events: (() => {
-        const all = [...pendingEvents, ...fired, ...gestured];
+        const queued = pendingEvents
+          .filter((event) => t_ms - (event._queuedAt ?? t_ms) <= pendingMaxAgeMs)
+          .map(({ _queuedAt, ...event }) => event);
+        const fresh = [...fired, ...gestured].map((event) => event);
         pendingEvents = [];
+        const all = [...queued, ...fresh];
         return all.length ? all : undefined;
       })(),
-      gaze: extras.gaze ?? undefined,
-      head: extras.head ?? undefined,
+      // 内存态用 null 表示"本次没有可用数据"；组帧时 null 会被跳过（见 emit.js）
+      gaze,
+      head,
+      mouth,
+      quality_heartbeat: qualityHeartbeat,
     };
   }
 
@@ -2194,6 +2620,9 @@ function createBudgetGovernor({ budgetMs = 90, degradeAfter = 6, recoverAfter = 
 var visionLandmarker = null;
 var visionPipeline = null;
 var visionEmotion = null;
+// 会话级聚合（P0-1）：只累计计数，不保存原始帧
+var visionWindow = null;
+var lastVisionStateAt = -Infinity;
 var visionScheduler = null;
 var visionGovernor = null;
 var visionProbe = null;
@@ -2274,6 +2703,9 @@ async function visionInit(config) {
   // 若校准在表情模块创建之前就已产出（极短窗口），补一次
   if (visionEmotion && visionPipeline.baseline) visionEmotion.setBaseline(visionPipeline.baseline);
   // 分时调度（与主线程同一套语义）：正常每帧全跑，超预算才丢姿态/手势
+  visionWindow = config.visionState
+    ? createSessionWindow(config.visionStateWindows || { shortMs: 2000, midMs: 12000, longMs: 60000 })
+    : null;
   visionScheduler = createFrameScheduler({ schedule: config.schedule });
   visionGovernor = createBudgetGovernor({
     budgetMs: config.budgetMs || (1000 / Math.max(6, config.fps || 12)) * 1.3,
@@ -2369,6 +2801,25 @@ self.onmessage = async function (event) {
           head: head,
           plan: plan,
         });
+        // 会话聚合：每帧喂一次摘要所需的原始计数（不保留帧）
+        if (visionWindow) {
+          var gazeX = gaze && Number.isFinite(gaze.gazeX) ? gaze.gazeX : null;
+          visionWindow.push(toAggregateSample({
+            tMs,
+            face,
+            quality: snapshot.quality,
+            snapshot,
+            model,
+            gazeX,
+            gazeSource: model && model.gaze ? model.gaze.source : null,
+          }));
+          // 帧循环里没有 config（那是 init 的局部变量），这里必须用 visionConfig
+          var interval = (visionConfig && visionConfig.visionStateIntervalMs) || 1000;
+          if (tMs - lastVisionStateAt >= interval) {
+            lastVisionStateAt = tMs;
+            self.postMessage({ type: "visionState", summary: visionWindow.summary(tMs) });
+          }
+        }
         // 弱证据不发 model_result（labels 必须非空；未知结果不触发分类反馈）
         // 12 Hz 过程量回传：页面录制基线报告需要（只在页面传了 onEmotion 时才开）
         if (model && visionConfig && visionConfig.stateStream) {
@@ -2383,7 +2834,7 @@ self.onmessage = async function (event) {
           };
           var extended = [
             "regions", "asym", "intensity", "affect", "events", "blink", "gaze", "head",
-            "emission_status", "label_version", "source",
+            "emission_status", "label_version", "source", "baseline_frames",
           ];
           for (var i = 0; i < extended.length; i++) {
             if (model[extended[i]] !== undefined) payload[extended[i]] = model[extended[i]];

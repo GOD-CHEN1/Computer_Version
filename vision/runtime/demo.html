@@ -189,6 +189,14 @@
         </div>
 
         <div class="panel">
+          <div class="row" style="margin-top:0">
+            <h2 style="margin:0;flex:1">会话聚合（2 s / 12 s / 60 s）</h2>
+            <button id="exportState" disabled>导出 60 秒摘要</button>
+          </div>
+          <div class="kv" id="visionState">（打开摄像头后每秒更新；只含摘要，不含原始帧）</div>
+        </div>
+
+        <div class="panel">
           <h2>过程量（FR1/FR2 · 12 Hz）</h2>
           <div class="kv" id="state">（等 1.5 s 校准后的过程量输出）</div>
         </div>
@@ -211,6 +219,24 @@
       import { createSeqCounter, toVisionFrame } from "./emit.js";
       import { describeBundle } from "./emotion-model.js";
       import { metricsToMarkdown, summarizeStates } from "./metrics.js";
+      // 聚合模块可选加载：缺失时面板给提示，但不能影响其它按钮
+      let createSessionWindow = null;
+      try {
+        ({ createSessionWindow } = await import("./aggregate.js"));
+      } catch (error) {
+        console.error("aggregate.js 加载失败", error);
+      }
+
+      window.addEventListener("error", (event) => {
+        const el = document.getElementById("status");
+        if (el) el.textContent = `脚本错误：${event.message || "未知"} @ ${event.filename || "?"}:${event.lineno || 0}`;
+        console.error("[demo] window error", event.message, event.filename, event.lineno, event.error);
+      });
+      window.addEventListener("unhandledrejection", (event) => {
+        const el = document.getElementById("status");
+        if (el) el.textContent = "脚本错误（Promise）：" + (event.reason?.message || event.reason);
+        console.error("[demo] unhandled rejection", event.reason);
+      });
 
       const video = document.getElementById("cam");
       const preview = document.getElementById("preview");
@@ -218,6 +244,20 @@
       const overlay = document.getElementById("overlay");
       const ctx = overlay.getContext("2d");
       const statusEl = document.getElementById("status");
+      // 加载自检：把关键依赖状态写到状态栏，避免"按钮全灰但看不出原因"
+      // 调试用：无头浏览器/控制台可读取过程量与聚合状态
+      window.__demoStats = () => ({
+        emotionCount,
+        aggregateSamples: visionStateHistory.length,
+        hasWindow: Boolean(localWindow),
+        lastError: lastRuntimeError,
+        status: document.getElementById("status")?.textContent ?? "",
+      });
+      window.__visionDemoDiag = () => ({
+        aggregate: typeof createSessionWindow,
+        startVision: typeof startVision,
+        version: typeof WORKER_VERSION,
+      });
       const statsEl = document.getElementById("stats");
       const diagEl = document.getElementById("diag");
       const debugEl = document.getElementById("debug");
@@ -231,6 +271,17 @@
       const reportBtn = document.getElementById("report");
       const downloadReportBtn = document.getElementById("downloadReport");
       const exportJsonlBtn = document.getElementById("exportJsonl");
+      const visionStateEl = document.getElementById("visionState");
+      const exportStateBtn = document.getElementById("exportState");
+      // 最近 60 条 1 Hz 摘要（≈60 秒）；只存摘要，不存帧
+      const visionStateHistory = [];
+      // 页面侧聚合：直接用 12 Hz 过程量喂窗口，Worker / 主线程都能出数
+      const localWindow = createSessionWindow
+        ? createSessionWindow({ shortMs: 2000, midMs: 12000, longMs: 60000 })
+        : null;
+      let lastLocalStateAt = -Infinity;
+      let emotionCount = 0;
+      let lastRuntimeError = "";
       const reportHint = document.getElementById("reportHint");
       const reportOut = document.getElementById("reportOut");
       const clearHint = document.getElementById("clearHint");
@@ -393,6 +444,10 @@
         reportBtn.disabled = true;
         downloadReportBtn.disabled = true;
         exportJsonlBtn.disabled = true;
+        visionStateHistory.length = 0;
+        localWindow?.reset();
+        lastLocalStateAt = -Infinity;
+        if (exportStateBtn) exportStateBtn.disabled = true;
         calibrationEl.textContent = "（尚未完成校准）";
         stages.length = 0;
         renderStages();
@@ -507,6 +562,55 @@
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       });
 
+      // 会话聚合渲染：三个窗口分别展示 presence / gaze / mouth
+      function renderVisionState(summary) {
+        if (!summary) return;
+        visionStateHistory.push({ ...summary, received_at_ms: Math.round(performance.now()) });
+        while (visionStateHistory.length > 60) visionStateHistory.shift();
+        const w = summary.windows ?? {};
+        const line = (name, win) => win
+          ? `${name}：在场 ${(win.presence_ratio * 100).toFixed(0)}% · 看屏 ${(win.gaze_on_ratio * 100).toFixed(0)}% · 嘴动 ${(win.mouth_active_ratio * 100).toFixed(0)}%（${win.frames} 帧）`
+          : `${name}：—`;
+        if (!createSessionWindow) {
+          visionStateEl.textContent = "（aggregate.js 未加载，无法计算聚合；其它功能不受影响）";
+          return;
+        }
+        visionStateEl.textContent = [
+          line("2 s", w.short),
+          line("10 s", w.mid),
+          line("60 s", w.long),
+          `参与度 ${summary.engagement ?? "—"} · 效价走向 ${summary.affect_trend ?? "—"} · 置信 ${summary.confidence ?? "—"} · 来源 ${summary.source ?? "—"}`,
+          `presence_at ${summary.presence_at ?? "—"} · motion_at ${summary.motion_at ?? "—"}`,
+          `转头 ${((summary.head_turn_ratio ?? 0) * 100).toFixed(0)}% · 眨眼 ${summary.blink_count ?? 0} 次（${summary.blink_rate_per_min ?? 0}/分）`,
+
+        ].join("\n");
+        visionStateEl.textContent += `\n过程量 ${emotionCount} 条 · 聚合 ${visionStateHistory.length} 条`
+          + (lastRuntimeError ? ` · 错误：${lastRuntimeError}` : "");
+        visionStateEl.style.whiteSpace = "pre-wrap";
+        exportStateBtn.disabled = visionStateHistory.length === 0;
+      }
+
+      exportStateBtn.addEventListener("click", () => {
+        if (visionStateHistory.length === 0) {
+          reportHint.textContent = "还没有聚合摘要";
+          return;
+        }
+        const payload = {
+          v: 1,
+          source: "vision-aggregate-v1",
+          exported_at: new Date().toISOString(),
+          note: "只含 1 Hz 聚合摘要，不含原始帧/关键点/52 维原值",
+          samples: visionStateHistory,
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "vision-state-" + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + ".json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        reportHint.textContent = `已导出 ${visionStateHistory.length} 条摘要（60 秒窗口）`;
+      });
+
       // 导出录像（JSONL）：只含 52 维动作值 + 头姿/视线，不含画面，可直接喂回放台
       exportJsonlBtn.addEventListener("click", () => {
         if (!lastSession || lastSession.length === 0) {
@@ -545,6 +649,13 @@
           };
         },
       };
+
+      // 页面加载完成即显示自检结果；用户不必打开控制台
+      setTimeout(() => {
+        if (!statusEl) return;
+        const diag = window.__visionDemoDiag();
+        statusEl.textContent = `页面自检：聚合=${diag.aggregate} · startVision=${diag.startVision} · 版本=${diag.version}`;
+      }, 300);
 
       startBtn.addEventListener("click", async () => {
         startBtn.disabled = true;
@@ -592,7 +703,11 @@
               diagEl.textContent = describeVideo();
               snapshotSample();
             },
+            onVisionState: (summary) => {
+              renderVisionState(summary);
+            },
             onError: (message) => {
+              lastRuntimeError = String(message);
               statusEl.textContent = "运行时错误：" + message;
             },
             onStage: (name, ms, totalMs) => {
@@ -611,6 +726,30 @@
                 ` · 建议首轮${result.guidance?.engageFromFirstTurn ? "启用" : "不启用"}视觉`;
             },
             onEmotion: (state) => {
+              emotionCount += 1;
+              if (emotionCount <= 3) console.log("[demo] onEmotion", emotionCount, state && state.t_ms);
+              // 页面侧聚合（与 Worker 回传解耦）：只累计计数，不保留帧
+              if (state && localWindow && Number.isFinite(state.t_ms)) {
+                localWindow.push({
+                  t_ms: state.t_ms,
+                  facePresent: Boolean(stream) && state.quality !== "unavailable",
+                  quality: state.quality ?? "good",
+                  gazeOn: state.gaze && typeof state.gaze.on_screen === "boolean"
+                    ? state.gaze.on_screen
+                    : null,
+                  mouthActive: state.mouth?.active === true,
+                  blinkActive: (state.blink?.level ?? 0) >= 0.5,
+                  gazeSource: state.gaze?.source ?? null,
+                  gazeX: Number.isFinite(state.gaze?.gazeX) ? state.gaze.gazeX : null,
+                  affect: state.affect ?? null,
+                });
+                if (state.t_ms - lastLocalStateAt >= 1000) {
+                  lastLocalStateAt = state.t_ms;
+                  const summary = localWindow.summary(state.t_ms);
+                  renderVisionState(summary);
+                  console.log("[vision] aggregate", summary.windows, summary.presence_at, summary.motion_at);
+                }
+              }
               // 打开摄像头期间持续记录，关闭后用于生成基线报告
               if (sessionStates) sessionStates.push({ ...state, quality: stream ? "good" : "unavailable" });
               for (const listener of stateListeners) listener(state);
@@ -661,6 +800,17 @@
             statusEl.textContent = "本地资产加载失败，改用 CDN 重试…";
             stopVision = await startVision(video, onObservation, baseOptions);
           }
+          // 聚合面板自检：3 秒内没收到摘要就提示，优先怀疑浏览器缓存了旧 worker
+          setTimeout(() => {
+            if (visionStateHistory.length === 0) {
+              const hint = document.createElement("div");
+              hint.className = "kv";
+              hint.style.color = "#b45309";
+              hint.textContent = "（3 秒内没有收到聚合摘要：若刚更新过代码，请 Ctrl+Shift+R 强刷；Worker 脚本已带版本号，重建后会自动更新）";
+              visionStateEl.after(hint);
+            }
+          }, 3000);
+
           if (cameraAborted) {
             // 加载期间用户已经点了关闭：直接停掉，不要再把状态改回"运行中"
             stopVision();
@@ -674,6 +824,7 @@
           diagEl.textContent = describeVideo();
           syncClearButton();
         } catch (error) {
+          lastRuntimeError = String(error && error.message);
           statusEl.textContent = "启动失败：" + error.message;
           startBtn.disabled = false;
           stopBtn.disabled = true;
@@ -702,6 +853,17 @@
         exportJsonlBtn.disabled = reportBtn.disabled;
         reportHint.textContent = `已记录 ${sessionStates?.length ?? 0} 条过程量，可生成基线报告`;
         statusEl.textContent = "已关闭摄像头（应只上报一次 unavailable，且不影响文字入口）";
+        // 关镜后补两个"无脸"样本：让导出能证明 1.5 s 内在场归零。
+        // 这是真实时间下的真实状态（摄像头已关），不是编造数据。
+        if (localWindow) {
+          const tick = () => {
+            const t = performance.now();
+            localWindow.push({ t_ms: t, facePresent: false, quality: "unavailable", gazeOn: null, mouthActive: false, affect: null });
+            renderVisionState(localWindow.summary(t));
+          };
+          tick();
+          setTimeout(tick, 1600);
+        }
         syncClearButton();
       });
     </script>

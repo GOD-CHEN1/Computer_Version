@@ -1,0 +1,1790 @@
+{
+  "v": 1,
+  "source": "vision-aggregate-v1",
+  "exported_at": "2026-12-11T08:32:31.444Z",
+  "note": "只含 1 Hz 聚合摘要，不含原始帧/关键点/52 维原值",
+  "samples": [
+    {
+      "engagement": 0.5,
+      "affect_trend": "stable",
+      "presence_ratio": 1,
+      "quality": {
+        "good_ratio": 1,
+        "low_ratio": 0,
+        "unavailable_ratio": 0
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": null,
+      "gaze_x_median": null,
+      "mouth_active_ratio": 0,
+      "confidence": 0.033,
+      "source": "vision-aggregate-v1",
+      "updated_at": 9475.100000023842,
+      "presence_at": 9475.100000023842,
+      "motion_at": null,
+      "frames": {
+        "short": 1,
+        "mid": 1,
+        "long": 1
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 1
+        },
+        "mid": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 1
+        },
+        "long": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 1
+        }
+      },
+      "received_at_ms": 9958
+    },
+    {
+      "engagement": 0.5,
+      "affect_trend": "stable",
+      "presence_ratio": 1,
+      "quality": {
+        "good_ratio": 1,
+        "low_ratio": 0,
+        "unavailable_ratio": 0
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": "blendshape",
+      "gaze_x_median": -1,
+      "mouth_active_ratio": 0,
+      "confidence": 0.033,
+      "source": "vision-aggregate-v1",
+      "updated_at": 9475.100000023842,
+      "presence_at": 9475.100000023842,
+      "motion_at": null,
+      "frames": {
+        "short": 1,
+        "mid": 1,
+        "long": 1
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 1
+        },
+        "mid": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 1
+        },
+        "long": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 1
+        }
+      },
+      "received_at_ms": 9959
+    },
+    {
+      "engagement": 0.5,
+      "affect_trend": "stable",
+      "presence_ratio": 1,
+      "quality": {
+        "good_ratio": 1,
+        "low_ratio": 0,
+        "unavailable_ratio": 0
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": null,
+      "gaze_x_median": null,
+      "mouth_active_ratio": 0,
+      "confidence": 0.267,
+      "source": "vision-aggregate-v1",
+      "updated_at": 10492.100000023842,
+      "presence_at": 10492.100000023842,
+      "motion_at": null,
+      "frames": {
+        "short": 8,
+        "mid": 8,
+        "long": 8
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 8
+        },
+        "mid": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 8
+        },
+        "long": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 8
+        }
+      },
+      "received_at_ms": 10515
+    },
+    {
+      "engagement": 0.5,
+      "affect_trend": "stable",
+      "presence_ratio": 1,
+      "quality": {
+        "good_ratio": 1,
+        "low_ratio": 0,
+        "unavailable_ratio": 0
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": "blendshape",
+      "gaze_x_median": -1,
+      "mouth_active_ratio": 0,
+      "confidence": 0.267,
+      "source": "vision-aggregate-v1",
+      "updated_at": 10492.100000023842,
+      "presence_at": 10492.100000023842,
+      "motion_at": null,
+      "frames": {
+        "short": 8,
+        "mid": 8,
+        "long": 8
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 8
+        },
+        "mid": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 8
+        },
+        "long": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 8
+        }
+      },
+      "received_at_ms": 10515
+    },
+    {
+      "engagement": 0.475,
+      "affect_trend": "stable",
+      "presence_ratio": 0.95,
+      "quality": {
+        "good_ratio": 0.95,
+        "low_ratio": 0,
+        "unavailable_ratio": 0.05
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": null,
+      "gaze_x_median": null,
+      "mouth_active_ratio": 0,
+      "confidence": 0.633,
+      "source": "vision-aggregate-v1",
+      "updated_at": 11533.899999976158,
+      "presence_at": 11533.899999976158,
+      "motion_at": null,
+      "frames": {
+        "short": 19,
+        "mid": 20,
+        "long": 20
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 0.947,
+          "quality_good_ratio": 0.947,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.053,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 19
+        },
+        "mid": {
+          "presence_ratio": 0.95,
+          "quality_good_ratio": 0.95,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.05,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 20
+        },
+        "long": {
+          "presence_ratio": 0.95,
+          "quality_good_ratio": 0.95,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.05,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 20
+        }
+      },
+      "received_at_ms": 11556
+    },
+    {
+      "engagement": 0.5,
+      "affect_trend": "stable",
+      "presence_ratio": 1,
+      "quality": {
+        "good_ratio": 1,
+        "low_ratio": 0,
+        "unavailable_ratio": 0
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": "blendshape",
+      "gaze_x_median": -1,
+      "mouth_active_ratio": 0,
+      "confidence": 0.633,
+      "source": "vision-aggregate-v1",
+      "updated_at": 11533.899999976158,
+      "presence_at": 11533.899999976158,
+      "motion_at": null,
+      "frames": {
+        "short": 18,
+        "mid": 19,
+        "long": 19
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 18
+        },
+        "mid": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 19
+        },
+        "long": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 19
+        }
+      },
+      "received_at_ms": 11557
+    },
+    {
+      "engagement": 0.484,
+      "affect_trend": "stable",
+      "presence_ratio": 0.969,
+      "quality": {
+        "good_ratio": 0.969,
+        "low_ratio": 0,
+        "unavailable_ratio": 0.031
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": null,
+      "gaze_x_median": null,
+      "mouth_active_ratio": 0,
+      "confidence": 0.969,
+      "source": "vision-aggregate-v1",
+      "updated_at": 12575.399999976158,
+      "presence_at": 12575.399999976158,
+      "motion_at": null,
+      "frames": {
+        "short": 24,
+        "mid": 32,
+        "long": 32
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 0.958,
+          "quality_good_ratio": 0.958,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.042,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 24
+        },
+        "mid": {
+          "presence_ratio": 0.969,
+          "quality_good_ratio": 0.969,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.031,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 32
+        },
+        "long": {
+          "presence_ratio": 0.969,
+          "quality_good_ratio": 0.969,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.031,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 32
+        }
+      },
+      "received_at_ms": 12598
+    },
+    {
+      "engagement": 0.5,
+      "affect_trend": "stable",
+      "presence_ratio": 1,
+      "quality": {
+        "good_ratio": 1,
+        "low_ratio": 0,
+        "unavailable_ratio": 0
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": "blendshape",
+      "gaze_x_median": -1,
+      "mouth_active_ratio": 0,
+      "confidence": 1,
+      "source": "vision-aggregate-v1",
+      "updated_at": 12575.399999976158,
+      "presence_at": 12575.399999976158,
+      "motion_at": null,
+      "frames": {
+        "short": 23,
+        "mid": 31,
+        "long": 31
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 23
+        },
+        "mid": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 31
+        },
+        "long": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 31
+        }
+      },
+      "received_at_ms": 12598
+    },
+    {
+      "engagement": 0.489,
+      "affect_trend": "stable",
+      "presence_ratio": 0.977,
+      "quality": {
+        "good_ratio": 0.977,
+        "low_ratio": 0,
+        "unavailable_ratio": 0.023
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": null,
+      "gaze_x_median": null,
+      "mouth_active_ratio": 0,
+      "confidence": 0.977,
+      "source": "vision-aggregate-v1",
+      "updated_at": 13617.399999976158,
+      "presence_at": 13617.399999976158,
+      "motion_at": null,
+      "frames": {
+        "short": 24,
+        "mid": 44,
+        "long": 44
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 24
+        },
+        "mid": {
+          "presence_ratio": 0.977,
+          "quality_good_ratio": 0.977,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.023,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 44
+        },
+        "long": {
+          "presence_ratio": 0.977,
+          "quality_good_ratio": 0.977,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.023,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 44
+        }
+      },
+      "received_at_ms": 13640
+    },
+    {
+      "engagement": 0.5,
+      "affect_trend": "stable",
+      "presence_ratio": 1,
+      "quality": {
+        "good_ratio": 1,
+        "low_ratio": 0,
+        "unavailable_ratio": 0
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": "blendshape",
+      "gaze_x_median": -1,
+      "mouth_active_ratio": 0,
+      "confidence": 1,
+      "source": "vision-aggregate-v1",
+      "updated_at": 13617.399999976158,
+      "presence_at": 13617.399999976158,
+      "motion_at": null,
+      "frames": {
+        "short": 24,
+        "mid": 43,
+        "long": 43
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 24
+        },
+        "mid": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 43
+        },
+        "long": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 43
+        }
+      },
+      "received_at_ms": 13640
+    },
+    {
+      "engagement": 0.491,
+      "affect_trend": "stable",
+      "presence_ratio": 0.982,
+      "quality": {
+        "good_ratio": 0.982,
+        "low_ratio": 0,
+        "unavailable_ratio": 0.018
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": null,
+      "gaze_x_median": null,
+      "mouth_active_ratio": 0,
+      "confidence": 0.982,
+      "source": "vision-aggregate-v1",
+      "updated_at": 14679.300000071526,
+      "presence_at": 14679.300000071526,
+      "motion_at": null,
+      "frames": {
+        "short": 23,
+        "mid": 56,
+        "long": 56
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 23
+        },
+        "mid": {
+          "presence_ratio": 0.982,
+          "quality_good_ratio": 0.982,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.018,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 56
+        },
+        "long": {
+          "presence_ratio": 0.982,
+          "quality_good_ratio": 0.982,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.018,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 56
+        }
+      },
+      "received_at_ms": 14702
+    },
+    {
+      "engagement": 0.5,
+      "affect_trend": "stable",
+      "presence_ratio": 1,
+      "quality": {
+        "good_ratio": 1,
+        "low_ratio": 0,
+        "unavailable_ratio": 0
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": "blendshape",
+      "gaze_x_median": -1,
+      "mouth_active_ratio": 0,
+      "confidence": 1,
+      "source": "vision-aggregate-v1",
+      "updated_at": 14679.300000071526,
+      "presence_at": 14679.300000071526,
+      "motion_at": null,
+      "frames": {
+        "short": 23,
+        "mid": 55,
+        "long": 55
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 23
+        },
+        "mid": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 55
+        },
+        "long": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 55
+        }
+      },
+      "received_at_ms": 14703
+    },
+    {
+      "engagement": 0.493,
+      "affect_trend": "stable",
+      "presence_ratio": 0.985,
+      "quality": {
+        "good_ratio": 0.985,
+        "low_ratio": 0,
+        "unavailable_ratio": 0.015
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": null,
+      "gaze_x_median": null,
+      "mouth_active_ratio": 0,
+      "confidence": 0.985,
+      "source": "vision-aggregate-v1",
+      "updated_at": 15728.5,
+      "presence_at": 15728.5,
+      "motion_at": null,
+      "frames": {
+        "short": 23,
+        "mid": 68,
+        "long": 68
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 23
+        },
+        "mid": {
+          "presence_ratio": 0.985,
+          "quality_good_ratio": 0.985,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.015,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 68
+        },
+        "long": {
+          "presence_ratio": 0.985,
+          "quality_good_ratio": 0.985,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.015,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 68
+        }
+      },
+      "received_at_ms": 15751
+    },
+    {
+      "engagement": 0.5,
+      "affect_trend": "stable",
+      "presence_ratio": 1,
+      "quality": {
+        "good_ratio": 1,
+        "low_ratio": 0,
+        "unavailable_ratio": 0
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": "blendshape",
+      "gaze_x_median": -1,
+      "mouth_active_ratio": 0,
+      "confidence": 1,
+      "source": "vision-aggregate-v1",
+      "updated_at": 15728.5,
+      "presence_at": 15728.5,
+      "motion_at": null,
+      "frames": {
+        "short": 23,
+        "mid": 67,
+        "long": 67
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 23
+        },
+        "mid": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 67
+        },
+        "long": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 67
+        }
+      },
+      "received_at_ms": 15751
+    },
+    {
+      "engagement": 0.494,
+      "affect_trend": "stable",
+      "presence_ratio": 0.988,
+      "quality": {
+        "good_ratio": 0.988,
+        "low_ratio": 0,
+        "unavailable_ratio": 0.013
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": null,
+      "gaze_x_median": null,
+      "mouth_active_ratio": 0,
+      "confidence": 0.988,
+      "source": "vision-aggregate-v1",
+      "updated_at": 16762.899999976158,
+      "presence_at": 16762.899999976158,
+      "motion_at": null,
+      "frames": {
+        "short": 23,
+        "mid": 80,
+        "long": 80
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 23
+        },
+        "mid": {
+          "presence_ratio": 0.988,
+          "quality_good_ratio": 0.988,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.013,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 80
+        },
+        "long": {
+          "presence_ratio": 0.988,
+          "quality_good_ratio": 0.988,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.013,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 80
+        }
+      },
+      "received_at_ms": 16785
+    },
+    {
+      "engagement": 0.5,
+      "affect_trend": "stable",
+      "presence_ratio": 1,
+      "quality": {
+        "good_ratio": 1,
+        "low_ratio": 0,
+        "unavailable_ratio": 0
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": "blendshape",
+      "gaze_x_median": -1,
+      "mouth_active_ratio": 0,
+      "confidence": 1,
+      "source": "vision-aggregate-v1",
+      "updated_at": 16762.899999976158,
+      "presence_at": 16762.899999976158,
+      "motion_at": null,
+      "frames": {
+        "short": 23,
+        "mid": 79,
+        "long": 79
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 23
+        },
+        "mid": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 79
+        },
+        "long": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 79
+        }
+      },
+      "received_at_ms": 16786
+    },
+    {
+      "engagement": 0.495,
+      "affect_trend": "stable",
+      "presence_ratio": 0.989,
+      "quality": {
+        "good_ratio": 0.989,
+        "low_ratio": 0,
+        "unavailable_ratio": 0.011
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": null,
+      "gaze_x_median": null,
+      "mouth_active_ratio": 0,
+      "confidence": 0.989,
+      "source": "vision-aggregate-v1",
+      "updated_at": 17818.300000071526,
+      "presence_at": 17818.300000071526,
+      "motion_at": null,
+      "frames": {
+        "short": 24,
+        "mid": 92,
+        "long": 92
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 24
+        },
+        "mid": {
+          "presence_ratio": 0.989,
+          "quality_good_ratio": 0.989,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.011,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 92
+        },
+        "long": {
+          "presence_ratio": 0.989,
+          "quality_good_ratio": 0.989,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.011,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 92
+        }
+      },
+      "received_at_ms": 17841
+    },
+    {
+      "engagement": 0.5,
+      "affect_trend": "stable",
+      "presence_ratio": 1,
+      "quality": {
+        "good_ratio": 1,
+        "low_ratio": 0,
+        "unavailable_ratio": 0
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": "blendshape",
+      "gaze_x_median": -1,
+      "mouth_active_ratio": 0,
+      "confidence": 1,
+      "source": "vision-aggregate-v1",
+      "updated_at": 17818.300000071526,
+      "presence_at": 17818.300000071526,
+      "motion_at": null,
+      "frames": {
+        "short": 24,
+        "mid": 91,
+        "long": 91
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 24
+        },
+        "mid": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 91
+        },
+        "long": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 91
+        }
+      },
+      "received_at_ms": 17841
+    },
+    {
+      "engagement": 0.495,
+      "affect_trend": "stable",
+      "presence_ratio": 0.99,
+      "quality": {
+        "good_ratio": 0.99,
+        "low_ratio": 0,
+        "unavailable_ratio": 0.01
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": null,
+      "gaze_x_median": null,
+      "mouth_active_ratio": 0,
+      "confidence": 0.99,
+      "source": "vision-aggregate-v1",
+      "updated_at": 18860.100000023842,
+      "presence_at": 18860.100000023842,
+      "motion_at": null,
+      "frames": {
+        "short": 23,
+        "mid": 104,
+        "long": 104
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 23
+        },
+        "mid": {
+          "presence_ratio": 0.99,
+          "quality_good_ratio": 0.99,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.01,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 104
+        },
+        "long": {
+          "presence_ratio": 0.99,
+          "quality_good_ratio": 0.99,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.01,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 104
+        }
+      },
+      "received_at_ms": 18883
+    },
+    {
+      "engagement": 0.5,
+      "affect_trend": "stable",
+      "presence_ratio": 1,
+      "quality": {
+        "good_ratio": 1,
+        "low_ratio": 0,
+        "unavailable_ratio": 0
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": "blendshape",
+      "gaze_x_median": -1,
+      "mouth_active_ratio": 0,
+      "confidence": 1,
+      "source": "vision-aggregate-v1",
+      "updated_at": 18860.100000023842,
+      "presence_at": 18860.100000023842,
+      "motion_at": null,
+      "frames": {
+        "short": 23,
+        "mid": 103,
+        "long": 103
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 23
+        },
+        "mid": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 103
+        },
+        "long": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 103
+        }
+      },
+      "received_at_ms": 18883
+    },
+    {
+      "engagement": 0.496,
+      "affect_trend": "stable",
+      "presence_ratio": 0.991,
+      "quality": {
+        "good_ratio": 0.991,
+        "low_ratio": 0,
+        "unavailable_ratio": 0.009
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": null,
+      "gaze_x_median": null,
+      "mouth_active_ratio": 0,
+      "confidence": 0.991,
+      "source": "vision-aggregate-v1",
+      "updated_at": 19902,
+      "presence_at": 19902,
+      "motion_at": null,
+      "frames": {
+        "short": 23,
+        "mid": 115,
+        "long": 116
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 23
+        },
+        "mid": {
+          "presence_ratio": 0.991,
+          "quality_good_ratio": 0.991,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.009,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 115
+        },
+        "long": {
+          "presence_ratio": 0.991,
+          "quality_good_ratio": 0.991,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.009,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 116
+        }
+      },
+      "received_at_ms": 19925
+    },
+    {
+      "engagement": 0.5,
+      "affect_trend": "stable",
+      "presence_ratio": 1,
+      "quality": {
+        "good_ratio": 1,
+        "low_ratio": 0,
+        "unavailable_ratio": 0
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": "blendshape",
+      "gaze_x_median": -1,
+      "mouth_active_ratio": 0,
+      "confidence": 1,
+      "source": "vision-aggregate-v1",
+      "updated_at": 19902,
+      "presence_at": 19902,
+      "motion_at": null,
+      "frames": {
+        "short": 23,
+        "mid": 114,
+        "long": 115
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 23
+        },
+        "mid": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 114
+        },
+        "long": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 115
+        }
+      },
+      "received_at_ms": 19925
+    },
+    {
+      "engagement": 0.496,
+      "affect_trend": "stable",
+      "presence_ratio": 0.992,
+      "quality": {
+        "good_ratio": 0.992,
+        "low_ratio": 0,
+        "unavailable_ratio": 0.008
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": null,
+      "gaze_x_median": null,
+      "mouth_active_ratio": 0,
+      "confidence": 0.992,
+      "source": "vision-aggregate-v1",
+      "updated_at": 20936.800000071526,
+      "presence_at": 20936.800000071526,
+      "motion_at": null,
+      "frames": {
+        "short": 24,
+        "mid": 115,
+        "long": 128
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 24
+        },
+        "mid": {
+          "presence_ratio": 0.991,
+          "quality_good_ratio": 0.991,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.009,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 115
+        },
+        "long": {
+          "presence_ratio": 0.992,
+          "quality_good_ratio": 0.992,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.008,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 128
+        }
+      },
+      "received_at_ms": 20959
+    },
+    {
+      "engagement": 0.5,
+      "affect_trend": "stable",
+      "presence_ratio": 1,
+      "quality": {
+        "good_ratio": 1,
+        "low_ratio": 0,
+        "unavailable_ratio": 0
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": "blendshape",
+      "gaze_x_median": -1,
+      "mouth_active_ratio": 0,
+      "confidence": 1,
+      "source": "vision-aggregate-v1",
+      "updated_at": 20936.800000071526,
+      "presence_at": 20936.800000071526,
+      "motion_at": null,
+      "frames": {
+        "short": 24,
+        "mid": 114,
+        "long": 127
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 24
+        },
+        "mid": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 114
+        },
+        "long": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 127
+        }
+      },
+      "received_at_ms": 20960
+    },
+    {
+      "engagement": 0.496,
+      "affect_trend": "stable",
+      "presence_ratio": 0.993,
+      "quality": {
+        "good_ratio": 0.993,
+        "low_ratio": 0,
+        "unavailable_ratio": 0.007
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": null,
+      "gaze_x_median": null,
+      "mouth_active_ratio": 0,
+      "confidence": 0.993,
+      "source": "vision-aggregate-v1",
+      "updated_at": 21992,
+      "presence_at": 21992,
+      "motion_at": null,
+      "frames": {
+        "short": 23,
+        "mid": 115,
+        "long": 140
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 23
+        },
+        "mid": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 115
+        },
+        "long": {
+          "presence_ratio": 0.993,
+          "quality_good_ratio": 0.993,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.007,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 140
+        }
+      },
+      "received_at_ms": 22015
+    },
+    {
+      "engagement": 0.5,
+      "affect_trend": "stable",
+      "presence_ratio": 1,
+      "quality": {
+        "good_ratio": 1,
+        "low_ratio": 0,
+        "unavailable_ratio": 0
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": "blendshape",
+      "gaze_x_median": -1,
+      "mouth_active_ratio": 0,
+      "confidence": 1,
+      "source": "vision-aggregate-v1",
+      "updated_at": 21992,
+      "presence_at": 21992,
+      "motion_at": null,
+      "frames": {
+        "short": 23,
+        "mid": 115,
+        "long": 139
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 23
+        },
+        "mid": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 115
+        },
+        "long": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 139
+        }
+      },
+      "received_at_ms": 22015
+    },
+    {
+      "engagement": 0.497,
+      "affect_trend": "stable",
+      "presence_ratio": 0.993,
+      "quality": {
+        "good_ratio": 0.993,
+        "low_ratio": 0,
+        "unavailable_ratio": 0.007
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": null,
+      "gaze_x_median": null,
+      "mouth_active_ratio": 0,
+      "confidence": 0.993,
+      "source": "vision-aggregate-v1",
+      "updated_at": 23026.600000023842,
+      "presence_at": 23026.600000023842,
+      "motion_at": null,
+      "frames": {
+        "short": 24,
+        "mid": 115,
+        "long": 152
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 24
+        },
+        "mid": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 115
+        },
+        "long": {
+          "presence_ratio": 0.993,
+          "quality_good_ratio": 0.993,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.007,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 152
+        }
+      },
+      "received_at_ms": 23050
+    },
+    {
+      "engagement": 0.5,
+      "affect_trend": "stable",
+      "presence_ratio": 1,
+      "quality": {
+        "good_ratio": 1,
+        "low_ratio": 0,
+        "unavailable_ratio": 0
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": "blendshape",
+      "gaze_x_median": -1,
+      "mouth_active_ratio": 0,
+      "confidence": 1,
+      "source": "vision-aggregate-v1",
+      "updated_at": 23026.600000023842,
+      "presence_at": 23026.600000023842,
+      "motion_at": null,
+      "frames": {
+        "short": 24,
+        "mid": 115,
+        "long": 151
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 24
+        },
+        "mid": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 115
+        },
+        "long": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 151
+        }
+      },
+      "received_at_ms": 23050
+    },
+    {
+      "engagement": 0.497,
+      "affect_trend": "stable",
+      "presence_ratio": 0.994,
+      "quality": {
+        "good_ratio": 0.994,
+        "low_ratio": 0,
+        "unavailable_ratio": 0.006
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": null,
+      "gaze_x_median": null,
+      "mouth_active_ratio": 0,
+      "confidence": 0.994,
+      "source": "vision-aggregate-v1",
+      "updated_at": 24068.5,
+      "presence_at": 24068.5,
+      "motion_at": null,
+      "frames": {
+        "short": 24,
+        "mid": 115,
+        "long": 164
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 24
+        },
+        "mid": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 115
+        },
+        "long": {
+          "presence_ratio": 0.994,
+          "quality_good_ratio": 0.994,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.006,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 164
+        }
+      },
+      "received_at_ms": 24091
+    },
+    {
+      "engagement": 0.5,
+      "affect_trend": "stable",
+      "presence_ratio": 1,
+      "quality": {
+        "good_ratio": 1,
+        "low_ratio": 0,
+        "unavailable_ratio": 0
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": "blendshape",
+      "gaze_x_median": -1,
+      "mouth_active_ratio": 0,
+      "confidence": 1,
+      "source": "vision-aggregate-v1",
+      "updated_at": 24068.5,
+      "presence_at": 24068.5,
+      "motion_at": null,
+      "frames": {
+        "short": 24,
+        "mid": 115,
+        "long": 163
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 24
+        },
+        "mid": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 115
+        },
+        "long": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 163
+        }
+      },
+      "received_at_ms": 24091
+    },
+    {
+      "engagement": 0.497,
+      "affect_trend": "stable",
+      "presence_ratio": 0.994,
+      "quality": {
+        "good_ratio": 0.994,
+        "low_ratio": 0,
+        "unavailable_ratio": 0.006
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": null,
+      "gaze_x_median": null,
+      "mouth_active_ratio": 0,
+      "confidence": 0.994,
+      "source": "vision-aggregate-v1",
+      "updated_at": 25126.200000047684,
+      "presence_at": 25126.200000047684,
+      "motion_at": null,
+      "frames": {
+        "short": 23,
+        "mid": 115,
+        "long": 176
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 23
+        },
+        "mid": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 115
+        },
+        "long": {
+          "presence_ratio": 0.994,
+          "quality_good_ratio": 0.994,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.006,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 176
+        }
+      },
+      "received_at_ms": 25146
+    },
+    {
+      "engagement": 0.5,
+      "affect_trend": "stable",
+      "presence_ratio": 1,
+      "quality": {
+        "good_ratio": 1,
+        "low_ratio": 0,
+        "unavailable_ratio": 0
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": "blendshape",
+      "gaze_x_median": -1,
+      "mouth_active_ratio": 0,
+      "confidence": 1,
+      "source": "vision-aggregate-v1",
+      "updated_at": 25126.200000047684,
+      "presence_at": 25126.200000047684,
+      "motion_at": null,
+      "frames": {
+        "short": 23,
+        "mid": 115,
+        "long": 175
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 23
+        },
+        "mid": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 115
+        },
+        "long": {
+          "presence_ratio": 1,
+          "quality_good_ratio": 1,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 175
+        }
+      },
+      "received_at_ms": 25147
+    },
+    {
+      "engagement": 0.497,
+      "affect_trend": "stable",
+      "presence_ratio": 0.995,
+      "quality": {
+        "good_ratio": 0.995,
+        "low_ratio": 0,
+        "unavailable_ratio": 0.005
+      },
+      "gaze_on_ratio": 0,
+      "gaze_source": "blendshape",
+      "gaze_x_median": -1,
+      "mouth_active_ratio": 0,
+      "confidence": 0.995,
+      "source": "vision-aggregate-v1",
+      "updated_at": 26036.200000047684,
+      "presence_at": 25992.700000047684,
+      "motion_at": null,
+      "frames": {
+        "short": 24,
+        "mid": 116,
+        "long": 186
+      },
+      "windows": {
+        "short": {
+          "presence_ratio": 0.958,
+          "quality_good_ratio": 0.958,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.042,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 24
+        },
+        "mid": {
+          "presence_ratio": 0.991,
+          "quality_good_ratio": 0.991,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.009,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 116
+        },
+        "long": {
+          "presence_ratio": 0.995,
+          "quality_good_ratio": 0.995,
+          "quality_low_ratio": 0,
+          "quality_unavailable_ratio": 0.005,
+          "gaze_on_ratio": 0,
+          "mouth_active_ratio": 0,
+          "frames": 186
+        }
+      },
+      "received_at_ms": 26037
+    }
+  ]
+}

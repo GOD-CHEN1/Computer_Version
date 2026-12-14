@@ -19,6 +19,15 @@ import { createPipeline } from "./pipeline.js";
 import { eyeGaze, faceBox, headPose } from "./signals.js";
 import { createBudgetGovernor, createFrameScheduler } from "./scheduler.js";
 import { createEmotionTracker } from "./emotion.js";
+import { createSessionWindow } from "./aggregate.js";
+import { toAggregateSample } from "./aggregate-sample.js";
+// 版本号模块由构建脚本生成；缺失时降级为 "dev"，不能因为它 404 就让整页脚本挂掉
+let WORKER_VERSION = "dev";
+try {
+  ({ WORKER_VERSION } = await import("./worker.version.js"));
+} catch {
+  // 静默降级：缓存破不了但功能可用
+}
 
 export const DEFAULT_OPTIONS = {
   /** @mediapipe/tasks-vision 版本与 wasm 根路径 */
@@ -265,6 +274,12 @@ async function startOnMainThread(videoElement, onObservation, config, clock) {
   // MediaPipe 的 blendshape 已经在 result 里，不再额外加载分类器；
   // 规则版只输出 model_result，不改变嘴部/转头事件。
   const emotion = createEmotionFromConfig(config);
+  // 会话级聚合：只累计计数与时间戳，不保存原始帧/关键点；
+  // 每 visionStateIntervalMs 输出一次摘要（12 s 口径见 docs/vision-state-12s.md）。
+  const sessionWindow = config.onVisionState
+    ? createSessionWindow(config.visionStateWindows)
+    : null;
+  let lastVisionStateAt = -Infinity;
   const probe = document.createElement("canvas");
   probe.width = config.probeSize;
   probe.height = config.probeSize;
@@ -333,6 +348,23 @@ async function startOnMainThread(videoElement, onObservation, config, clock) {
             pipeline.pushModelResult({ ...model, quality: snapshot.quality });
           }
           config.onEmotion?.({ ...model, quality: snapshot.quality });
+
+          if (sessionWindow) {
+            const gazeX = extras.gaze?.gazeX;
+            sessionWindow.push(toAggregateSample({
+              tMs: frame.t_ms,
+              face,
+              quality: snapshot.quality,
+              snapshot,
+              model,
+              gazeX,
+              gazeSource: extras.gaze?.source ?? null,
+            }));
+            if (frame.t_ms - lastVisionStateAt >= config.visionStateIntervalMs) {
+              lastVisionStateAt = frame.t_ms;
+              config.onVisionState?.(sessionWindow.summary(frame.t_ms));
+            }
+          }
         }
       }
     } catch (error) {
@@ -404,11 +436,18 @@ async function startOnMainThread(videoElement, onObservation, config, clock) {
 /* ------------------------------------------------------------------ Worker 模式 */
 
 async function startWithWorker(videoElement, onObservation, config, clock) {
-  const worker = new Worker(new URL("./worker.classic.js", import.meta.url));
+  // 带内容哈希的 URL：重建后自动破缓存（浏览器会缓存 classic worker 脚本）
+  const workerUrl = new URL("./worker.classic.js", import.meta.url);
+  workerUrl.searchParams.set("v", WORKER_VERSION);
+  const worker = new Worker(workerUrl);
   worker.addEventListener("error", (event) => {
     config.onError?.(`Worker 脚本错误：${event.message || "无法加载 worker.js"}`);
   });
-  const stats = createStats(config, clock);
+  // Worker 每帧回传的调度档位（level）；main 上这个变量漏声明，
+  // 收到 tick 消息时会抛 ReferenceError: workerLevel is not defined，
+  // 表现为"打开摄像头后页面脚本错误、Worker 模式没有任何数据"。
+  let workerLevel = 0;
+  const stats = createStats(config, clock, () => workerLevel);
 
   let stopped = false;
   let rafId = 0;
@@ -443,6 +482,8 @@ async function startWithWorker(videoElement, onObservation, config, clock) {
     } else if (message.type === "state") {
       // Worker 侧 12 Hz 过程量（页面录制/证据面板用）
       config.onEmotion?.(message.state);
+    } else if (message.type === "visionState") {
+      config.onVisionState?.(message.summary);
     } else if (message.type === "stage") {
       config.onStage?.(message.name, message.ms, message.totalMs);
     } else if (message.type === "tick") {
@@ -476,6 +517,9 @@ async function startWithWorker(videoElement, onObservation, config, clock) {
       emotionIntervalMs: config.emotionIntervalMs,
       emotionStateIntervalMs: config.emotionStateIntervalMs,
       emotionMinScore: config.emotionMinScore,
+      visionState: Boolean(config.onVisionState),
+      visionStateIntervalMs: config.visionStateIntervalMs,
+      visionStateWindows: config.visionStateWindows,
       // 只有页面要用调试面板时才让 Worker 每帧回传判据，避免无谓的消息量
       debug: Boolean(config.onDebug),
       // 页面要录基线报告时，让 Worker 把 12 Hz 过程量也回传

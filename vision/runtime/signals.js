@@ -258,7 +258,43 @@ export function eyeGaze(landmarks) {
     }
   }
 
+  // 实测：虹膜不可靠时 gazeX 会饱和在 ±1（12-04 录像 100% 帧都是 1.000）。
+  // 这种值不能当"用户一直没看屏幕"，按契约"无虹膜时 gaze=null，不编造"处理。
+  if (Math.abs(gazeX) >= 0.98) return null;
   return { gazeX: round3(gazeX), gazeY: gazeY === null ? null : round3(gazeY) };
+}
+
+/**
+ * 用 blendshape 的 eyeLook* 估算视线方向（虹膜不可用时的回退）。
+ *
+ * MediaPipe 的虹膜点在不 refine 的情况下可能全是 0（实测 gazeX 饱和在 ±1），
+ * 而 eyeLookOut/In/Up/Down 是模型直接输出的注视方向证据，量级稳定。
+ *
+ * 约定：gazeX > 0 表示看向用户自身的左侧（与 eyeLookOutLeft 一致），
+ * 只用于"是否在屏"这类弱判断，不做精确角度。
+ */
+export function gazeFromBlendshapes(map) {
+  if (!map || typeof map !== "object") return null;
+  const outL = map.eyeLookOutLeft ?? 0;
+  const inL = map.eyeLookInLeft ?? 0;
+  const outR = map.eyeLookOutRight ?? 0;
+  const inR = map.eyeLookInRight ?? 0;
+  const upL = map.eyeLookUpLeft ?? 0;
+  const upR = map.eyeLookUpRight ?? 0;
+  const downL = map.eyeLookDownLeft ?? 0;
+  const downR = map.eyeLookDownRight ?? 0;
+  const any = outL + inL + outR + inR + upL + upR + downL + downR;
+  if (any <= 0) return null;
+  // 两只眼睛看向同一侧时，一只 out、另一只 in
+  const horizontal = (outL + inR) / 2 - (inL + outR) / 2;
+  const vertical = (upL + upR) / 2 - (downL + downR) / 2;
+  // 与虹膜一致：饱和值不可信（实测真机导出里出现过常驻 ±1），按不可用处理
+  if (Math.abs(horizontal) >= 0.98) return null;
+  return {
+    gazeX: clamp(horizontal, -1, 1),
+    gazeY: clamp(vertical, -1, 1),
+    source: "blendshape",
+  };
 }
 
 /**

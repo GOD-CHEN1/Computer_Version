@@ -1,0 +1,62 @@
+# 视觉事件回放（验收执行记录）
+
+对应验收项：**「视觉事件回放通过」**。
+工具：`vision/tools/replay_vision.mjs`（读 JSONL → 跑真实流水线 → 输出事件序列/指标/指纹）。
+
+## 1. 怎么跑
+
+```bash
+node vision/tools/replay_vision.mjs \
+  --input vision/tests/fixtures/replay-demo.jsonl \
+  --json members/wangjie/evidence/replay-events-2026-12-14.json
+```
+
+- 输入 fixture 已入库（98 帧，7.97 s，含静息→微笑→抬眉→眨眼→视线偏移→转头）；
+- 不接受原始帧/画面：fixture 只有 52 维动作单元与轻量 gaze/head/quality。
+
+## 2. 判定标准（全部满足才 PASS）
+
+| # | 检查 | 阈值 |
+| --- | --- | --- |
+| 1 | 事件延迟 P95 | ≤ 300 ms |
+| 2 | 标签翻转 | ≤ 1 次 / 2 s |
+| 3 | 静息后强度归零 | `pass.zero = true` |
+| 4 | stop 后不再输出 | `pass.stop = true` |
+| 5 | 必需事件齐全 | `smile_onset`、`brow_flash`、`blink` 的 start/end |
+| 6 | 可复现 | 同一输入回放两次，事件序列与 SHA256 指纹一致 |
+| 7 | 无控制字段 | 事件里没有 `end_session / interrupt / cancel / turn_id / action` |
+
+## 3. 本次结果（2026-12-14）
+
+| 项 | 结果 |
+| --- | --- |
+| 时长 / 输出状态 | 7968 ms / 77 |
+| 事件 | `smile_onset` 1 对、`brow_flash` 1 对、`blink` 1 对、`gaze_aversion` 1 对、`head_turn` start 1 次 |
+| `pass` | latency ✅ / flips ✅ / zero ✅ / stop ✅ |
+| 两次回放一致 | ✅（fingerprint `3a9e5b40ff75830b`） |
+| 缺失必需事件 | 无 |
+| 未通过项 | 无 |
+| **结论** | **PASS** |
+
+证据：`members/wangjie/evidence/replay-events-2026-12-14.json`。
+
+## 4. 局限（如实写）
+
+1. fixture 是**合成**动作单元，不是真人画面；它能证明“流水线→事件→指标”链路可复现，
+   但不能替代真机录像的行为验证；
+2. 2026-12-04 的真机 10 分钟录像**未入库**（个人面部数据、`recordings/` 被忽略），
+   其 P95 264 ms / 翻转 0.07 / stop 0 只能算本地 pilot，**不可由评审复核**；
+3. 回放台校验的是“事件与指标”，不是浏览器 MediaPipe 的实时帧率；
+   实时性能仍以 demo 页 `实测 FPS` 与真机日志为准。
+
+## 5. 与六场景验收的关系
+
+- 六场景（`camera-acceptance-2026-12-11.md`）验证的是**在场/质量/关镜归零**；
+- 本文件验证的是**事件识别与指标门槛**；
+- 两者合起来才覆盖“视觉事件回放通过”这条验收项；单有六场景摘要不算通过。
+
+## 6. 依据与出处
+
+- 工具：`vision/runtime/metrics.js`（指标）、`vision/tools/replay_vision.mjs`（执行）；
+- 数据：`vision/tests/fixtures/replay-demo.jsonl`（已入库）；
+- 无外部依据。

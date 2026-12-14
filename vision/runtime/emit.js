@@ -57,7 +57,9 @@ export function toVisionFrame(observation, context, { contractVersion = 1 } = {}
   // 兼容旧服务端时，保留原来的 v1 字段。
   if (Number(contractVersion) >= 2) {
     for (const key of EXTENDED_KEYS) {
-      if (observation[key] !== undefined) frame[key] = observation[key];
+      // 无人脸/无虹膜时 emotion 会给 gaze/head/blink/affect = null；
+      // 契约里这些是 object（非 nullable），写 null 会被服务端判为不合规帧，直接省略。
+      if (observation[key] !== undefined && observation[key] !== null) frame[key] = observation[key];
     }
   }
   return assertVisionFrame(frame);

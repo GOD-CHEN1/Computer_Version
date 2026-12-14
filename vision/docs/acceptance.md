@@ -145,3 +145,22 @@ node vision/tools/replay_metrics.mjs --input vision/recordings/synthetic-10min.j
 补测完成后把 `metrics-*.md` 附到 PR #20 评论，并同步本节状态。
 
 录制脚本与环境检查见 `vision/docs/recording-guide.md`（10 分钟脚本、导出方式、交付方式、隐私说明）。
+
+## 6. 12 秒会话聚合 · 真机六场景（2026-12-11）
+
+| # | 场景 | 结果 | 证据 |
+| --- | --- | --- | --- |
+| 1 | 静坐 | ✅ | 在场 95–100%、嘴动 0% |
+| 2 | 说话 | ✅ | 嘴动 81% |
+| 3 | 中等转头 | ✅ | 在场 min 65%、不可用 0% |
+| 4 | 低头/离屏 | ✅ | 离屏期间在场 0% |
+| 5 | 遮挡 | ✅ | 不可用 36%、`presence_at` 停更 13.4 s |
+| 6 | 关镜 | ✅ | 末样本在场 0（`presence_stale=true`，差 1.63 s） |
+| — | 视线看屏 | ⚠️ 不可测 | 见 `open-issues/gaze-unusable.md` |
+| 视觉事件回放通过 | ✅ | `node vision/tools/replay_vision.mjs --input vision/tests/fixtures/replay-demo.jsonl` → PASS；事件/指标/两次指纹一致，见 `vision/docs/replay-events.md` |
+| 断网/无摄像头降级不影响对话 | ⚠️ 服务端 ✅ / 浏览器待人工 | `pytest tests/integration/test_app.py -q` → 21 passed（含无摄像头、provider 断网、视觉 unavailable）；前端 `devices.mjs` 有降级路径，浏览器人工记录待补；见 `members/wangjie/evidence/2026-12-14-degradation.md` |
+| 视觉不单独触发结束/打断 | ✅ | 摘要无控制字段（单测锁死）+ transport 无 vision→turn 路径（`app/transport.py:620-654`） |
+
+- 数据：`members/wangjie/evidence/scene-1..6*.json`（只含摘要）；
+- 分析：`members/wangjie/evidence/2026-12-11-six-scenes.md`；
+- 复跑：`vision/docs/camera-acceptance-2026-12-11.md`。

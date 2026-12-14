@@ -127,7 +127,25 @@ export function createEventDetector({ thresholds = {} } = {}) {
     return events;
   }
 
-  return { update, reset, activeKinds: () => Array.from(active.keys()) };
+  /**
+   * 低质量 / 关镜时强制收尾：把仍在进行的事件按 phase=end 发出，并标注原因。
+   * 不这样做的话，事件会挂着直到 MAX_ACTIVE_MS，服务端会看到人已离开但事件没结束。
+   */
+  function flush(t_ms, reason = "quality_lost") {
+    const events = [];
+    for (const [kind, current] of active) {
+      if (current.announced) {
+        const duration = t_ms - current.start_ms;
+        events.push(stripInternal({
+          ...current, state: "end", end_ms: t_ms, duration_ms: duration, reason,
+        }));
+      }
+      active.delete(kind);
+    }
+    return events;
+  }
+
+  return { update, reset, flush, activeKinds: () => Array.from(active.keys()) };
 }
 
 function round3(value) {

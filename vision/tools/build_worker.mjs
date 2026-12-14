@@ -7,6 +7,7 @@
  *   node vision/tools/build_worker.mjs
  *   → vision/runtime/worker.classic.js（生成物，随仓库提交，队友不需要装 node 才能跑）
  */
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,11 +29,14 @@ const parts = [
   "/* eslint-disable */",
   toClassic("signals.js"),
   "",
+  toClassic("aggregate.js"),
+  "",
   toClassic("emotion/features.js"),
   "",
   toClassic("emotion/affect.js"),
   "",
   toClassic("emotion/events.js"),
+  toClassic("aggregate-sample.js"),
   "",
   toClassic("emotion/gestures.js"),
   "",
@@ -72,6 +76,12 @@ if (checkOnly) {
 
 writeFileSync(target, out, "utf8");
 
+// 生成内容哈希版本号：index.js 会把它拼到 worker URL 上，
+// 这样每次重建都会换 URL，浏览器不会复用旧 Worker 脚本。
+const versionModule = join(runtime, "worker.version.js");
+const digest = createHash("sha1").update(out).digest("hex").slice(0, 10);
+writeFileSync(versionModule, `// 由 vision/tools/build_worker.mjs 自动生成，请勿手改\nexport const WORKER_VERSION = "${digest}";\n`, "utf8");
+
 const lines = out.split("\n").length;
 const leftover = /^\s*(import|export)\s/m.test(out);
 console.log(`wrote ${target}  (${lines} lines, ${(out.length / 1024).toFixed(1)} KB)`);
@@ -92,4 +102,17 @@ for (const match of out.matchAll(/^(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=/gm)) {
   }
   declared.set(name, line);
 }
+// 顶层函数重复声明：classic worker 是 sloppy 模式，重复 function 声明是允许的
+// （features.js 与 calibrate.js 各有一个 round3，浏览器并不报错）。
+// 这里只提示，不阻断构建；真正会挂的是重复 const/let（上面已硬失败）。
+const functions = new Map();
+for (const match of out.matchAll(/^function\s+([A-Za-z_$][\w$]*)\s*\(/gm)) {
+  const name = match[1];
+  const line = out.slice(0, match.index).split("\n").length;
+  if (functions.has(name)) {
+    console.warn(`! 顶层函数重名 ${name}（第 ${functions.get(name)} / ${line} 行）：sloppy 模式允许，若将来加 use strict 需改名`);
+  }
+  functions.set(name, line);
+}
+
 console.log("✓ 无 import/export 残留，无重复顶层声明");

@@ -8,6 +8,7 @@ import {
   DEFAULT_THRESHOLDS,
   eyeGaze,
   faceBox,
+  gazeFromBlendshapes,
   headPose,
   mouthActivity,
 } from "../runtime/signals.js";
@@ -416,4 +417,41 @@ test("连续左右扫头：每换一次向都要记一条，不需要停下来",
 
   // 两轮扫动 = 至少 4 次换向，应各记一条（允许边界少一条，但不能只有 1 条）
   assert.ok(emitted.length >= 3, "连续扫头应每换向记一条，实际 " + emitted.length + " 条：" + JSON.stringify(emitted));
+});
+
+test("eyeGaze：虹膜饱和（|gazeX|≥0.98）时返回 null，不编造“一直没看屏幕”", () => {
+  const landmarks = Array.from({ length: 478 }, () => ({ x: 0.5, y: 0.5, z: 0 }));
+  // 眼睛外/内角：宽度 0.1；虹膜被放到眼角外 → 偏移远大于半宽 → 饱和
+  landmarks[33] = { x: 0.40, y: 0.50, z: 0 };  // leftEyeOuter
+  landmarks[133] = { x: 0.45, y: 0.50, z: 0 }; // leftEyeInner
+  landmarks[362] = { x: 0.55, y: 0.50, z: 0 }; // rightEyeInner
+  landmarks[263] = { x: 0.60, y: 0.50, z: 0 }; // rightEyeOuter
+  // 两只虹膜同向偏移（都偏右），否则平均后互相抵消
+  landmarks[468] = { x: 0.70, y: 0.50, z: 0 }; // leftIris
+  landmarks[473] = { x: 0.80, y: 0.50, z: 0 }; // rightIris
+  assert.equal(eyeGaze(landmarks), null);
+});
+
+test("eyeGaze：虹膜在眼中心附近时给出有限值", () => {
+  const landmarks = Array.from({ length: 478 }, () => ({ x: 0.5, y: 0.5, z: 0 }));
+  landmarks[33] = { x: 0.40, y: 0.50, z: 0 };
+  landmarks[133] = { x: 0.45, y: 0.50, z: 0 };
+  landmarks[362] = { x: 0.55, y: 0.50, z: 0 };
+  landmarks[263] = { x: 0.60, y: 0.50, z: 0 };
+  landmarks[468] = { x: 0.425, y: 0.50, z: 0 };
+  landmarks[473] = { x: 0.575, y: 0.50, z: 0 };
+  const gaze = eyeGaze(landmarks);
+  assert.ok(gaze, "应返回对象");
+  assert.ok(Math.abs(gaze.gazeX) < 0.5, String(gaze.gazeX));
+});
+
+test("gazeFromBlendshapes：两眼同向时方向一致，反向时抵消为 0", () => {
+  // 都看向左：左眼 out、右眼 in
+  const left = gazeFromBlendshapes({ eyeLookOutLeft: 0.8, eyeLookInRight: 0.8 });
+  assert.ok(left && left.gazeX > 0.5, JSON.stringify(left));
+  // 都看向右：左眼 in、右眼 out
+  const right = gazeFromBlendshapes({ eyeLookInLeft: 0.8, eyeLookOutRight: 0.8 });
+  assert.ok(right && right.gazeX < -0.5, JSON.stringify(right));
+  // 没有 eyeLook 数据 → null，不编造
+  assert.equal(gazeFromBlendshapes({ jawOpen: 0.3 }), null);
 });

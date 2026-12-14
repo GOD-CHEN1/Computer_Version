@@ -13,7 +13,7 @@
  * 本文件必须只依赖 signals.js 与 emotion/ 下的纯逻辑——它会被拼进 classic worker。
  */
 
-import { blendshapeMap, clamp01 } from "./signals.js";
+import { blendshapeMap, clamp01, gazeFromBlendshapes, mouthActivity } from "./signals.js";
 import { asymmetry, blinkStats, intensity, regionStats } from "./emotion/features.js";
 import { rollingRestReference } from "./emotion/rest.js";
 import { AFFECT_SOURCE, checkConsistency, estimateAffect } from "./emotion/affect.js";
@@ -25,6 +25,8 @@ export const EMOTION_LABEL_IDS = [
   "neutral", "happiness", "surprise", "sadness",
   "anger", "disgust", "fear", "contempt",
 ];
+
+const round3Field = (value) => Math.round(value * 1000) / 1000;
 
 const avg = (map, ...keys) => keys.reduce((sum, key) => sum + (map[key] ?? 0), 0) / keys.length;
 
@@ -120,6 +122,10 @@ export function createEmotionTracker({
   onClassifierError = null,
   /** 异步标签回来得太晚（超过这个毫秒数）就不再用，避免贴旧标签 */
   lateMaxAgeMs = 400,
+  /** 排队事件的最大滞留时间：超过就丢弃，不把几秒前的事件当现在 */
+  pendingMaxAgeMs = 400,
+  /** 质量心跳间隔（毫秒）：低质持续时按 1 Hz 报一次 quality+原因 */
+  qualityHeartbeatMs = 1000,
 } = {}) {
   const active = classifier ?? {
     modelVersion: EMOTION_MODEL_VERSION,
@@ -147,6 +153,17 @@ export function createEmotionTracker({
   // 异步推理：请求在途时记下时间戳；回来后先存 lateLabels，下一帧再落库
   let pendingRequest = null;
   let lateLabels = null;
+
+  // P0-3 结构化字段的时序累计（只留计数与时间戳，不留坐标/帧）
+  let mouthActiveAt = null;
+  let lastBlinkAt = null;
+  const blinkTimes = []; // 最近 60 s 的眨眼时刻（固定上限，超出即 shift）
+  let gazeOffSince = null;
+  let gazeOffMs = 0;
+  // P0-4：质量心跳
+  let lastQuality = null;
+  let lastQualityAt = -Infinity;
+  let lastQualityReasons = [];
 
 
   /** 把分类器输出（数组或 Promise 的结果）换算成排序后的标签；顺带更新 EMA 平滑 */
@@ -187,6 +204,14 @@ export function createEmotionTracker({
     pendingEvents = [];
     pendingRequest = null;
     lateLabels = null;
+    mouthActiveAt = null;
+    lastBlinkAt = null;
+    blinkTimes.length = 0;
+    gazeOffSince = null;
+    gazeOffMs = 0;
+    lastQuality = null;
+    lastQualityAt = -Infinity;
+    lastQualityReasons = [];
   }
 
   /**
@@ -202,6 +227,15 @@ export function createEmotionTracker({
   function update(faceBlendshapes, t_ms, quality = "good", extras = {}) {
     // 只有完全不可用（没脸/没数据）才不产出；low 仍要给过程量与证据，
     // 否则低光或轻微偏头会让页面录制与基线报告整段空白
+    // ---- P0-4：质量心跳与低质收尾 ----
+    // 质量变差（low/unavailable）时，不能把进行中的事件挂在 ACTIVE 状态：
+    // 强制按 phase=end + reason=quality_lost 收尾，并复位手势。
+    if (quality !== "good") {
+      const flushed = detector ? detector.flush(t_ms, "quality_lost") : [];
+      gestures?.reset();
+      for (const event of flushed) pendingEvents.push({ ...event, _queuedAt: t_ms });
+    }
+
     if (quality === "unavailable") return null;
 
     const map = blendshapeMap(faceBlendshapes);
@@ -220,7 +254,9 @@ export function createEmotionTracker({
     const labelDue = quality === "good" && t_ms - lastEmit >= intervalMs;
     if (!stateDue && !labelDue) {
       // 这一帧不发状态，但已检测到的事件（尤其是 end）必须排队，否则状态机会卡住
-      if (fired.length || gestured.length) pendingEvents.push(...fired, ...gestured);
+      if (fired.length || gestured.length) {
+        for (const event of [...fired, ...gestured]) pendingEvents.push({ ...event, _queuedAt: t_ms });
+      }
       return null;
     }
 
@@ -269,6 +305,72 @@ export function createEmotionTracker({
       ? restReferenceProvider({ history: restHistory, regions: regionsNow, now: t_ms })
       : rollingRestReference(restHistory, { windowMs: 20000, quantile: 0.2, now: t_ms });
 
+    // ---- P0-3：gaze / head / mouth / blink 结构化字段 ----
+    // 只输出摘要型字段（是否在屏、累计离屏时长、嘴部活动与静默时长、眨眼频率），
+    // 不输出虹膜/关键点坐标；没有虹膜数据时 gaze 为 null，不编造。
+    // 优先用虹膜算出的 gaze；它饱和/缺失时退回 blendshape 的 eyeLook*
+    let gazeSource = extras.gaze ?? null;
+    if (!gazeSource) gazeSource = gazeFromBlendshapes(map);
+    const gazeX = gazeSource?.gazeX;
+    let gaze = null;
+    if (Number.isFinite(gazeX)) {
+      const onScreen = Math.abs(gazeX) <= 0.35;
+      if (onScreen) {
+        gazeOffSince = null;
+        gazeOffMs = 0;
+      } else if (gazeOffSince === null) {
+        gazeOffSince = t_ms;
+      }
+      if (gazeOffSince !== null) gazeOffMs = t_ms - gazeOffSince;
+      gaze = {
+        gazeX,
+        gazeY: Number.isFinite(gazeSource?.gazeY) ? gazeSource.gazeY : null,
+        source: gazeSource?.source ?? "iris",
+        on_screen: onScreen,
+        off_ms: Math.round(gazeOffMs),
+      };
+    }
+
+    const head = extras.head
+      ? { yaw: extras.head.yaw ?? 0, pitch: extras.head.pitch ?? 0, roll: extras.head.roll ?? 0 }
+      : null;
+
+    const mouthLevel = clamp01(mouthActivity(map));
+    const mouthActiveNow = mouthLevel >= 0.09; // 与 signals 的 mouthOn 保持一致
+    if (mouthActiveNow) mouthActiveAt = t_ms;
+    const mouth = {
+      active: mouthActiveNow,
+      // 嘴部"闭合比例"：活动越低越接近 1（只作弱线索，不做表情结论）
+      closed_ratio: round3Field(clamp01(1 - mouthLevel)),
+      silent_ms: mouthActiveAt === null ? Math.round(t_ms) : Math.round(t_ms - mouthActiveAt),
+    };
+
+    const blinkNow = blinkStats(map);
+    if (blinkNow.level >= 0.5 && (lastBlinkAt === null || t_ms - lastBlinkAt > 150)) {
+      lastBlinkAt = t_ms;
+      blinkTimes.push(t_ms);
+    }
+    while (blinkTimes.length && t_ms - blinkTimes[0] > 60000) blinkTimes.shift();
+    const blink = {
+      ...blinkNow,
+      // 最近 60 s 的眨眼次数（≈ 次/分钟）
+      rate: blinkTimes.length,
+      last_ms: lastBlinkAt === null ? null : Math.round(lastBlinkAt),
+    };
+
+    // 质量心跳：质量变化或每 qualityHeartbeatMs 报一次（供页面/服务端判断"还在不在看"）
+    const qualityChanged = quality !== lastQuality;
+    if (qualityChanged || t_ms - lastQualityAt >= qualityHeartbeatMs) {
+      lastQuality = quality;
+      lastQualityAt = t_ms;
+      lastQualityReasons = extras.qualityReasons ?? lastQualityReasons;
+    }
+    const qualityHeartbeat = {
+      quality,
+      reasons: lastQualityReasons,
+      at: Math.round(lastQualityAt),
+    };
+
     const affectResult = affect ? estimateAffect(map) : null;
     // 注入了分类器但没有预测结果、也没有事件、连 blendshape 都没有 → 没有任何可报的东西
     if (!sorted && !fired.length && !hasMap) return null;
@@ -306,7 +408,7 @@ export function createEmotionTracker({
       values: roundMap(map),
       asym: asymmetry(map),
       intensity: intensity(map, restReference ?? baseline?.regions ?? baselineRegions),
-      blink: blinkStats(map),
+      blink,
       // FR2：动作直算的效价/唤醒 + 与标签的一致性（只报告矛盾，不互相修正）
       affect: affectResult
         ? {
@@ -318,12 +420,19 @@ export function createEmotionTracker({
         }
         : undefined,
       events: (() => {
-        const all = [...pendingEvents, ...fired, ...gestured];
+        const queued = pendingEvents
+          .filter((event) => t_ms - (event._queuedAt ?? t_ms) <= pendingMaxAgeMs)
+          .map(({ _queuedAt, ...event }) => event);
+        const fresh = [...fired, ...gestured].map((event) => event);
         pendingEvents = [];
+        const all = [...queued, ...fresh];
         return all.length ? all : undefined;
       })(),
-      gaze: extras.gaze ?? undefined,
-      head: extras.head ?? undefined,
+      // 内存态用 null 表示"本次没有可用数据"；组帧时 null 会被跳过（见 emit.js）
+      gaze,
+      head,
+      mouth,
+      quality_heartbeat: qualityHeartbeat,
     };
   }
 

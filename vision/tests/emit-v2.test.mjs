@@ -6,6 +6,7 @@ import {
   VISION_EVENTS_V2,
   assertVisionFrame,
   toAffectStateFrame,
+  toVisionFrame,
 } from "../runtime/emit.js";
 import { createEmotionTracker } from "../runtime/emotion.js";
 
@@ -50,4 +51,19 @@ test("toAffectStateFrame：缺 affect / 数值越界 / unavailable 都要报错"
   const unavailable = stateAt();
   unavailable.quality = "unavailable";
   assert.throws(() => toAffectStateFrame(unavailable, { sessionId: "S", seq: 0 }), /unavailable/);
+});
+
+test("v2 帧：gaze/head/blink/affect 为 null 时省略字段（契约 object 不接受 null）", () => {
+  const frame = toVisionFrame(
+    {
+      t_ms: 100, event: "model_result", confidence: 0.8, quality: "good",
+      labels: [{ label_id: "neutral", score: 0.8 }], model_version: "fer8-v2",
+      gaze: null, head: null, blink: null, affect: null, events: null,
+    },
+    { sessionId: "s1", seq: 1 },
+    { contractVersion: 2 },
+  );
+  for (const key of ["gaze", "head", "blink", "affect", "events"]) {
+    assert.equal(key in frame, false, `不应写入 ${key}: null`);
+  }
 });
