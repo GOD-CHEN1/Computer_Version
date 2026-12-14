@@ -69,5 +69,8 @@ jobs:
       - name: Verify generated worker bundle is up to date
         # worker.classic.js 是 emotion.js 等的拼装产物；源改了没重跑构建就提交，
         # Worker 里会跑旧逻辑（本仓库真实发生过一次）。
-        run: node vision/tools/build_worker.mjs --check
+        # 两道检查：--check 只读比对；git diff 兜底，防止脚本"只重写就返回 0"。
+        run: |
+          node vision/tools/build_worker.mjs --check
+          git diff --exit-code -- vision/runtime/worker.classic.js
 
