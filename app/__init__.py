@@ -121,6 +121,12 @@ def create_app(config=None):
     def avatar_asset(name):
         return send_from_directory(avatar_assets / "avatar", name)
 
+    @app.post("/api/avatars/generate")
+    def generate_avatar():
+        current_user()
+        from .portrait import generate_portrait
+        return generate_portrait()
+
     @app.get("/assets/scene/<path:name>")
     def scene_asset(name):
         return send_from_directory(avatar_assets / "scene", name)
