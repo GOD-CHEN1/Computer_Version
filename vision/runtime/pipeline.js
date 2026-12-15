@@ -17,7 +17,7 @@ export function createPipeline(options = {}) {
   const tracker = createSignalTracker({ thresholds: options.thresholds });
 
   // M2：加载期校准——复用同一条流水线采样，不额外加载模型
-  const calibrationOptions = { durationMs: options.calibrateMs, thresholds: options.thresholds };
+  const calibrationOptions = { durationMs: options.calibrateMs, thresholds: options.thresholds ?? {} };
   let calibration = options.calibrateMs > 0 ? createCalibration(calibrationOptions) : null;
   let calibrationReported = false;
   let calibrationSummary = null;
@@ -111,6 +111,7 @@ export function createPipeline(options = {}) {
     finishCalibration() {
       if (calibration && !calibrationReported) {
         calibrationReported = true;
+        calibration.finish?.();
         calibrationSummary = calibration.result();
         tracker.reset();
         tracker.setYawBaseline(

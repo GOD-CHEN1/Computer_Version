@@ -21,15 +21,18 @@ export const DEFAULT_CALIBRATION = {
   minFaceRatio: 0.02,
   minBrightness: 38,
   maxBrightness: 210,
-  /** 偏航超过它算侧脸（弧度） */
-  turnedYaw: 0.35,
+  /** 偏航超过它算侧脸（鼻尖偏移×100，与 signals.js 的 turnedYaw 一致） */
+  turnedYaw: 8,
 };
 
 export function createCalibration(options = {}) {
-  const settings = { ...DEFAULT_CALIBRATION, ...(options ?? {}) };
+  // 支持 { thresholds: {...} } 的写法：与逐帧判据共用同一组阈值
+  const { thresholds = {}, ...rest } = options ?? {};
+  const settings = { ...DEFAULT_CALIBRATION, ...thresholds, ...rest };
   const samples = [];
   let startedAt = null;
   let finished = false;
+  let insufficient = false;
 
   function add(sample) {
     if (finished) return;
@@ -58,7 +61,7 @@ export function createCalibration(options = {}) {
   }
 
   function result() {
-    return summarize(samples, settings);
+    return summarize(samples, { ...settings, insufficient });
   }
 
   return {
@@ -68,8 +71,9 @@ export function createCalibration(options = {}) {
     get frames() {
       return samples.length;
     },
-    /** 采样窗口用满或被显式结束 */
+    /** 采样窗口用满或被显式结束；帧数不足时标记 insufficient，不能算校准通过 */
     finish() {
+      if (samples.length < settings.minFrames) insufficient = true;
       finished = true;
     },
   };
@@ -115,6 +119,15 @@ export function summarize(samples, options = {}) {
   const gazeX = gazes.length ? round3(mean(gazes)) : null;
 
   const reasons = [];
+  if (settings.insufficient) {
+    return {
+      verdict: "insufficient_samples",
+      reasons: ["insufficient_samples"],
+      frames: samples.length,
+      baseline: null,
+      advice: "有效帧不足，请保持正脸 1–2 秒后重试；期间角色仍可用文字/语音。",
+    };
+  }
   if (brightness !== null && brightness < settings.minBrightness) reasons.push("too_dark");
   if (brightness !== null && brightness > settings.maxBrightness) reasons.push("too_bright");
   if (faceRatio.mean < settings.minFaceRatio) reasons.push("face_too_small");

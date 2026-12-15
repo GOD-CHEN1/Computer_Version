@@ -58,6 +58,8 @@ export const DEFAULT_THRESHOLDS = {
   minFaceRatio: 0.02,
   /** 亮度 0-255 的下限 */
   minBrightness: 38,
+  /** 亮度上限（过曝）：与 calibrate.js 的 maxBrightness 保持一致 */
+  maxBrightness: 210,
   /** 判定"画面不可用"前允许的无人脸时长（毫秒） */
   faceGraceMs: 1200,
   /** 同类事件的最小间隔（冷却），避免一帧一条刷屏 */
@@ -308,6 +310,7 @@ export function assessQuality({ landmarks, brightness = null, thresholds = DEFAU
 
   if (box.area < thresholds.minFaceRatio) reasons.push("face_too_small");
   if (typeof brightness === "number" && brightness < thresholds.minBrightness) reasons.push("too_dark");
+  if (typeof brightness === "number" && brightness > (thresholds.maxBrightness ?? 255)) reasons.push("too_bright");
 
   const pose = headPose(landmarks);
   if (pose && Math.abs(pose.yaw - yawOffset) > (thresholds.turnedYaw ?? thresholds.yawOn)) reasons.push("turned_away");

@@ -60,6 +60,8 @@ const DEFAULT_THRESHOLDS = {
   minFaceRatio: 0.02,
   /** 亮度 0-255 的下限 */
   minBrightness: 38,
+  /** 亮度上限（过曝）：与 calibrate.js 的 maxBrightness 保持一致 */
+  maxBrightness: 210,
   /** 判定"画面不可用"前允许的无人脸时长（毫秒） */
   faceGraceMs: 1200,
   /** 同类事件的最小间隔（冷却），避免一帧一条刷屏 */
@@ -310,6 +312,7 @@ function assessQuality({ landmarks, brightness = null, thresholds = DEFAULT_THRE
 
   if (box.area < thresholds.minFaceRatio) reasons.push("face_too_small");
   if (typeof brightness === "number" && brightness < thresholds.minBrightness) reasons.push("too_dark");
+  if (typeof brightness === "number" && brightness > (thresholds.maxBrightness ?? 255)) reasons.push("too_bright");
 
   const pose = headPose(landmarks);
   if (pose && Math.abs(pose.yaw - yawOffset) > (thresholds.turnedYaw ?? thresholds.yawOn)) reasons.push("turned_away");
@@ -1657,15 +1660,18 @@ const DEFAULT_CALIBRATION = {
   minFaceRatio: 0.02,
   minBrightness: 38,
   maxBrightness: 210,
-  /** 偏航超过它算侧脸（弧度） */
-  turnedYaw: 0.35,
+  /** 偏航超过它算侧脸（鼻尖偏移×100，与 signals.js 的 turnedYaw 一致） */
+  turnedYaw: 8,
 };
 
 function createCalibration(options = {}) {
-  const settings = { ...DEFAULT_CALIBRATION, ...(options ?? {}) };
+  // 支持 { thresholds: {...} } 的写法：与逐帧判据共用同一组阈值
+  const { thresholds = {}, ...rest } = options ?? {};
+  const settings = { ...DEFAULT_CALIBRATION, ...thresholds, ...rest };
   const samples = [];
   let startedAt = null;
   let finished = false;
+  let insufficient = false;
 
   function add(sample) {
     if (finished) return;
@@ -1694,7 +1700,7 @@ function createCalibration(options = {}) {
   }
 
   function result() {
-    return summarize(samples, settings);
+    return summarize(samples, { ...settings, insufficient });
   }
 
   return {
@@ -1704,8 +1710,9 @@ function createCalibration(options = {}) {
     get frames() {
       return samples.length;
     },
-    /** 采样窗口用满或被显式结束 */
+    /** 采样窗口用满或被显式结束；帧数不足时标记 insufficient，不能算校准通过 */
     finish() {
+      if (samples.length < settings.minFrames) insufficient = true;
       finished = true;
     },
   };
@@ -1751,6 +1758,15 @@ function summarize(samples, options = {}) {
   const gazeX = gazes.length ? round3(mean(gazes)) : null;
 
   const reasons = [];
+  if (settings.insufficient) {
+    return {
+      verdict: "insufficient_samples",
+      reasons: ["insufficient_samples"],
+      frames: samples.length,
+      baseline: null,
+      advice: "有效帧不足，请保持正脸 1–2 秒后重试；期间角色仍可用文字/语音。",
+    };
+  }
   if (brightness !== null && brightness < settings.minBrightness) reasons.push("too_dark");
   if (brightness !== null && brightness > settings.maxBrightness) reasons.push("too_bright");
   if (faceRatio.mean < settings.minFaceRatio) reasons.push("face_too_small");
@@ -2356,7 +2372,7 @@ function createPipeline(options = {}) {
   const tracker = createSignalTracker({ thresholds: options.thresholds });
 
   // M2：加载期校准——复用同一条流水线采样，不额外加载模型
-  const calibrationOptions = { durationMs: options.calibrateMs, thresholds: options.thresholds };
+  const calibrationOptions = { durationMs: options.calibrateMs, thresholds: options.thresholds ?? {} };
   let calibration = options.calibrateMs > 0 ? createCalibration(calibrationOptions) : null;
   let calibrationReported = false;
   let calibrationSummary = null;
@@ -2450,6 +2466,7 @@ function createPipeline(options = {}) {
     finishCalibration() {
       if (calibration && !calibrationReported) {
         calibrationReported = true;
+        calibration.finish?.();
         calibrationSummary = calibration.result();
         tracker.reset();
         tracker.setYawBaseline(
