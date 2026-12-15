@@ -73,6 +73,8 @@ async function visionInit(config) {
     thresholds: config.thresholds,
     calibrateMs: config.calibrateMs || 0,
     onCalibration: function (result) {
+      // 校准结束后强制第一条标签：否则校准期的 lastLabel 会让稳定输入只剩一条分类
+      if (visionEmotion) visionEmotion.forceNextLabel();
       self.postMessage({ type: "calibration", result: result });
       // 52 维基线喂给强度计算（若表情模块已建好）
       if (visionEmotion && result && result.baseline) visionEmotion.setBaseline(result.baseline);

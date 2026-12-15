@@ -2005,6 +2005,8 @@ function createEmotionTracker({
   pendingMaxAgeMs = 400,
   /** 质量心跳间隔（毫秒）：低质持续时按 1 Hz 报一次 quality+原因 */
   qualityHeartbeatMs = 1000,
+  /** 标签心跳：即使标签没变，也至少每这么久重报一次（服务端 1.5 s 有效期需要续报） */
+  labelHeartbeatMs = 1000,
 } = {}) {
   const active = classifier ?? {
     modelVersion: EMOTION_MODEL_VERSION,
@@ -2021,6 +2023,7 @@ function createEmotionTracker({
   let lastEmit = -Infinity;
   let lastStateEmit = -Infinity;
   let lastLabel = null;
+  let lastLabelAt = null;
   let lastConfidence = 0;
   let lastEmission = "unknown";
   // 52 维个人基线（calibrate.js 产出）；没有它时强度用默认静息先验
@@ -2075,6 +2078,7 @@ function createEmotionTracker({
     lastEmit = -Infinity;
     lastStateEmit = -Infinity;
     lastLabel = null;
+    lastLabelAt = null;
     lastConfidence = 0;
     lastEmission = "unknown";
     detector?.reset();
@@ -2115,7 +2119,12 @@ function createEmotionTracker({
       for (const event of flushed) pendingEvents.push({ ...event, _queuedAt: t_ms });
     }
 
-    if (quality === "unavailable") return null;
+    if (quality === "unavailable") {
+      // 关镜/丢脸：作废在途与迟到的异步结果，避免旧证据在恢复后驱动新状态
+      pendingRequest = null;
+      lateLabels = null;
+      return null;
+    }
 
     const map = blendshapeMap(faceBlendshapes);
     const hasMap = Object.keys(map).length > 0;
@@ -2260,14 +2269,18 @@ function createEmotionTracker({
     // 只在"标签变了 / 置信度跳变 / 太久没发"时真正推 model_result
     let emitModelResult = labels.length > 0;
     if (emitModelResult && onlyOnChange) {
+      // 标签没变也要续报：服务端把超过 1.5 s 的观察当作过期，
+      // 只发"变化"会让稳定输入在服务端看起来像断流。
+      const heartbeat = lastLabelAt !== null && t_ms - lastLabelAt >= labelHeartbeatMs;
       const changed = lastLabel === null
         || labels[0].label_id !== lastLabel
         || Math.abs(confidence - lastConfidence) >= 0.15
-        || t_ms - (lastEmit - intervalMs) >= 2000;
+        || heartbeat;
       emitModelResult = changed;
     }
     if (emitModelResult) {
       lastLabel = labels[0].label_id;
+      lastLabelAt = t_ms;
       lastConfidence = confidence;
       lastEmission = "ok";
     }
@@ -2315,7 +2328,14 @@ function createEmotionTracker({
     };
   }
 
-  return { update, reset, setBaseline, classifier: active };
+  /** 校准结束/会话重置后调用：强制下一次标签机会立即对外发，不等"变化" */
+  function forceNextLabel() {
+    lastLabel = null;
+    lastLabelAt = null;
+    lastEmit = -Infinity;
+  }
+
+  return { update, reset, setBaseline, forceNextLabel, classifier: active };
 }
 
 /**
@@ -2679,6 +2699,8 @@ async function visionInit(config) {
     thresholds: config.thresholds,
     calibrateMs: config.calibrateMs || 0,
     onCalibration: function (result) {
+      // 校准结束后强制第一条标签：否则校准期的 lastLabel 会让稳定输入只剩一条分类
+      if (visionEmotion) visionEmotion.forceNextLabel();
       self.postMessage({ type: "calibration", result: result });
       // 52 维基线喂给强度计算（若表情模块已建好）
       if (visionEmotion && result && result.baseline) visionEmotion.setBaseline(result.baseline);

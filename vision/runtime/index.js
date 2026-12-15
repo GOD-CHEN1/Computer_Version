@@ -257,6 +257,7 @@ async function startOnMainThread(videoElement, onObservation, config, clock) {
     driftThresholds: config.driftThresholds,
     driftFrames: config.driftFrames,
     onCalibration: (result) => {
+        emotion.forceNextLabel?.();
       // 校准产出的 52 维基线直接喂给强度计算（只留内存）
       emotion?.setBaseline(result?.baseline ?? null);
       config.onCalibration?.(result);

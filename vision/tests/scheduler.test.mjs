@@ -106,7 +106,7 @@ test("双速率：过程量 12 Hz、model_result 4 Hz", () => {
   assert.ok(states[0].regions && states[0].affect);
 });
 
-test("onlyOnChange：标签稳定时不再重复发 model_result", () => {
+test("onlyOnChange：标签稳定时按心跳续报，不逐帧重复", () => {
   const tracker = createEmotionTracker({ intervalMs: 250, stateIntervalMs: 250, smooth: 0, onlyOnChange: true });
   const face = blend([["mouthSmileLeft", 0.8], ["mouthSmileRight", 0.8]]);
   const sent = [];
@@ -114,6 +114,9 @@ test("onlyOnChange：标签稳定时不再重复发 model_result", () => {
     const result = tracker.update(face, t, "good");
     if (result?.emit_model_result) sent.push(t);
   }
-  assert.ok(sent.length <= 2, `应尽快收敛，实际发了 ${sent.length} 次：${sent}`);
-  assert.equal(sent[0], 0);
+  assert.equal(sent[0], 0, "第一条应立即发");
+  for (let i = 1; i < sent.length; i += 1) {
+    assert.ok(sent[i] - sent[i - 1] <= 1000, "续报间隔应 ≤1000ms：" + JSON.stringify(sent));
+  }
+  assert.ok(sent.length >= 3, "3 秒内应至少续报两次：" + JSON.stringify(sent));
 });
