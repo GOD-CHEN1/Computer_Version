@@ -49,6 +49,8 @@ const DEFAULT_THRESHOLDS = {
   /** blendshape 归一化分值超过它才算活动（实测：静默时残余约 0.02–0.05，故起判点要抬高） */
   mouthOn: 0.09,
   mouthOff: 0.055,
+  /** 两次转头 episode 的最小间隔：正负交替的噪声不应连续触发 */
+  headTurnCooldownMs: 0,
   /** 连续多少帧超过 mouthOn 才认定"在动嘴"，压住单帧噪声 */
   mouthFramesToArm: 2,
   /** 头部偏航（= 鼻尖相对脸框中心的位移 ×100）超过它就算"转头"；0.02 ≈ 2% 画幅宽 */
@@ -187,6 +189,8 @@ const dist = (a, b) => (a && b ? Math.hypot(a.x - b.x, a.y - b.y) : NaN);
  * 返回弧度近似值；缺关键点时返回 null。
  */
 function headPose(landmarks) {
+  // 占位点（0,0）不是真实关键点：否则“输入 0”会回读出 -16.47 这种伪偏航
+  const isPlaceholder = (point) => point && point.x === 0 && point.y === 0;
   const nose = pick(landmarks, LM.noseTip);
   const lIn = pick(landmarks, LM.leftEyeInner);
   const rIn = pick(landmarks, LM.rightEyeInner);
@@ -194,19 +198,16 @@ function headPose(landmarks) {
   const rOut = pick(landmarks, LM.rightEyeOuter);
   const chin = pick(landmarks, LM.chin);
   if (!nose || !lIn || !rIn || !chin) return null;
+  if ([nose, lIn, rIn, chin].some(isPlaceholder)) return null;
 
   const eyeMidX = (lIn.x + rIn.x) / 2;
   const eyeMidY = (lIn.y + rIn.y) / 2;
   const eyeSpan = dist(lOut ?? lIn, rOut ?? rIn) || dist(lIn, rIn);
   if (!Number.isFinite(eyeSpan) || eyeSpan <= 0) return null;
 
-  // 偏航：直接用"鼻尖相对脸部外接框中心的横向位移"（归一化坐标，×100 放大成百分之一脸宽）。
-  // 教训：归一化（除以眼距/脸宽）再钳位，会让真实数据长期顶在上限，
-  // 人再转数值也不变 → 偏差恒 0 → 永远不出事件（现场原始偏航曾恒为 -1.2 / -2）。
-  // 位移量本身已经包含"转头"的信息，阈值按归一化坐标给（0.02 ≈ 2% 画幅宽）。
-  const box = faceBox(landmarks);
-  const yawCenter = box ? box.centerX : eyeMidX;
-  const yaw = (nose.x - yawCenter) * 100;
+  // 用眼间距归一：同姿态下人脸缩小一半，offset 与 eyeSpan 同比缩小，读数不变。
+  // ×25 是为了让常见转头幅度与旧阈值（8）保持同一量级；代理值仍不写作角度。
+  const yaw = ((nose.x - eyeMidX) / eyeSpan) * 25;
 
   const chinDx = Math.abs(chin.y - eyeMidY) || 1;
   const pitch = clamp((nose.y - eyeMidY) / chinDx, 0, 1) * 2 - 1;
@@ -216,7 +217,7 @@ function headPose(landmarks) {
   if (rOut && lOut) {
     roll = (Math.atan2(rOut.y - lOut.y, rOut.x - lOut.x) * 180) / Math.PI;
   }
-  return { yaw, pitch, roll, eyeSpan, noseX: nose.x, yawCenter };
+  return { yaw, pitch, roll, eyeSpan, noseX: nose.x, yawCenter: eyeMidX };
 }
 
 /**
@@ -350,6 +351,10 @@ function createSignalTracker(options = {}) {
   let prevYawDelta = 0;
   // 这一轮转头是否已经发过事件：一直偏着头不能按冷却反复发
   let headEmitted = false;
+  let lastHeadEventAt = -Infinity;
+  // 连续同方向帧：交替抖动方向每帧翻转，永远凑不满两帧，不会起 episode
+  let headDir = 0;
+  let headDirRun = 0;
   let yawOffset = 0;
   let lastFaceMs = -Infinity;
   let faceSince = null;
@@ -566,22 +571,27 @@ function createSignalTracker(options = {}) {
     const yawDelta = pose && prevYawSigned !== null ? yawSigned - prevYawSigned : 0;
     const yawSpeed = Math.abs(yawDelta);
     if (pose) prevYawSigned = yawSigned;
-    const headSignal = Math.max(yawDev, yawSpeed);
+    // 起判只用相对参考的偏移：帧间速度会把 1% 的左右抖动放大成“转头”
+    const headSignal = yawDev;
     // 比较结束后再更新，避免自己和自己比
     const lastDelta = prevYawDelta;
 
     if (!headTurned) {
-      const fastTurn = headSignal >= thresholds.yawFastOn;
-      if (headSignal >= thresholds.yawOn) {
-        headAbove += 1;
-        if (fastTurn || headAbove >= thresholds.headFramesToArm) {
+      // 起判要“同一方向连续两帧”：单帧尖峰与正负交替都不算转头。
+      const dir = pose ? Math.sign(yawSigned - (yawRef ?? yawSigned)) : 0;
+      if (headSignal >= thresholds.yawOn && dir !== 0) {
+        if (dir === headDir) headDirRun += 1;
+        else { headDir = dir; headDirRun = 1; }
+        if (headDirRun >= thresholds.headFramesToArm) {
           headTurned = true;
+          lastHeadEventAt = t;
           headPeak = headSignal;
           headStartMs = t;
           headPeakMs = t;
         }
       } else {
-        headAbove = 0;
+        headDir = 0;
+        headDirRun = 0;
       }
     } else {
       if (headSignal > headPeak) {
@@ -602,6 +612,7 @@ function createSignalTracker(options = {}) {
       if ((yawDev <= thresholds.yawOff || centered || reversed) && (yawSpeed <= 0.12 || reversed)) {
         const wasEmitted = headEmitted;
         headTurned = false;
+        lastHeadEventAt = t;
         headAbove = 0;
         headEmitted = false;
         const ended = wasEmitted
