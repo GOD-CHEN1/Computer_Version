@@ -228,3 +228,32 @@ node vision/tools/model_readiness.mjs --bundle <权重包目录>
 node vision/tools/model_readiness.mjs --bundle vision/training                        # fixture 包 → 报告"还缺真实权重"
 node vision/tools/model_readiness.mjs --bundle vision/tests/fixtures/bundle-resnet   # 结构齐全 → 全绿，证明链路就绪
 ```
+
+## 时序模块接入（`emotionTemporal`，主线程）
+
+郭子毅的时序实验模块统一从 `analyze` 接入，不再让调用方自己拼帧：
+
+```js
+await startVision(video, onObservation, {
+  emotionTemporal: {
+    // 每帧调用；只能用当前帧及之前的帧
+    analyze({ map, blendshapes, t_ms, reference, speaking, quality }) {
+      return {
+        scores: [{ label_id: "happiness", score: 0.9 }], // 可选：与单帧打分共用一次
+        events: [{ kind: "brow_flash", state: "start", start_ms: t_ms }], // 可选：并入本帧事件
+      };
+    },
+    reset() { /* 校准结束/会话重置时清内部状态 */ },
+  },
+});
+```
+
+约定：
+
+- **每帧调用**（不再只在 4 Hz 标签机会调用），参考、说话状态、采样时钟都显式传入；
+- 返回 `scores` 时不再调用 `predict`，避免同一帧算两遍；
+- 返回 `events` 会并入该帧事件，走同样的排队/过期/收尾逻辑；
+- `reset()` 在校准完成与会话重置时调用；
+- **只能使用已发生的帧**：任何依赖未来帧/整段回看的输出只能在离线脚本里算，
+  不得作为 `events` 在线返回；
+- Worker 模式无法传函数，`emotionTemporal` 仅主线程生效。

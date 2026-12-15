@@ -94,6 +94,8 @@ export const DEFAULT_OPTIONS = {
   /** 可注入的表情分类器（见 emotion-model.js）。null = 规则版。
    *  真实模型依赖 ESM 运行时，只能跑主线程（useWorker:false）。 */
   emotionClassifier: null,
+  /** 时序模块（analyze）：只支持主线程；Worker 无法传函数 */
+  emotionTemporal: null,
   /** 弱证据（emission_status=unknown）时的回调：不进 model_result，但可给调试面板/日志 */
   onEmotion: null,
 };
@@ -176,6 +178,7 @@ export function createEmotionFromConfig(config = {}) {
     intervalMs: config.emotionIntervalMs,
     stateIntervalMs: config.emotionStateIntervalMs,
     minScore: config.emotionMinScore,
+    temporal: config.emotionTemporal,
     classifier: normalizeClassifier(config.emotionClassifier),
     onClassifierError: config.onClassifierError ?? config.onError ?? null,
   });
