@@ -257,3 +257,16 @@ await startVision(video, onObservation, {
 - **只能使用已发生的帧**：任何依赖未来帧/整段回看的输出只能在离线脚本里算，
   不得作为 `events` 在线返回；
 - Worker 模式无法传函数，`emotionTemporal` 仅主线程生效。
+
+### 讲话干扰策略（speechPolicy）
+
+startVision({ emotionSpeechPolicy: "off" | "mask" | "downweight" })：
+
+| 策略 | 行为 | 用途 |
+| --- | --- | --- |
+| off（默认） | 原样送分类器 | 保持旧行为 |
+| mask | 讲话时把 jawOpen 置 0 | 消除“只张口→惊讶”的路径 |
+| downweight | 讲话时 jawOpen ×0.3 | 保留部分口部证据 |
+
+只调整**送进分类器**的口部输入；mouth.active 与 mouth_motion 事件仍用原始值，
+续说判断不受影响。主线程与 Worker 都透传该参数。

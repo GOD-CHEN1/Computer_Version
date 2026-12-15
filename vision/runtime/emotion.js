@@ -104,6 +104,19 @@ export function scoreEmotions(faceBlendshapes) {
  *   events?:object[], blink?:object, gaze?:object, head?:object,
  *   emission_status:string, consistency?:object}|null}
  */
+/** 讲话干扰：只调整送进分类器的 jawOpen，事件与嘴部活动仍用原始值 */
+function applySpeechPolicy(blendshapes, policy) {
+  if (!blendshapes || !policy || policy === "off") return blendshapes;
+  const factor = policy === "mask" ? 0 : policy === "downweight" ? 0.3 : 1;
+  if (factor === 1) return blendshapes;
+  return blendshapes.map((group) => ({
+    ...group,
+    categories: (group.categories ?? []).map((item) => (
+      item.categoryName === "jawOpen" ? { ...item, score: item.score * factor } : item
+    )),
+  }));
+}
+
 export function createEmotionTracker({
   intervalMs = 250,
   stateIntervalMs = intervalMs,
@@ -130,6 +143,8 @@ export function createEmotionTracker({
   labelHeartbeatMs = 1000,
   /** 时序模块（郭子毅的 analyze）：每帧调用，返回 {scores?, events?}，主线程专用 */
   temporal = null,
+  /** 讲话时的口部策略：off（默认）/ mask（屏蔽 jawOpen）/ downweight（降权） */
+  speechPolicy = "off",
 } = {}) {
   const active = classifier ?? {
     modelVersion: EMOTION_MODEL_VERSION,
@@ -256,6 +271,10 @@ export function createEmotionTracker({
     if (!classifier && !hasMap) return null;
     // 事件每帧都跑（事件需要连续帧才能定起止），输出按 stateIntervalMs 节流
     const fired = detector ? detector.update({ map, gaze: extras.gaze ?? null, head: extras.head ?? null, t_ms }) : [];
+    // 讲话时按策略调整口部输入（只影响分类，不影响事件/嘴部活动）
+    const speaking = extras.speaking === true;
+    const scoringInput = speaking ? applySpeechPolicy(faceBlendshapes, speechPolicy) : faceBlendshapes;
+
     // 调度器说这一帧丢手势（降级），就跳过手势分析；脸与表情不受影响
     const runGestures = gestures && extras.plan?.gesture !== false;
     const gestured = runGestures ? gestures.update({ head: extras.head ?? null, t_ms }) : [];
@@ -311,7 +330,7 @@ export function createEmotionTracker({
       lateLabels = null;
     } else if (labelDue) {
       // 已有异步请求在途：不要每帧再发一次（否则慢推理会堆积请求）
-      const scores = pendingRequest ? null : (temporalScores ?? active.predict({ blendshapes: faceBlendshapes, t_ms, quality, ...extras }));
+      const scores = pendingRequest ? null : (temporalScores ?? active.predict({ blendshapes: scoringInput, t_ms, quality, ...extras }));
       if (scores && typeof scores.then === "function") {
         // 真实 ONNX 的 run() 是异步的：记下请求时间，结果回来后存进 lateLabels，
         // 由下一次 update 落库（帧循环不阻塞，过程量照常 12 Hz 输出）。

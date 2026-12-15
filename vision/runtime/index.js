@@ -96,6 +96,8 @@ export const DEFAULT_OPTIONS = {
   emotionClassifier: null,
   /** 时序模块（analyze）：只支持主线程；Worker 无法传函数 */
   emotionTemporal: null,
+  /** 讲话时口部策略：off / mask / downweight */
+  emotionSpeechPolicy: "off",
   /** 弱证据（emission_status=unknown）时的回调：不进 model_result，但可给调试面板/日志 */
   onEmotion: null,
 };
@@ -179,6 +181,7 @@ export function createEmotionFromConfig(config = {}) {
     stateIntervalMs: config.emotionStateIntervalMs,
     minScore: config.emotionMinScore,
     temporal: config.emotionTemporal,
+    speechPolicy: config.emotionSpeechPolicy,
     classifier: normalizeClassifier(config.emotionClassifier),
     onClassifierError: config.onClassifierError ?? config.onError ?? null,
   });
@@ -521,6 +524,7 @@ async function startWithWorker(videoElement, onObservation, config, clock) {
       emotionIntervalMs: config.emotionIntervalMs,
       emotionStateIntervalMs: config.emotionStateIntervalMs,
       emotionMinScore: config.emotionMinScore,
+      emotionSpeechPolicy: config.emotionSpeechPolicy,
       visionState: Boolean(config.onVisionState),
       visionStateIntervalMs: config.visionStateIntervalMs,
       visionStateWindows: config.visionStateWindows,
