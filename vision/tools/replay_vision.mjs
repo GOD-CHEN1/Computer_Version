@@ -35,6 +35,12 @@ const REQUIRED = [
   "blink:end",
 ];
 
+function percentileOf(values) {
+  if (!values || !values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.round((sorted.length - 1) * 0.95))];
+}
+
 function fingerprint(metrics) {
   const payload = JSON.stringify({
     eventList: metrics.eventList,
@@ -53,7 +59,14 @@ export function replayOnce(frames) {
     eventList: metrics.eventList,
     byKind: metrics.events?.byKind ?? {},
     pass: metrics.pass,
+    measured: metrics.measured ?? {},
+    latency: {
+      all: { p50: metrics.events?.latencyP50Ms ?? null, p95: metrics.events?.latencyP95Ms ?? null, n: (metrics.events?.latencySamples ?? []).length },
+      start: { p50: percentileOf(metrics.events?.startLatencySamples), p95: percentileOf(metrics.events?.startLatencySamples), n: (metrics.events?.startLatencySamples ?? []).length },
+      end: { p50: percentileOf(metrics.events?.endLatencySamples), p95: percentileOf(metrics.events?.endLatencySamples), n: (metrics.events?.endLatencySamples ?? []).length },
+    },
     flipsPer2s: metrics.labels?.flipsPer2s ?? null,
+    flipsWorst2s: metrics.labels?.flipsWorst2s ?? null,
     labelSequence: metrics.labels?.sequence ?? [],
     baselineFrames: metrics.baselineFrames,
     fingerprint: fingerprint(metrics),
@@ -67,12 +80,14 @@ export function replayTwice(frames) {
   const missing = REQUIRED.filter((key) => !(key in first.byKind));
   // pass 里可能有非布尔说明字段（如 zeroBasis），只把明确的 false 当失败
   const passFlags = Object.entries(first.pass ?? {}).filter(([, ok]) => ok === false).map(([key]) => key);
+  const untested = Object.entries(first.measured ?? {}).filter(([, ok]) => ok !== true).map(([key]) => key);
   return {
     ...first,
     deterministic,
     missingEvents: missing,
     failedChecks: passFlags,
-    passed: deterministic && missing.length === 0 && passFlags.length === 0,
+    untested,
+    passed: deterministic && missing.length === 0 && passFlags.length === 0 && untested.length === 0,
   };
 }
 
@@ -95,6 +110,11 @@ if (process.argv[1] && process.argv[1].endsWith("replay_vision.mjs")) {
     `- 时长：${result.durationMs} ms，输出状态：${result.outputStates}`,
     `- 事件：${Object.entries(result.byKind).map(([k, v]) => `${k}×${v}`).join("、")}`,
     `- pass：${JSON.stringify(result.pass)}`,
+    `- 未测项：${result.untested.length ? result.untested.join("、") : "无"}`,
+    `- 延迟：开始 P95 ${result.latency.start.p95 ?? "—"} ms（n=${result.latency.start.n}）`
+      + ` / 结束 P95 ${result.latency.end.p95 ?? "—"} ms（n=${result.latency.end.n}）`
+      + ` / 合并 P95 ${result.latency.all.p95 ?? "—"} ms`,
+    `- 标签翻转：平均 ${result.flipsPer2s ?? "—"} 次/2s · 最差滚动 2s ${result.flipsWorst2s ?? "—"} 次`,
     `- 两次回放一致：${result.deterministic}（fingerprint ${result.fingerprint}）`,
     `- 缺失必需事件：${result.missingEvents.length ? result.missingEvents.join("、") : "无"}`,
     `- 未通过项：${result.failedChecks.length ? result.failedChecks.join("、") : "无"}`,

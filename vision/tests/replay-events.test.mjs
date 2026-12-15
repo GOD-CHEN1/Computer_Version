@@ -28,7 +28,10 @@ test("视觉事件回放：fixture 触发微笑/抬眉/眨眼/视线/转头事�
 test("视觉事件回放：指标门槛全部通过（延迟/翻转/归零/stop）", () => {
   const result = replayTwice(readFrames(fixture));
   assert.deepEqual(result.failedChecks, [], JSON.stringify(result.pass));
-  assert.ok(result.flipsPer2s <= 1, String(result.flipsPer2s));
+  assert.deepEqual(result.untested, [], "不应有未测项");
+  assert.ok(result.latency.start.p95 <= 300, String(result.latency.start.p95));
+  assert.ok(result.latency.end.p95 <= 300, String(result.latency.end.p95));
+  assert.ok(result.flipsWorst2s <= 1, String(result.flipsWorst2s));
   assert.ok(result.baselineFrames >= 3, String(result.baselineFrames));
 });
 

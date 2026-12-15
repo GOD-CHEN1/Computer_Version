@@ -53,8 +53,10 @@
     {
       "kind": "head_turn",
       "state": "start",
-      "start_ms": 4482,
-      "announce_ms": 4482
+      "start_ms": 4565,
+      "end_ms": null,
+      "peak_ms": 4565,
+      "announce_ms": 4565
     }
   ],
   "byKind": {
@@ -75,7 +77,30 @@
     "zeroBasis": "intensity-to-rest-floor",
     "stop": true
   },
+  "measured": {
+    "stop": true,
+    "latency": true,
+    "flips": true
+  },
+  "latency": {
+    "all": {
+      "p50": 0,
+      "p95": 249,
+      "n": 9
+    },
+    "start": {
+      "p50": 249,
+      "p95": 249,
+      "n": 4
+    },
+    "end": {
+      "p50": 0,
+      "p95": 0,
+      "n": 4
+    }
+  },
   "flipsPer2s": 0.25,
+  "flipsWorst2s": 1,
   "labelSequence": [
     "happiness",
     "happiness",
@@ -91,11 +116,12 @@
     "neutral"
   ],
   "baselineFrames": 20,
-  "fingerprint": "3a9e5b40ff75830b",
+  "fingerprint": "23930b03de67797c",
   "deterministic": true,
   "missingEvents": [],
   "failedChecks": [],
+  "untested": [],
   "passed": true,
   "input": "vision/tests/fixtures/replay-demo.jsonl",
-  "generatedAt": "2026-12-14T08:15:22.194Z"
+  "generatedAt": "2026-12-15T15:58:28.788Z"
 }
