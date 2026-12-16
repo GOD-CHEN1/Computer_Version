@@ -75,3 +75,26 @@ node vision/tools/replay_vision.mjs \
 - 工具：`vision/runtime/metrics.js`（指标）、`vision/tools/replay_vision.mjs`（执行）；
 - 数据：`vision/tests/fixtures/replay-demo.jsonl`（已入库）；
 - 无外部依据。
+
+## 7. 三条件回放（§11 表 12）
+
+同一段输入只改视觉，验证“关掉/撤回视觉时不会留下旧证据”：
+
+```bash
+node vision/tools/replay_conditions.mjs \
+  --input vision/tests/fixtures/replay-demo.jsonl \
+  --withdraw-at 4000 \
+  --json members/wangjie/evidence/replay-conditions-2026-12-16.json
+```
+
+| 条件 | 帧数 | 事件数 | 撤回后事件 | 是否被采用 | 理由 |
+| --- | --- | --- | --- | --- | --- |
+| 关闭视觉 | 0 | 0 | — | ❌ | `vision_disabled` |
+| 正常视觉 | 98 | 9 | 3（正常动作） | ✅ | `vision_available` |
+| 低质/撤回 | 98 | 6 | **0** | ❌ | `vision_withdrawn` |
+
+- 撤回条件把 4 s 后的帧替换为 `quality=unavailable`、去掉动作值；
+- 撤回后不再产出视觉事件，视觉侧回到无视觉策略；
+- 该工具只输出视觉侧证据，对话侧“提交时刻/首声”仍由陈尧武、王皓的配对试验记录。
+
+证据：`members/wangjie/evidence/replay-conditions-2026-12-16.json`。
