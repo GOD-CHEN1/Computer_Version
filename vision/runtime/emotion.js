@@ -424,6 +424,10 @@ export function createEmotionTracker({
     };
 
     const affectResult = affect ? estimateAffect(map) : null;
+    // 低质量帧的动作直算不能当成强证据：置信上限压到 0.4（unavailable 已提前返回）
+    if (affectResult && quality !== "good") {
+      affectResult.confidence = Math.min(affectResult.confidence, 0.4);
+    }
     // 注入了分类器但没有预测结果、也没有事件、连 blendshape 都没有 → 没有任何可报的东西
     if (!sorted && !fired.length && !hasMap) return null;
     const labels = sorted && !weak ? sorted.filter((item) => item.score >= 0.05).slice(0, 3) : [];
