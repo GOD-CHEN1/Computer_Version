@@ -2,172 +2,172 @@ TAP version 13
 # Subtest: 检查窗收起后保留分类选择，Escape 将焦点还给开关
 ok 1 - 检查窗收起后保留分类选择，Escape 将焦点还给开关
   ---
-  duration_ms: 1.3286
+  duration_ms: 2.0908
   ...
 # Subtest: mouth opens gradually, holds through small volume changes and closes on interruption
 ok 2 - mouth opens gradually, holds through small volume changes and closes on interruption
   ---
-  duration_ms: 2.1311
+  duration_ms: 6.8917
   ...
 # Subtest: trend captions never leak percentages or emotion words
 ok 3 - trend captions never leak percentages or emotion words
   ---
-  duration_ms: 0.8966
+  duration_ms: 1.6167
   ...
 # Subtest: local reflex drives blink, nod and mirrored gaze, and records paint latency
 ok 4 - local reflex drives blink, nod and mirrored gaze, and records paint latency
   ---
-  duration_ms: 0.7173
+  duration_ms: 1.0443
   ...
 # Subtest: audience status contains no scores, jargon or emotion words
 ok 5 - audience status contains no scores, jargon or emotion words
   ---
-  duration_ms: 0.1321
+  duration_ms: 0.1825
   ...
 # Subtest: vision objects trigger a facial reaction at start and a confirmed nod at end
 ok 6 - vision objects trigger a facial reaction at start and a confirmed nod at end
   ---
-  duration_ms: 0.2224
+  duration_ms: 0.2085
   ...
 # Subtest: teacher evidence lists real object events and earlier event formats
 ok 7 - teacher evidence lists real object events and earlier event formats
   ---
-  duration_ms: 1.1014
+  duration_ms: 1.5937
   ...
 # Subtest: local mouth pause nods once and an unavailable frame breaks the transition
 ok 8 - local mouth pause nods once and an unavailable frame breaks the transition
   ---
-  duration_ms: 0.1656
+  duration_ms: 0.2186
   ...
 # Subtest: a speaking echo without an expression keeps the current face
 ok 9 - a speaking echo without an expression keeps the current face
   ---
-  duration_ms: 0.8311
+  duration_ms: 1.1885
   ...
 # Subtest: a shown sentence no longer blocks the next turn's listening state
 ok 10 - a shown sentence no longer blocks the next turn's listening state
   ---
-  duration_ms: 0.0928
+  duration_ms: 0.1157
   ...
 # Subtest: an ended sentence no longer blocks the next turn's listening state
 ok 11 - an ended sentence no longer blocks the next turn's listening state
   ---
-  duration_ms: 0.0764
+  duration_ms: 0.0881
   ...
 # Subtest: a shown receipt after started clears playback and lets the next turn listen
 ok 12 - a shown receipt after started clears playback and lets the next turn listen
   ---
-  duration_ms: 0.1071
+  duration_ms: 0.1147
   ...
 # Subtest: an ended receipt clears its plan even after the next turn began preparing
 ok 13 - an ended receipt clears its plan even after the next turn began preparing
   ---
-  duration_ms: 0.0776
+  duration_ms: 0.0818
   ...
 # Subtest: an ended receipt without started does not leave a permanent plan
 ok 14 - an ended receipt without started does not leave a permanent plan
   ---
-  duration_ms: 0.0571
+  duration_ms: 0.0892
   ...
 # Subtest: a late started after shown cannot revive an empty playback
 ok 15 - a late started after shown cannot revive an empty playback
   ---
-  duration_ms: 0.0656
+  duration_ms: 0.1014
   ...
 # Subtest: a cancelled turn clears its sentence plan so later turns are not blocked
 ok 16 - a cancelled turn clears its sentence plan so later turns are not blocked
   ---
-  duration_ms: 0.1112
+  duration_ms: 0.1841
   ...
 # Subtest: listening for a new utterance never cancels the reply that is still playing
 ok 17 - listening for a new utterance never cancels the reply that is still playing
   ---
-  duration_ms: 1.9262
+  duration_ms: 3.057
   ...
 # Subtest: waiting and ready do not cancel either
 ok 18 - waiting and ready do not cancel either
   ---
-  duration_ms: 0.9785
+  duration_ms: 1.9456
   ...
 # Subtest: only a new preparing turn supersedes old audio
 ok 19 - only a new preparing turn supersedes old audio
   ---
-  duration_ms: 0.3862
+  duration_ms: 0.6153
   ...
 # Subtest: listening after an explicit cancel is not dropped
 ok 20 - listening after an explicit cancel is not dropped
   ---
-  duration_ms: 0.2469
+  duration_ms: 0.4159
   ...
 # Subtest: first-sentence TTS failure never plays the second sentence alone
 ok 21 - first-sentence TTS failure never plays the second sentence alone
   ---
-  duration_ms: 0.4151
+  duration_ms: 0.8276
   ...
 # Subtest: an error for a not-yet-received sentence silences the rest of that turn
 ok 22 - an error for a not-yet-received sentence silences the rest of that turn
   ---
-  duration_ms: 0.4046
+  duration_ms: 0.4228
   ...
 # Subtest: a turn-level error without a sentence id only silences what has not started
 ok 23 - a turn-level error without a sentence id only silences what has not started
   ---
-  duration_ms: 0.4057
+  duration_ms: 0.4963
   ...
 # Subtest: mid-turn failure keeps the sentence already heard and only shows the rest
 ok 24 - mid-turn failure keeps the sentence already heard and only shows the rest
   ---
-  duration_ms: 0.5469
+  duration_ms: 0.6209
   ...
 # Subtest: each sentence binds its own expression and restores the listening face
 ok 25 - each sentence binds its own expression and restores the listening face
   ---
-  duration_ms: 0.4432
+  duration_ms: 0.6351
   ...
 # Subtest: a speaking echo without an expression keeps the sentence's planned face
 ok 26 - a speaking echo without an expression keeps the sentence's planned face
   ---
-  duration_ms: 0.4414
+  duration_ms: 0.7249
   ...
 # Subtest: a turn expression in a speaking echo cannot override the playing sentence
 ok 27 - a turn expression in a speaking echo cannot override the playing sentence
   ---
-  duration_ms: 0.3846
+  duration_ms: 0.4821
   ...
 # Subtest: a caption-only sentence never applies its speaking expression
 ok 28 - a caption-only sentence never applies its speaking expression
   ---
-  duration_ms: 0.6493
+  duration_ms: 1.078
   ...
 # Subtest: without a visual cue the spoken face follows the voice baseline, not neutral
 ok 29 - without a visual cue the spoken face follows the voice baseline, not neutral
   ---
-  duration_ms: 0.2518
+  duration_ms: 0.3837
   ...
 # Subtest: a server expression belongs to its own turn and never leaks forward
 ok 30 - a server expression belongs to its own turn and never leaks forward
   ---
-  duration_ms: 0.2692
+  duration_ms: 0.482
   ...
 # Subtest: cancel clears the sentence plan and a late start cannot revive it
 ok 31 - cancel clears the sentence plan and a late start cannot revive it
   ---
-  duration_ms: 0.2534
+  duration_ms: 0.4416
   ...
 # Subtest: reconnect drops expression plans and returns to a neutral face
 ok 32 - reconnect drops expression plans and returns to a neutral face
   ---
-  duration_ms: 0.2889
+  duration_ms: 0.4203
   ...
 # Subtest: a session-wide AUDIO_GAP notice never silences later audio
 ok 33 - a session-wide AUDIO_GAP notice never silences later audio
   ---
-  duration_ms: 0.2806
+  duration_ms: 0.337
   ...
 # Subtest: a sentence-only TTS error degrades that turn, not the whole connection
 ok 34 - a sentence-only TTS error degrades that turn, not the whole connection
   ---
-  duration_ms: 0.2441
+  duration_ms: 0.3358
   ...
 1..34
 # tests 34
@@ -177,4 +177,4 @@ ok 34 - a sentence-only TTS error degrades that turn, not the whole connection
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 206.4223
+# duration_ms 494.1558

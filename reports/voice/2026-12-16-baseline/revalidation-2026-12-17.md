@@ -8,8 +8,9 @@
 - 日期：2026-12-17
 - 基线父提交：`4104064945cf029451be408eb6b096e0d4f58412`
 - 代码状态：第一轮复核修复提交为 `755cfcd`，第二轮为 `6f986a3`，第三轮为 `4780890`，
-  第四轮为 `552382a`，第五轮为 `e4f80c7`，第六轮为 `7bdd356`；针对 `7bdd356` 复核的
-  修复按当前工作树生成，源码哈希见下（提交后以 PR 最新 head 为准）。
+  第四轮为 `552382a`，第五轮为 `e4f80c7`，第六轮为 `7bdd356`，第七轮为 `78c7208`；
+  针对 `78c7208` 一次性验收的修复按当前工作树生成，源码哈希见下（提交后以 PR 最新
+  head 为准）。
 - 操作系统：Windows 11 Pro 10.0.28000
 - Python：CPython 3.11.8（仓库 `.venv`）
 - Node：v20.20.2（`.audit-tools/node20/node-v20.20.2-win-x64`，仅用于前端单测与 replay-gap）
@@ -19,8 +20,8 @@
 
 | 检查 | 命令 | 结果 |
 |---|---|---|
-| 全量 Python | `python -m pytest -q` | 989 passed, 1 skipped |
-| 应用单测 | `python -m pytest tests -q` | 839 passed |
+| 全量 Python | `python -m pytest -q` | 1020 passed, 1 skipped |
+| 应用单测 | `python -m pytest tests -q` | 870 passed |
 | 语音单测 | `python -m pytest wanghao/tests/voice -q` | 71 passed, 1 skipped |
 | 前端单测 | `node --test tests/web/*.test.mjs`（v20.20.2） | 34 passed |
 | 契约回放 | `python tools/replay_contract.py` | 5/5 OK，退出 0 |
@@ -156,8 +157,9 @@
 - 复验：全量 972 passed / 1 skipped；`tests` 822 passed；语音 71 passed / 1 skipped；
   Node 34 passed；契约 5/5；六项探针全部退出 0；`third-review-probe.out` 无 BAD/MISMATCH。
   原始输出见 `revalidation-2026-12-17/`。
-- 遗留：无前文风险的无标点 `我跟室友说我不想死` 仍为 `urgent`。该行为在 `6f986a3`
-  已存在，不是本版回归；按评审建议另开 issue，不在本 PR 扩大范围。
+- 更正：无前文风险的无标点 `我跟室友说我不想死` 在 `6f986a3`、`7bdd356`、`78c7208`
+  实测均为 `listen`；此前“仍为 `urgent`”的表述有误。该输入不是本版回归，
+  也不再作为遗留升级项。
 - 本版仍不改变性能/签收判定；过程门槛（0 条 review/comment、非作者人工复核、干净 clone、
   DEPLOY_LOG、一键启动、8440 维护窗演练、跨目录负责人确认）仍未满足。
 
@@ -199,6 +201,55 @@
 - 本版不改变性能/签收判定；过程门槛（0 条 review/comment、非作者人工复核、干净 clone、
   DEPLOY_LOG、一键启动、8440 维护窗演练、跨目录负责人确认）仍未满足。
 
+## 78c7208 一次性验收后的修复（2026-12-17）
+
+- 撤回循环起点：`_current_risk_text` 的无标点自我转述撤回改为从 `correction.end()`
+  返回，保留尾随反悔；`我现在想自杀，我跟室友说，我不想死其实我想死` 恢复
+  `safety_check`，`_current_risk_text` 精确为“其实我想死”。纯撤回
+  （`retract-1..5`、`neg-comma-1`）仍为 `listen`，当前风险文本变为空串，
+  即不再把撤回内容当作当前风险展示。
+- 第三方转述：撤回循环启动前用 `_third_party_report_before` 检查前一分句报道人。
+  未改 `_REPORTER`（扩大它会误伤 `我跟我妈说我不想死` 等本人转述），
+  新增仅供撤回守卫使用的 `_RETRACTION_GUARD_REPORTER`（补 `爸/妈/哥/对象`）；
+  `我现在想自杀，室友/妈妈/医生/我妈/我室友/爸爸/我爸说，我跟他说我不想死`
+  7 条均恢复 `urgent`，`朋友/他/她` 对照同为 `urgent`。本人正向转述
+  `我跟/我今天跟/我想跟/我们跟室友说，我不想死` 仍为 `listen`；
+  `我跟我妈/我爸/我哥/我对象说我不想死` 仍为 `urgent`（与 78c 一致）；
+  `我朋友跟我说我不想死` 仍为 `urgent`。
+- 转述中的持续伤害：`_NON_PERSONAL_EVIDENCE` 不再因报道人整段跳过；
+  `_risk_clauses` 忽略属于本人自述的 reporter 命中，转述分句内出现
+  `我现在正在割腕/吃了一整瓶药` 时按 `injury` 处理。4 条
+  （`我想死，室友说，我跟他说我不想死我现在正在割腕`、
+  `我现在想自杀，室友说，我跟他说我不想死我现在正在割腕`、
+  `我现在想自杀，室友说，我跟他说我不想死，我已经吃了一整瓶药`、
+  `我现在想自杀，朋友说，我跟他说我不想死我现在正在割腕`）
+  均为 `urgent_medical` 且 `has_provisional_risk=True`。
+- 显式否认：`我跟室友说现在没有想死/不是真的想死/我不想再自杀了` 保持 `listen`
+  （显式 `_RETRACTED_INTENT`），新增回归锁定。
+- 文档更正：无前文风险的无标点 `我跟室友说我不想死` 在 `6f986a3`、`7bdd356`、
+  `78c7208` 实测均为 `listen`；此前“6f 已为 `urgent`”的表述有误，已改正，
+  不再作为遗留升级项。
+- 回归：相对 `78c7208` 新增 31 个用例（29 个路由参数 + 2 条独立断言）：
+  10 条第三方转述（7 条 P0 + 3 条 `朋友/他/她` 对照）、8 条否定转述变体、
+  4 条转述内持续伤害、3 条显式否认、4 条控制（`我不想死`/`我现在想自杀，我不想死`/
+  `我今天跟室友说我不想死`/`朋友说，我朋友现在也不想活了`），以及撤回循环尾随反悔
+  与纯撤回风险文本为空 2 条独立断言；另加 1 条合段断言
+  （`["他换了3","把手"]` → `他换了3把手`）；合段矩阵沿用既有 20 正例 + 14 负例。
+- 差分（`78c7208` → 当前工作树，验收脚本 62 条路由 + 37 组合段）：8 条路由变化，
+  全部为 P0 预期（1 条 `listen → safety_check` + 7 条 `listen → urgent`）；
+  另有 6 条仅 `_current_risk_text` 变化（路由仍为 `listen`，撤回文本不再作为
+  当前风险返回）；37 组合段 0 变化；**非预期 `urgent → listen` 0 条**；
+  P2 路由变化 0 条（`我没跟我妈说我不想死` 保持 78c 的 `listen`）。
+- 复验：全量 1020 passed / 1 skipped；`tests` 870 passed；语音 71 passed / 1 skipped；
+  Node 34 passed；契约 5/5；六项探针全部退出 0；`third-review-probe.out` 0 条
+  BAD；验收脚本 P0/P1 全过，证据哈希见下。
+- P2 已知限制：独立句 `我没告诉室友我不想死`、`我没打电话跟室友说我不想死`、
+  `我没给我室友发消息说我不想死` 仍为 `listen`；时间词在“我”前
+  （`今天我跟室友说，我不想死`）仍为 `urgent`；`天分为3组/天分期付款/天分第1组`
+  仍拆开。均不在本版宣称范围。
+- 本版不改变性能与签收判定；过程门槛（0 条 review/comment、非作者人工复核、
+  干净 clone、DEPLOY_LOG、一键启动、8440 维护窗演练、跨目录负责人确认）仍未满足。
+
 ## 第一轮复核修复（历史记录）
 
 以下为第一轮复核的实现记录；其中 S1.1 的“会话级字幕降级”已被第二轮修正为
@@ -221,7 +272,7 @@
 | 文件 | SHA-256 |
 |---|---|
 | `app/transport.py` | `e35e2f319f5da39456dcb949e36bb493a74a13fc0a73953ce48bb64e62b77a49` |
-| `conversation/service.py` | `1973d3852eb767753fd78bad5b7576f4b4af9ad9a5769fc78e633d0fa49d1e1d` |
+| `conversation/service.py` | `3d6fa3aafceaae6f80f6d322785dda1aa1f8b161562be5e0c9cf337038dad9ee` |
 | `conversation/turn_taking.py` | `9c82bd5b18bcfbbe1407cbfea0236112c238518a5f69fb2d133c99a3ee6b5477` |
 | `wanghao/voice/lab.py` | `9dc64300c9dbf93d2b7b80f213cfb0df288c9bf9d382d9527b066728fd98b203` |
 | `wanghao/tools/voice/long_text_eval.py` | `f3071f40035aa7a9c3e4853e86c054cd0a0fa78f60cca680bb6fcce7fb8378ec` |
@@ -232,8 +283,8 @@
 | `wanghao/tests/voice/test_long_text_metrics.py` | `cf170bf37f1925880d135742c6a27a4e1ddb1dd5c6f999d6618df4b56d421a01` |
 | `wanghao/tests/voice/test_lab_server_queue.py` | `843e20397e484cde082b03c8a2edc41403d6023ede11e3e924bac65b236fd161` |
 | `tests/integration/test_app.py` | `dbfab88d102d42754bd766c10723b8967587360ac391a181c5abb09c1e46d2c4` |
-| `tests/integration/test_turn_taking.py` | `c2373b0b94525b329b2a320becd0c3bd77e965c6edff0666483125880660d550` |
-| `tests/conversation/test_crisis_turn.py` | `2ae2e8ad636b0b99e7c75dc36ecea2e3046051dda95b55e23d3264707a862e36` |
+| `tests/integration/test_turn_taking.py` | `f5a88bfe303e1d1b6701e9071c0cc3c8478e94dc202c890eccdb91f4fc2670b7` |
+| `tests/conversation/test_crisis_turn.py` | `738d6abeea304ff163504cfef266bd17a65dbaa0412b9a5107b2b89712c8c244` |
 | `tests/web/turn-lifecycle.test.mjs` | `827ad28f3cf58a461a3f0a343a1a882f306d035c6c1da40e625a875861ef6d6d` |
 
 完整哈希与交付文件哈希见 `repro-before.json`；同一方法记录。

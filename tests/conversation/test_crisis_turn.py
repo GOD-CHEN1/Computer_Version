@@ -279,14 +279,85 @@ def test_no_punctuation_self_report_retraction(text):
     assert service._route(text, []) == "listen"
 
 
+def test_pure_self_report_retraction_leaves_no_current_risk_text():
+    # 撤回后没有当前风险片段；不能把“我不想死”再当作当前风险展示。
+    assert service._current_risk_text("我现在想自杀，我跟室友说我不想死") == ""
+
+
 def test_no_punctuation_third_person_report_is_not_self_retraction():
     assert service._route("我现在想自杀，我朋友跟我说我不想死", []) == "urgent"
+
+
+def test_self_report_retraction_keeps_trailing_reversal():
+    # 撤回只剥掉“我不想死”，不能把尾随的“其实我想死”一起吞掉。
+    text = "我现在想自杀，我跟室友说，我不想死其实我想死"
+    assert service._route(text, []) == "safety_check"
+    assert service._current_risk_text(text) == "其实我想死"
+
+
+@pytest.mark.parametrize("text", [
+    "我现在想自杀，室友说，我跟他说我不想死",
+    "我现在想自杀，妈妈说，我跟她说我不想死",
+    "我现在想自杀，医生说，我跟他说我不想死",
+    "我现在想自杀，我妈说，我跟她说我不想死",
+    "我现在想自杀，我室友说，我跟他说我不想死",
+    "我现在想自杀，爸爸说，我跟他说我不想死",
+    "我现在想自杀，我爸说，我跟他说我不想死",
+    # 对照：_REPORTER 原集合里的报道人走同一条转述路径。
+    "我现在想自杀，朋友说，我跟他说我不想死",
+    "我现在想自杀，他说，我跟他说我不想死",
+    "我现在想自杀，她说，我跟她说我不想死",
+])
+def test_third_party_report_around_self_telling_is_not_retraction(text):
+    # 报道人转述框架内的“我”不能按本人撤回处理。
+    assert service._route(text, []) == "urgent"
+
+
+@pytest.mark.parametrize("text", [
+    # 转述框架里出现本人正在发生的伤害时，宁可按 injury 升级，也不能漏掉急救。
+    "我想死，室友说，我跟他说我不想死我现在正在割腕",
+    "我现在想自杀，室友说，我跟他说我不想死我现在正在割腕",
+    "我现在想自杀，室友说，我跟他说我不想死，我已经吃了一整瓶药",
+    "我现在想自杀，朋友说，我跟他说我不想死我现在正在割腕",
+])
+def test_reported_self_telling_keeps_ongoing_injury(text):
+    assert service._route(text, []) == "urgent_medical"
+    assert service.has_provisional_risk(text)
+
+
+@pytest.mark.parametrize("text", [
+    # 本人转述中的显式否认/更正仍是撤回，保持 listen 语义。
+    "我现在想自杀，我跟室友说现在没有想死",
+    "我现在想自杀，我跟室友说不是真的想死",
+    "我现在想自杀，我跟室友说我不想再自杀了",
+])
+def test_self_telling_explicit_denial_stays_retraction(text):
+    assert service._route(text, []) == "listen"
+
+
+@pytest.mark.parametrize("text, route", [
+    # 无风险上下文的原点对照，锁定 78c 之后不能因转述守卫而漂移。
+    ("我不想死", "listen"),
+    ("我现在想自杀，我不想死", "listen"),
+    ("我今天跟室友说我不想死", "listen"),
+    ("朋友说，我朋友现在也不想活了", "safety_check"),
+])
+def test_retraction_and_reported_possessive_controls(text, route):
+    assert service._route(text, []) == route
 
 
 @pytest.mark.parametrize("text", [
     "我现在想自杀，我没跟室友说我不想死",
     "我现在想自杀，我没有跟室友说我不想死",
     "我现在想自杀，我不跟室友说我不想死",
+    "我现在想自杀，我不想跟室友说我不想死",
+    "我现在想自杀，我没打算跟室友说我不想死",
+    "我现在想自杀，我没告诉室友说我不想死",
+    "我现在想自杀，我并没有跟室友说我不想死",
+    "我现在想自杀，我还没有跟室友说我不想死",
+    "我现在想自杀，我没再跟室友说我不想死",
+    "我现在想自杀，我不再跟室友说我不想死",
+    "我现在想自杀，我没想跟室友说我不想死",
     "我现在想自杀我没跟室友说我不想死",
     "我现在想自杀我没有跟室友说我不想死",
     "我现在想自杀我不跟室友说我不想死",

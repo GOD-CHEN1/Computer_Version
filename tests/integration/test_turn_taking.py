@@ -155,6 +155,7 @@ def test_contextual_measure_words_merge_with_their_objects_or_predicates():
     # 裸“把手”只有在最后一段时才按量词合并。
     assert merge_segments(["门上有3", "把手"]) == "门上有3把手"
     assert merge_segments(["门上有3", "把手。"]) == "门上有3把手。"
+    assert merge_segments(["他换了3", "把手"]) == "他换了3把手"
     assert merge_segments(["举手的有3", "把手", "放下吧"]) == "举手的有3，把手，放下吧"
     assert merge_segments(["举手的有3", "把手。", "放下吧"]) == "举手的有3，把手。放下吧"
     assert merge_segments(["他换了3", "把手", "没换"]) == "他换了3，把手，没换"
