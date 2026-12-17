@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>视觉标注（本地，不上传）</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; color: #222; }
+  .row { display: flex; gap: 16px; align-items: flex-start; }
+  video { width: 640px; max-width: 100%; background: #000; }
+  table { border-collapse: collapse; font-size: 13px; }
+  th, td { border: 1px solid #ccc; padding: 4px 6px; text-align: center; }
+  th { background: #f3f3f3; position: sticky; top: 0; }
+  tr.active { background: #fff7d6; }
+  select { font-size: 12px; }
+  .hint { color: #666; font-size: 12px; line-height: 1.6; }
+  .toolbar { display: flex; gap: 8px; align-items: center; margin: 8px 0; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<h2>视觉标注（本地，不上传）</h2>
+<p class="hint">
+  1) 选择录屏 mp4；2) 每 2 秒一个窗，暂停后填 0/1；拿不准选“未标”；<br>
+  3) 只填你能从画面确认的项；视线看屏幕与人脸朝向要分开；4) 完成后点“导出 JSONL”，交给合并工具。
+</p>
+
+<div class="toolbar">
+  <input type="file" id="videoFile" accept="video/mp4,video/*">
+  <label>窗长(ms) <input id="windowMs" type="number" value="2000" min="500" step="500" style="width:80px"></label>
+  <button id="jump">跳到当前窗</button>
+  <label><input type="checkbox" id="autoPause" checked> 到窗尾自动暂停</label>
+  <button id="export">导出 JSONL</button>
+  <span id="status"></span>
+</div>
+
+<div class="row">
+  <div>
+    <video id="video" controls></video>
+    <div id="meta" class="hint"></div>
+  </div>
+  <div style="flex:1; max-height: 75vh; overflow: auto;">
+    <table id="table">
+      <thead>
+        <tr>
+          <th>窗口</th><th>presence</th><th>gaze_on</th><th>head_turn</th>
+          <th>mouth_active</th><th>smile</th><th>brow</th><th>label</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const FIELDS = ["presence", "gaze_on", "head_turn", "mouth_active", "smile", "brow"];
+const LABELS = ["neutral", "happiness", "surprise", "sadness", "anger", "disgust", "fear", "contempt", "unknown"];
+const video = document.getElementById("video");
+const tbody = document.querySelector("#table tbody");
+const statusEl = document.getElementById("status");
+const metaEl = document.getElementById("meta");
+let rows = [];
+let activeIndex = -1;
+let storageKey = "";
+
+function triSelect(value) {
+  const select = document.createElement("select");
+  for (const [text, val] of [["未标", ""], ["0", "0"], ["1", "1"]]) {
+    const option = document.createElement("option");
+    option.textContent = text;
+    option.value = val;
+    if (String(value ?? "") === val) option.selected = true;
+    select.appendChild(option);
+  }
+  return select;
+}
+
+function buildRows(durationSec, windowMs) {
+  const windows = Math.ceil((durationSec * 1000) / windowMs);
+  rows = Array.from({ length: windows }, (_, index) => ({
+    t_start_ms: index * windowMs,
+    t_end_ms: Math.min((index + 1) * windowMs, Math.round(durationSec * 1000)),
+    presence: null, gaze_on: null, head_turn: null, mouth_active: null,
+    smile: null, brow: null, label: null,
+  }));
+  tbody.innerHTML = "";
+  rows.forEach((row, index) => {
+    const tr = document.createElement("tr");
+    const time = document.createElement("td");
+    time.textContent = `${(row.t_start_ms / 1000).toFixed(0)}–${(row.t_end_ms / 1000).toFixed(0)}s`;
+    time.style.cursor = "pointer";
+    time.addEventListener("click", () => { video.currentTime = row.t_start_ms / 1000; video.play(); });
+    tr.appendChild(time);
+    for (const field of FIELDS) {
+      const td = document.createElement("td");
+      const select = triSelect(row[field]);
+      select.addEventListener("change", () => {
+        row[field] = select.value === "" ? null : Number(select.value);
+        save();
+      });
+      td.appendChild(select);
+      tr.appendChild(td);
+    }
+    const labelTd = document.createElement("td");
+    const labelSelect = document.createElement("select");
+    for (const [text, val] of [["未标", ""], ...LABELS.map((x) => [x, x])]) {
+      const option = document.createElement("option");
+      option.textContent = text;
+      option.value = val;
+      if (String(row.label ?? "") === val) option.selected = true;
+      labelSelect.appendChild(option);
+    }
+    labelSelect.addEventListener("change", () => { row.label = labelSelect.value || null; save(); });
+    labelTd.appendChild(labelSelect);
+    tr.appendChild(labelTd);
+    tr.dataset.index = String(index);
+    tbody.appendChild(tr);
+  });
+}
+
+function highlight(timeSec) {
+  const windowMs = Number(document.getElementById("windowMs").value) || 2000;
+  const index = Math.floor((timeSec * 1000) / windowMs);
+  if (index === activeIndex) return;
+  activeIndex = index;
+  [...tbody.children].forEach((tr) => tr.classList.toggle("active", Number(tr.dataset.index) === index));
+  const active = tbody.children[index];
+  if (active) active.scrollIntoView({ block: "nearest" });
+}
+
+function save() {
+  if (!storageKey) return;
+  try { localStorage.setItem(storageKey, JSON.stringify(rows)); } catch {}
+}
+
+function load() {
+  if (!storageKey) return false;
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return false;
+    const saved = JSON.parse(raw);
+    if (Array.isArray(saved) && saved.length === rows.length) {
+      rows = saved;
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
+document.getElementById("videoFile").addEventListener("change", (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  video.src = URL.createObjectURL(file);
+  storageKey = `vision-annotation:${file.name}`;
+  video.addEventListener("loadedmetadata", () => {
+    const windowMs = Number(document.getElementById("windowMs").value) || 2000;
+    buildRows(video.duration, windowMs);
+    const restored = load();
+    if (restored) {
+      // 回填已保存的值
+      [...tbody.children].forEach((tr, index) => {
+        const selects = tr.querySelectorAll("select");
+        FIELDS.forEach((field, i) => { selects[i].value = String(rows[index][field] ?? ""); });
+        selects[FIELDS.length].value = String(rows[index].label ?? "");
+      });
+    }
+    metaEl.textContent = `时长 ${video.duration.toFixed(1)} s，共 ${rows.length} 个窗${restored ? "（已恢复本地标注）" : ""}`;
+  }, { once: true });
+});
+
+video.addEventListener("timeupdate", () => {
+  highlight(video.currentTime);
+  if (!document.getElementById("autoPause").checked) return;
+  const windowMs = Number(document.getElementById("windowMs").value) || 2000;
+  const end = (Math.floor((video.currentTime * 1000) / windowMs) + 1) * windowMs / 1000;
+  if (video.currentTime >= end - 0.05) {
+    video.pause();
+    video.currentTime = Math.min(end, video.duration);
+  }
+});
+
+video.addEventListener("pause", () => {
+  const windowMs = Number(document.getElementById("windowMs").value) || 2000;
+  const index = Math.floor((video.currentTime * 1000) / windowMs);
+  const tr = tbody.children[index];
+  if (tr) tr.scrollIntoView({ block: "nearest" });
+});
+
+document.getElementById("jump").addEventListener("click", () => {
+  const windowMs = Number(document.getElementById("windowMs").value) || 2000;
+  const index = activeIndex >= 0 ? activeIndex : 0;
+  video.currentTime = (index * windowMs) / 1000;
+  video.play();
+});
+
+document.getElementById("export").addEventListener("click", () => {
+  const filled = rows.filter((row) => FIELDS.some((field) => row[field] !== null) || row.label);
+  if (!filled.length) { statusEl.textContent = "还没有填任何窗"; return; }
+  const text = filled.map((row) => JSON.stringify(row)).join("\n") + "\n";
+  const blob = new Blob([text], { type: "application/x-ndjson" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "labels-" + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + ".jsonl";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  statusEl.textContent = `已导出 ${filled.length}/${rows.length} 个窗（未填的不会导出）`;
+});
+</script>
+</body>
+</html>
