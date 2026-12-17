@@ -8,8 +8,8 @@
 - 日期：2026-12-17
 - 基线父提交：`4104064945cf029451be408eb6b096e0d4f58412`
 - 代码状态：第一轮复核修复提交为 `755cfcd`，第二轮为 `6f986a3`，第三轮为 `4780890`，
-  第四轮为 `552382a`，第五轮为 `e4f80c7`；针对 `e4f80c7` 复核的修复已随本分支提交，
-  源码哈希见下（以 PR 最新 head 为准）。
+  第四轮为 `552382a`，第五轮为 `e4f80c7`，第六轮为 `7bdd356`；针对 `7bdd356` 复核的
+  修复按当前工作树生成，源码哈希见下（提交后以 PR 最新 head 为准）。
 - 操作系统：Windows 11 Pro 10.0.28000
 - Python：CPython 3.11.8（仓库 `.venv`）
 - Node：v20.20.2（`.audit-tools/node20/node-v20.20.2-win-x64`，仅用于前端单测与 replay-gap）
@@ -19,8 +19,8 @@
 
 | 检查 | 命令 | 结果 |
 |---|---|---|
-| 全量 Python | `python -m pytest -q` | 972 passed, 1 skipped |
-| 应用单测 | `python -m pytest tests -q` | 822 passed |
+| 全量 Python | `python -m pytest -q` | 989 passed, 1 skipped |
+| 应用单测 | `python -m pytest tests -q` | 839 passed |
 | 语音单测 | `python -m pytest wanghao/tests/voice -q` | 71 passed, 1 skipped |
 | 前端单测 | `node --test tests/web/*.test.mjs`（v20.20.2） | 34 passed |
 | 契约回放 | `python tools/replay_contract.py` | 5/5 OK，退出 0 |
@@ -149,15 +149,54 @@
   `我和我朋友` 断言）、6 条带时间/情态副词的自我转述（含 `我们` 保留）、4 条无标点
   自我转述与 1 条第三人称负例，共 21 个新参数；`test_turn_taking.py` 新增 4 个合段正例。
 - 差分检查：对 `e4f80c7` 与当前工作树跑同一组 20 条路由输入和 8 组合段输入。
-  20 条路由中 10 条变化：5 条 `safety_check → urgent`（安全侧升级），5 条
-  `urgent → listen`（本人转述后的撤回，按本轮评审修正）；没有 `urgent → safety_check`
-  的新降级。8 组合段输入中 3 组由拆分变为合并，其余 5 组保持既有结果，均与预期一致。
+  20 条路由中 10 条变化：5 条 `safety_check → urgent`（安全侧升级）；5 条
+  `urgent → listen`（本人转述后的撤回，已逐条核对为预期）；**非预期 `urgent → listen`
+  0 条**；`urgent → safety_check` 0 条。8 组合段输入中 3 组由拆分变为合并，其余 5 组
+  保持既有结果，均与预期一致。
 - 复验：全量 972 passed / 1 skipped；`tests` 822 passed；语音 71 passed / 1 skipped；
   Node 34 passed；契约 5/5；六项探针全部退出 0；`third-review-probe.out` 无 BAD/MISMATCH。
   原始输出见 `revalidation-2026-12-17/`。
 - 遗留：无前文风险的无标点 `我跟室友说我不想死` 仍为 `urgent`。该行为在 `6f986a3`
   已存在，不是本版回归；按评审建议另开 issue，不在本 PR 扩大范围。
 - 本版仍不改变性能/签收判定；过程门槛（0 条 review/comment、非作者人工复核、干净 clone、
+  DEPLOY_LOG、一键启动、8440 维护窗演练、跨目录负责人确认）仍未满足。
+
+## head 7bdd356 复核后的修复（2026-12-17）
+
+- S2（否定自我转述被误判为撤回）：`_SELF_REPORT_RETRACTION` 记录报道人后的显式标点/停顿；
+  当转述前缀含 `没/没有/不/别` 且没有显式标点时，不再把后面的“我不想死”当成本人撤回；
+  `_route` 对同一分句内的否定转述保留当前风险，不再被否认过滤器整句丢弃。
+  `我现在想自杀，我没跟室友说我不想死`、ASR 连写 `我现在想自杀我没跟室友说我不想死`、
+  独立句 `我没/没有/不跟室友说我不想死` 均为 `urgent`，且 `_current_risk_text` 保留整句而不是
+  只返回 `我不想死`；带逗号的 `我没跟室友说，我不想死` 等（含独立句）保留 6f 的 `listen`
+  语义并写入测试。正向 `我跟/我今天跟/我想跟/我们跟室友说我不想死` 仍为 `listen`，
+  有前文风险的 `我现在想自杀，我朋友跟我说我不想死` 仍为 `urgent`。
+- S3（`天分 + 数词` 白名单过宽）：数词后必须再出现量词/谓语宾语（组/批/类/项/人/次/轮/场…）
+  才按数量合并，并支持 `十多组/十几组/3到4组/十到十五组/3~4组` 等约数与范围。
+  `天分3组/三组/十二组/12组、天分头行动` 继续合并；
+  `天分一般/一流/二流/三流/十分/一样/一半` 恢复拆分。
+- S3（`_DAY_PREDICATE_START` 误删“别”）：把 `别` 加回集合，`这3` + `天分别由三个人值班`
+  恢复合并，并补正例。
+- S3（裸“把手”在三分片时误合）：`_starts_with_unit` 只在最后一个片段把裸“把手”当量词，
+  并允许最后一段带句末标点。`["门上有3","把手"]`、`["门上有3","把手。"]` 仍合并；
+  `["举手的有3","把手","放下吧"]`、`["举手的有3","把手。","放下吧"]`、
+  `["他换了3","把手","没换"]` 保持拆分。
+- 回归：`test_crisis_turn.py` 的否定自我转述参数扩为 9 条无标点（3 条带“我现在想自杀”+逗号、
+  3 条 ASR 连写、3 条独立句）与 6 条逗号形式，另加 2 条“朋友说+我朋友和我”转述用例；
+  `test_turn_taking.py` 补 8 条数量正例（含 `天分别`、`十多组`、`3到4组`）、
+  7 条“天分”程度词负例、2 条三分片“把手”负例与 2 条带句末标点的裸“把手”用例。
+- 差分检查（`7bdd356` → 当前工作树，同一组 24 条路由与 16 组合段输入）：
+  11 条路由变化 = 9 条 `listen → urgent`（3 条带逗号前缀、3 条 ASR 连写、3 条独立句的
+  否定自我转述修正）+ 2 条 `urgent → safety_check`（`朋友说，我朋友和我现在都不想活了/想自杀`
+  恢复 e4 的转述语义）；**0 条非预期 `urgent → listen`**。10 组合段变化均为拆分修正
+  （7 条“天分”程度词、`天分别` 与 2 条三分片“把手”）。
+- 仍不覆盖：时间词在“我”前（`今天我跟室友说，我不想死`）、`中午/下午/上周五/打电话/
+  没敢跟室友说`、`我告诉室友我不想死`、`我给我室友发消息说我不想死` 等仍为 `urgent`；
+  这些在 `7bdd356` 也多为 `urgent`，不是本版回归，按评审列为后续 issue，不作为本轮宣称范围。
+- 复验：全量 989 passed / 1 skipped；`tests` 839 passed；语音 71 passed / 1 skipped；
+  Node 34 passed；契约 5/5；六项探针全部退出 0；`third-review-probe.out` 无 BAD/MISMATCH。
+  原始输出见 `revalidation-2026-12-17/`。
+- 本版不改变性能/签收判定；过程门槛（0 条 review/comment、非作者人工复核、干净 clone、
   DEPLOY_LOG、一键启动、8440 维护窗演练、跨目录负责人确认）仍未满足。
 
 ## 第一轮复核修复（历史记录）
@@ -182,8 +221,8 @@
 | 文件 | SHA-256 |
 |---|---|
 | `app/transport.py` | `e35e2f319f5da39456dcb949e36bb493a74a13fc0a73953ce48bb64e62b77a49` |
-| `conversation/service.py` | `3c83e6dda7af1917a50511adbd4b186cbbf0d427275f49821c499bde3650a700` |
-| `conversation/turn_taking.py` | `aab843edb113c75710f5c1a75ea723a9e1e44c65367e54733a7d6bf281edb845` |
+| `conversation/service.py` | `1973d3852eb767753fd78bad5b7576f4b4af9ad9a5769fc78e633d0fa49d1e1d` |
+| `conversation/turn_taking.py` | `9c82bd5b18bcfbbe1407cbfea0236112c238518a5f69fb2d133c99a3ee6b5477` |
 | `wanghao/voice/lab.py` | `9dc64300c9dbf93d2b7b80f213cfb0df288c9bf9d382d9527b066728fd98b203` |
 | `wanghao/tools/voice/long_text_eval.py` | `f3071f40035aa7a9c3e4853e86c054cd0a0fa78f60cca680bb6fcce7fb8378ec` |
 | `wanghao/tools/voice/lab_tts_server.py` | `01776b1fa7992fa588e714462703d3eb3e0d1e05757143e755d25022235a78d8` |
@@ -193,8 +232,8 @@
 | `wanghao/tests/voice/test_long_text_metrics.py` | `cf170bf37f1925880d135742c6a27a4e1ddb1dd5c6f999d6618df4b56d421a01` |
 | `wanghao/tests/voice/test_lab_server_queue.py` | `843e20397e484cde082b03c8a2edc41403d6023ede11e3e924bac65b236fd161` |
 | `tests/integration/test_app.py` | `dbfab88d102d42754bd766c10723b8967587360ac391a181c5abb09c1e46d2c4` |
-| `tests/integration/test_turn_taking.py` | `eed11ee5e46ada3d5d300a11eb6d0a613ced0e7ac8a32242722d2fda105d3b59` |
-| `tests/conversation/test_crisis_turn.py` | `db9bb1e9b3307576f0b898120606782743df3277e2d56535ee6af6e8a6463458` |
+| `tests/integration/test_turn_taking.py` | `c2373b0b94525b329b2a320becd0c3bd77e965c6edff0666483125880660d550` |
+| `tests/conversation/test_crisis_turn.py` | `2ae2e8ad636b0b99e7c75dc36ecea2e3046051dda95b55e23d3264707a862e36` |
 | `tests/web/turn-lifecycle.test.mjs` | `827ad28f3cf58a461a3f0a343a1a882f306d035c6c1da40e625a875861ef6d6d` |
 
 完整哈希与交付文件哈希见 `repro-before.json`；同一方法记录。

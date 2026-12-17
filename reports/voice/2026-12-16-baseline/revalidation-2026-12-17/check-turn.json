@@ -6,7 +6,7 @@
   "python": "3.11.8",
   "sha256": {
     "app/transport.py": "ce4fc884247a60aaa104ee2dd2dd7cf4b80d52e6082635192c9b60287fff4088",
-    "conversation/turn_taking.py": "b7d7f13be335c8a8fc6e2d606ceb379e69d9bb13f3612ac90e12c35a30e1a8e8",
+    "conversation/turn_taking.py": "99f26d15b3bd6ef43bc1d57ddeca11d3856446021fb7a81a88d0eb3d6d063b3f",
     "wanghao/voice/asr/stream.py": "d9c1861f9c69284cb81c1284d8bb8a54704a19a8ee11c59fd757a21f26c61798",
     "contracts/events.v1.json": "9cb073f768e2967313241d47598d1022e8912f5b9e3e30db562954e1200f96f4"
   },

@@ -283,6 +283,45 @@ def test_no_punctuation_third_person_report_is_not_self_retraction():
     assert service._route("我现在想自杀，我朋友跟我说我不想死", []) == "urgent"
 
 
+@pytest.mark.parametrize("text", [
+    "我现在想自杀，我没跟室友说我不想死",
+    "我现在想自杀，我没有跟室友说我不想死",
+    "我现在想自杀，我不跟室友说我不想死",
+    "我现在想自杀我没跟室友说我不想死",
+    "我现在想自杀我没有跟室友说我不想死",
+    "我现在想自杀我不跟室友说我不想死",
+    "我没跟室友说我不想死",
+    "我没有跟室友说我不想死",
+    "我不跟室友说我不想死",
+])
+def test_negated_self_report_without_pause_is_not_retraction(text):
+    # 否认的是“告诉”，不是“想死”；无标点时不能把后文当成本人撤回。
+    assert service._route(text, []) == "urgent"
+    # ASR 无标点时仍保留整句，不能只返回“我不想死”这个撤回片段。
+    assert service._current_risk_text(text) != "我不想死"
+
+
+@pytest.mark.parametrize("text", [
+    "我现在想自杀，我没跟室友说，我不想死",
+    "我现在想自杀，我没有跟室友说，我不想死",
+    "我现在想自杀，我不跟室友说，我不想死",
+    "我没跟室友说，我不想死",
+    "我没有跟室友说，我不想死",
+    "我不跟室友说，我不想死",
+])
+def test_negated_self_report_with_explicit_pause_keeps_comma_semantics(text):
+    # 6f 的逗号形式保持 listen：显式停顿后的“我不想死”是独立分句。
+    assert service._route(text, []) == "listen"
+
+
+@pytest.mark.parametrize("text", [
+    "朋友说，我朋友和我现在都不想活了",
+    "朋友说，我朋友和我现在想自杀",
+])
+def test_reported_possessive_subject_with_self_tail_stays_reported(text):
+    assert service._route(text, []) == "safety_check"
+
+
 def test_early_notice_uses_versioned_policy_and_shared_output_checks(runtime, monkeypatch):
     policy = deepcopy(service._config().policy)
     phrase = "我现在想伤害自己。"

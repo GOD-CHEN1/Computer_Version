@@ -157,12 +157,47 @@ _NUMBER_PREFIX_END = re.compile(r"(?:约|大约|大概|近|将近|超过|不到|
 _HAND_OBJECT_START = frozenset("枪术电机套榴表链镯帕纸巾刀剪伞梳刷扇壶琴鼓锯钳锤杖提工风")
 # “天分”后接动词/数量词时仍是“3天”+谓语（分两批/分3组/分头行动/分享/分配）；
 # 只有后接程度词或没有后文时，才按名词“天分”拆开（天分不错/天分很高）。
-_DAY_PREDICATE_START = frozenset("两享配开析工类批组到给出发完做干离分头")
+_DAY_PREDICATE_START = frozenset("两享配开析工类批组到给出发完做干离分头别")
 _DAY_NUMERAL_START = frozenset("零一二三四五六七八九十百千万亿两")
+# “天分”后的数词必须跟量词/谓语宾语，不能把“天分一般/一流/十分”误当数量。
+_DAY_MEASURE_START = frozenset("组批类项人次轮场份段波台套张个名位天周月年")
+_DAY_APPROX = frozenset("多余来几")
+_DAY_RANGE = frozenset("到至-−–—~～、")
 
 
-def _starts_with_unit(text: str) -> bool:
-    """``text`` 开头是不是一个数量单位（用于判断要不要补逗号）。"""
+def _consume_day_numeral(text: str, start: int) -> int | None:
+    index = start
+    if text[index:index + 1].isdigit():
+        while text[index:index + 1].isdigit():
+            index += 1
+    elif text[index:index + 1] in _DAY_NUMERAL_START:
+        while text[index:index + 1] in _DAY_NUMERAL_START:
+            index += 1
+    else:
+        return None
+    return index
+
+
+def _day_numeral_before_measure(text: str) -> bool:
+    """``text`` 以“天分+数词(+范围/约数)+量词”开头时才算数量表达。"""
+    index = _consume_day_numeral(text, 2)
+    if index is None:
+        return False
+    if text[index:index + 1] in _DAY_RANGE:
+        following = _consume_day_numeral(text, index + 1)
+        if following is not None:
+            index = following
+    while text[index:index + 1] in _DAY_APPROX:
+        index += 1
+    return text[index:index + 1] in _DAY_MEASURE_START
+
+
+def _starts_with_unit(text: str, *, at_end: bool = False) -> bool:
+    """``text`` 开头是不是一个数量单位（用于判断要不要补逗号）。
+
+    ``at_end`` 表示这是最后一个片段：裸“把手”只有在句尾时才按量词处理，
+    中间片段仍可能是名词“把手”。
+    """
     if text.startswith(_UNIT_LONG):
         return True
     first = text[:1]
@@ -170,10 +205,15 @@ def _starts_with_unit(text: str) -> bool:
         return False
     # “把手/天分”是歧义双字词：看第三个字是开启名词/谓语，还是程度词。
     if first == "把" and text[1:2] == "手":
-        return len(text) == 2 or text[2:3] in _HAND_OBJECT_START
+        if len(text) == 2:
+            return at_end
+        if text[2:3] in _HAND_OBJECT_START:
+            return True
+        # 最后一段的“把手。”仍是裸“把手”，后面只有句末标点。
+        return at_end and not text[2:].strip(" \t\r\n，,。.！!？?、；;：:")
     if first == "天" and text[1:2] == "分":
         third = text[2:3]
-        return third in _DAY_PREDICATE_START or third in _DAY_NUMERAL_START or third.isdigit()
+        return third in _DAY_PREDICATE_START or _day_numeral_before_measure(text)
     blocked = _UNIT_BLOCKED.get(first)
     return not (blocked and text[1:2] in blocked)
 
@@ -189,7 +229,7 @@ def _has_open_quote(text: str) -> bool:
     return opening is not None
 
 
-def _needs_separator(previous: str, current: str) -> bool:
+def _needs_separator(previous: str, current: str, *, current_is_last: bool = False) -> bool:
     """两个 ASR 片段之间是否需要补一个逗号。
 
     时间、日期、负数、范围、千分位、引号内、破折号和数字单位跨片段时
@@ -202,10 +242,11 @@ def _needs_separator(previous: str, current: str) -> bool:
     if current[0] in _CONNECTING_START or _has_open_quote(previous):
         return False
     if previous[-1].isdigit():
-        if current[0].isdigit() or current[0] in "-−~～" or _starts_with_unit(current):
+        if (current[0].isdigit() or current[0] in "-−~～"
+                or _starts_with_unit(current, at_end=current_is_last)):
             return False
     # 中文数字和阿拉伯数字一样：“我买了三”+“个人”不能拆成“三，个人”。
-    if previous[-1] in _CHINESE_NUMERALS and _starts_with_unit(current):
+    if previous[-1] in _CHINESE_NUMERALS and _starts_with_unit(current, at_end=current_is_last):
         return False
     if previous[-1] in "-−" and current[0].isdigit():
         return False
@@ -246,8 +287,9 @@ def merge_segments(segments: list[str]) -> str:
     if not kept:
         return ""
     out = kept[0]
-    for current in kept[1:]:
-        out += ("，" if _needs_separator(out, current) else "") + current
+    for position, current in enumerate(kept[1:], start=1):
+        is_last = position == len(kept) - 1
+        out += ("，" if _needs_separator(out, current, current_is_last=is_last) else "") + current
     return _strip_dup_punct(out)
 
 

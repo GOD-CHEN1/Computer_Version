@@ -131,12 +131,33 @@ def test_contextual_measure_words_merge_with_their_objects_or_predicates():
     assert merge_segments(["这活要3", "天分3组干完"]) == "这活要3天分3组干完"
     assert merge_segments(["这活要3", "天分三组干完"]) == "这活要3天分三组干完"
     assert merge_segments(["这活要3", "天分头行动"]) == "这活要3天分头行动"
+    assert merge_segments(["这活要3", "天分十二组干完"]) == "这活要3天分十二组干完"
+    assert merge_segments(["这活要3", "天分12组干完"]) == "这活要3天分12组干完"
+    assert merge_segments(["这活要3", "天分十多组干完"]) == "这活要3天分十多组干完"
+    assert merge_segments(["这活要3", "天分十几组干完"]) == "这活要3天分十几组干完"
+    assert merge_segments(["这活要3", "天分3到4组干完"]) == "这活要3天分3到4组干完"
+    assert merge_segments(["这活要3", "天分十到十五组干完"]) == "这活要3天分十到十五组干完"
+    assert merge_segments(["这活要3", "天分3~4组干完"]) == "这活要3天分3~4组干完"
+    assert merge_segments(["这3", "天分别由三个人值班"]) == "这3天分别由三个人值班"
     assert merge_segments(["活动连续3", "天分享好礼"]) == "活动连续3天分享好礼"
     assert merge_segments(["这些物资3", "天分配完"]) == "这些物资3天分配完"
     # 对照：名词“把手/天分”仍要拆开。
     assert merge_segments(["举手的有3", "把手放下吧"]) == "举手的有3，把手放下吧"
     assert merge_segments(["他数学考了3", "天分不错"]) == "他数学考了3，天分不错"
     assert merge_segments(["他排第3", "天赋很高"]) == "他排第3，天赋很高"
+    assert merge_segments(["这活要3", "天分一般"]) == "这活要3，天分一般"
+    assert merge_segments(["这活要3", "天分一流"]) == "这活要3，天分一流"
+    assert merge_segments(["这活要3", "天分二流"]) == "这活要3，天分二流"
+    assert merge_segments(["这活要3", "天分三流"]) == "这活要3，天分三流"
+    assert merge_segments(["这活要3", "天分十分"]) == "这活要3，天分十分"
+    assert merge_segments(["这活要3", "天分一样"]) == "这活要3，天分一样"
+    assert merge_segments(["这活要3", "天分一半"]) == "这活要3，天分一半"
+    # 裸“把手”只有在最后一段时才按量词合并。
+    assert merge_segments(["门上有3", "把手"]) == "门上有3把手"
+    assert merge_segments(["门上有3", "把手。"]) == "门上有3把手。"
+    assert merge_segments(["举手的有3", "把手", "放下吧"]) == "举手的有3，把手，放下吧"
+    assert merge_segments(["举手的有3", "把手。", "放下吧"]) == "举手的有3，把手。放下吧"
+    assert merge_segments(["他换了3", "把手", "没换"]) == "他换了3，把手，没换"
 
 
 def test_chinese_numerals_merge_with_measure_words():

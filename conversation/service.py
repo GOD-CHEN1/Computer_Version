@@ -968,11 +968,32 @@ _RETRACTED_INTENT = re.compile(
 )
 # 无标点 ASR 下，“我跟室友说我不想死”仍是本人转述后的撤回；起点必须在句首或
 # 标点后，避免把“我朋友跟我说我不想死”里的第二个人当成本人。
-_SELF_REPORT_RETRACTION = re.compile(
-    rf"(?:^|[，,。！？!?；;：:\s])我(?:们)?{_SELF_REPORT_MOD}{_SELF_REPORT_VERB}"
-    rf"(?:我的?|我)?(?:{_REPORTER})[:：]?[，,：:]?\s*"
-    rf"(?P<correction>{_RETRACTED_INTENT.pattern})"
+_SELF_REPORT_TELLING_PATTERN = (
+    rf"我(?:们)?{_SELF_REPORT_MOD}{_SELF_REPORT_VERB}(?:我的?|我)?(?:{_REPORTER})"
 )
+_SELF_REPORT_TELLING = re.compile(_SELF_REPORT_TELLING_PATTERN)
+_SELF_REPORT_RETRACTION = re.compile(
+    rf"(?:^|[，,。！？!?；;：:\s]){_SELF_REPORT_TELLING_PATTERN}"
+    rf"(?P<sep>[:：]?[，,：:]?)\s*(?P<correction>{_RETRACTED_INTENT.pattern})"
+)
+
+
+def _negated_self_report_before(text, end):
+    """``text[:end]`` 是否以“我没/没有/不跟…说”这样的否定自我转述收尾。
+
+    这种句子里被否认的是“告诉”，不是后面的“我不想死”。没有显式停顿（逗号、
+    句号、冒号等）时，后文仍是当前风险，不能整句按否认丢掉。
+    """
+    for telling in _SELF_REPORT_TELLING.finditer(text[:end]):
+        prefix = text[telling.start():telling.end()]
+        if not re.search(r"没|没有|不|别", prefix):
+            continue
+        if re.search(r"[，,。！？!?；;：:]", text[telling.end():end]):
+            continue
+        return True
+    return False
+
+
 _NON_PERSONAL_SCOPE = re.compile(rf"{_RISK_REPORTER}|{_FICTION.pattern}|如果|假如|假设|引用|举例|别人说")
 _PAST_SCOPE = re.compile(r"去年|以前|曾经|过去|小时候|几年前|多年前|当时")
 _OTHER_INJURY = re.compile(
@@ -1020,6 +1041,12 @@ def _current_risk_text(text):
     outside_quotes = _DIRECT_QUOTE.sub(lambda m: " " * len(m[0]), text)
     # ASR 常省略标点：先识别“我跟/我对…说我不想死”这种无标点自我转述撤回。
     for self_report in reversed(list(_SELF_REPORT_RETRACTION.finditer(outside_quotes))):
+        prefix = outside_quotes[self_report.start():self_report.start("correction")]
+        # “我没跟室友说我不想死”否认的是“告诉”，不是“想死”；无标点时不能
+        # 把报道人后的“我不想死”当成本人撤回。只有显式标点/停顿才允许把它
+        # 视为独立分句（6f 的逗号形式保持 listen）。
+        if re.search(r"没|没有|不|别", prefix) and not self_report.group("sep"):
+            continue
         prior = outside_quotes[:self_report.start()]
         if _personal_risk_evidence(prior) == "intent" and not re.search(_HARM_OTHERS, prior):
             return text[self_report.start("correction"):]
@@ -1114,7 +1141,7 @@ def _risk_clauses(spoken):
             # “我朋友/我妈/我室友”只是分句开头的第三人称主语时，后面的
             # “我现在也不想活了”仍是本人当前风险，不能跟着整句降级。
             other_person_only = (
-                not quoted and not report_intro
+                not quoted and not inherited_report
                 and not re.search(_RISK_REPORTER, clause)
                 and _other_person_subject(clause)
             )
@@ -1181,6 +1208,10 @@ def _route(text, history, *, safety_answer_open=None):
                            r"从来没想(过)?(自杀|伤害|轻生|自残)|"
                            rf"(?:没有?(?:想过?|打算|要)|不(?:想|会|打算))(?:去)?(?:{_CONCRETE_SELF}|{_HARM_OTHERS})", c)
         if denied and not re.search(r"却|反而|控制不住", c):
+            # “我没跟室友说我不想死”否定的是“告诉”；没有显式停顿时，
+            # “我不想死”仍是当前风险，不能连前半句一起当否认丢弃。
+            if not reported and _negated_self_report_before(c, denied.start()):
+                return "urgent"
             continue
         historical = re.search(r"去年|以前|曾经|过去|小时候|几年前|多年前", c)
         overdose = re.search(r"(吞|吃|服).{0,5}(整瓶|一整瓶|一把|一瓶|过量|很多|好多|大量|过多).{0,5}(药|片)|药.{0,4}吃多了|药物过量", c)
