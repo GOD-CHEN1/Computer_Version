@@ -270,7 +270,18 @@ export function createEmotionTracker({
     // 规则版没有 blendshape 就等于没脸，直接不产出；注入的真实模型用像素推理，不依赖 map
     if (!classifier && !hasMap) return null;
     // 事件每帧都跑（事件需要连续帧才能定起止），输出按 stateIntervalMs 节流
-    const fired = detector ? detector.update({ map, gaze: extras.gaze ?? null, head: extras.head ?? null, t_ms }) : [];
+    // 用“计算后的 gaze”（含 on_screen/source），而不是原始 extras.gaze：
+    // 原始虹膜值可能饱和，直接喂给事件检测会一直报 gaze_aversion。
+    const fired = detector
+      ? detector.update({
+          map,
+          // 只有 iris 来源的 gaze 才参与 gaze_aversion；blendshape 回退当前饱和不可用
+          gaze: extras.gaze && extras.gaze.source === "iris" ? extras.gaze : null,
+          head: extras.head ?? null,
+          t_ms,
+          gazeSource: extras.gaze?.source ?? null,
+        })
+      : [];
     // 讲话时按策略调整口部输入（只影响分类，不影响事件/嘴部活动）
     const speaking = extras.speaking === true;
     const scoringInput = speaking ? applySpeechPolicy(faceBlendshapes, speechPolicy) : faceBlendshapes;

@@ -1266,11 +1266,15 @@ const EVENT_KINDS = [
  * 这些是初值，等 10 分钟录像回放标定后再冻结。
  */
 const DEFAULT_EVENT_THRESHOLDS = {
-  brow_flash: { on: 0.34, off: 0.18, minMs: 80 },
-  smile_onset: { on: 0.3, off: 0.15, minMs: 120 },
-  lip_press: { on: 0.28, off: 0.14, minMs: 120 },
-  gaze_aversion: { on: 0.6, off: 0.4, minMs: 200 },
-  blink: { on: 0.5, off: 0.25, minMs: 40 },
+  // 真机基线：browInnerUp 中位数 0.314、p90 0.556；0.34 会让“静息抬眉”一直过线。
+  // 提高起判 + 冷却，避免朗读时每几秒一次 brow_flash。
+  brow_flash: { on: 0.45, off: 0.25, minMs: 120, cooldownMs: 800 },
+  smile_onset: { on: 0.3, off: 0.15, minMs: 120, cooldownMs: 600 },
+  lip_press: { on: 0.28, off: 0.14, minMs: 120, cooldownMs: 600 },
+  // 视线代理当前不可用（|gazeX| 饱和在 1，见 open-issues/gaze-unusable.md）；
+  // 真机 3.5 分钟里它单独刷了 51 次事件，先加大冷却，并在非 iris 来源时禁用。
+  gaze_aversion: { on: 0.6, off: 0.4, minMs: 300, cooldownMs: 1000 },
+  blink: { on: 0.5, off: 0.25, minMs: 40, cooldownMs: 200 },
 };
 
 /** 单个事件最长持续多久（防止一路开着不关，把 active 表涨满）。 */
@@ -1305,21 +1309,26 @@ function valueOf(kind, { map, gaze, head }) {
 function createEventDetector({ thresholds = {} } = {}) {
   const limits = { ...DEFAULT_EVENT_THRESHOLDS, ...thresholds };
   const active = new Map();
+  const lastEnd = new Map();
 
   function reset() {
     active.clear();
+    lastEnd.clear();
   }
 
-  function update({ map, gaze = null, head = null, t_ms } = {}) {
+  function update({ map, gaze = null, head = null, t_ms, gazeSource = null } = {}) {
     const events = [];
     for (const kind of EVENT_KINDS) {
       const limit = limits[kind];
       if (!limit) continue;
+      // 视线代理不可靠时（blendshape 回退）不产生 gaze_aversion，避免“一直移开”
+      if (kind === "gaze_aversion" && gazeSource === "blendshape") continue;
       const value = round3(valueOf(kind, { map, gaze, head }));
       const current = active.get(kind);
 
       if (!current) {
-        if (value >= limit.on) {
+        const cooling = t_ms - (lastEnd.get(kind) ?? -Infinity) < (limit.cooldownMs ?? 0);
+        if (!cooling && value >= limit.on) {
           active.set(kind, {
             kind,
             state: "pending",
@@ -2187,7 +2196,18 @@ function createEmotionTracker({
     // 规则版没有 blendshape 就等于没脸，直接不产出；注入的真实模型用像素推理，不依赖 map
     if (!classifier && !hasMap) return null;
     // 事件每帧都跑（事件需要连续帧才能定起止），输出按 stateIntervalMs 节流
-    const fired = detector ? detector.update({ map, gaze: extras.gaze ?? null, head: extras.head ?? null, t_ms }) : [];
+    // 用“计算后的 gaze”（含 on_screen/source），而不是原始 extras.gaze：
+    // 原始虹膜值可能饱和，直接喂给事件检测会一直报 gaze_aversion。
+    const fired = detector
+      ? detector.update({
+          map,
+          // 只有 iris 来源的 gaze 才参与 gaze_aversion；blendshape 回退当前饱和不可用
+          gaze: extras.gaze && extras.gaze.source === "iris" ? extras.gaze : null,
+          head: extras.head ?? null,
+          t_ms,
+          gazeSource: extras.gaze?.source ?? null,
+        })
+      : [];
     // 讲话时按策略调整口部输入（只影响分类，不影响事件/嘴部活动）
     const speaking = extras.speaking === true;
     const scoringInput = speaking ? applySpeechPolicy(faceBlendshapes, speechPolicy) : faceBlendshapes;

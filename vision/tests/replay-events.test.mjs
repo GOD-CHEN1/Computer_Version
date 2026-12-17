@@ -17,8 +17,6 @@ test("视觉事件回放：fixture 触发微笑/抬眉/眨眼/视线/转头事�
     "brow_flash:end",
     "blink:start",
     "blink:end",
-    "gaze_aversion:start",
-    "gaze_aversion:end",
     "head_turn:start",
   ]) {
     assert.ok(key in result.byKind, `缺少事件 ${key}`);

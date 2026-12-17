@@ -50,3 +50,16 @@ node vision/tools/replay_vision.mjs --input members/wangjie/recording/2026-12-17
 
 - 原始 JSONL 与摘要只在本机 `members/wangjie/recording/2026-12-17/`，**未提交**；
 - 等待受试者对“脱敏数值入库”的勾选结果再决定是否提交。
+
+## 6. 修复后复跑（同段录像）
+
+| 指标 | 修复前 | 修复后 |
+| --- | --- | --- |
+| row_flash start | 62 | **26** |
+| gaze_aversion start | 51 | **0**（视线代理不可用时禁用） |
+| 开始延迟 P95 | 270.5 ms | **180.3 ms** |
+| mouth_motion start | 427 | 427（说话段本身密集，待人工标注确认） |
+
+修复内容：row_flash 阈值 0.34→0.45 + 冷却 800 ms；gaze_aversion 仅接受 iris 来源；
+所有事件类型加最小冷却。Worker 已重建（worker.version.js 自动换版本）。
+
