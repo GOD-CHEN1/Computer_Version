@@ -1,0 +1,88 @@
+{
+  "scope": "Real transport, simulated two single-chunk sentences. Slow case requires in-order playback or explicit full fallback.",
+  "expect": "fixed",
+  "matched": true,
+  "failed_indices": [],
+  "python": "3.11.8",
+  "sha256": {
+    "app/transport.py": "3c83bed86fec58d5093e8b038ddc2d5099cdf2424ece78347294cf3056855297",
+    "app/media.py": "adcc15967dd5cc35347c1342268d0f1b66683d60b6fd8c44ddf05558c8ce9dc8",
+    "contracts/events.v1.json": "9cb073f768e2967313241d47598d1022e8912f5b9e3e30db562954e1200f96f4"
+  },
+  "cases": [
+    {
+      "delay_ms": 1200,
+      "events": [
+        [
+          0,
+          "reply.text",
+          "第一句。"
+        ],
+        [
+          0,
+          "reply.text",
+          "第二句。"
+        ],
+        [
+          1200,
+          "queued",
+          "第一句。"
+        ],
+        [
+          1200,
+          "reply.audio",
+          "第一句。"
+        ],
+        [
+          1400,
+          "queued",
+          "第二句。"
+        ],
+        [
+          1400,
+          "reply.audio",
+          "第二句。"
+        ]
+      ],
+      "broken": true,
+      "fixed": true
+    },
+    {
+      "delay_ms": 4000,
+      "events": [
+        [
+          0,
+          "reply.text",
+          "第一句。"
+        ],
+        [
+          0,
+          "reply.text",
+          "第二句。"
+        ],
+        [
+          3000,
+          "TTS_UNAVAILABLE",
+          "第一句。"
+        ],
+        [
+          3000,
+          "TTS_UNAVAILABLE",
+          "第二句。"
+        ],
+        [
+          4000,
+          "queued",
+          "第一句。"
+        ],
+        [
+          4200,
+          "queued",
+          "第二句。"
+        ]
+      ],
+      "broken": false,
+      "fixed": true
+    }
+  ]
+}

@@ -89,6 +89,118 @@ def _strip_dup_punct(text: str) -> str:
     return text.strip()
 
 
+_SENTENCE_END = frozenset("。！？!?.")
+_CONNECTING_END = frozenset("，,、；;：:—–-…")
+_CONNECTING_START = frozenset("，,、；;：:。！？!?—–-….)]）】」』》”’\"'")
+_QUOTE_PAIRS = {"“": "”", "‘": "’", "「": "」", "『": "』", '"': '"'}
+# 数字后面直接跟单位/日期/量词时，ASR 断句不能补逗号。
+# “第/对”不在此列：它们常是序数或介词（“3第一次”“3对我来说”），
+# 并进去会把两句粘坏。
+#
+# 单字量词很容易误伤普通词：只按“首字命中”判断会把“3分享”“3周末”
+# “3条件”“3支持”都粘成一句。这里给每个易混的单字列出常见后续字，
+# 后面紧跟这些字时不再当单位；多字单位本身不会混淆，直接放行。
+_UNIT_LONG = ("公里", "小时", "公斤", "厘米", "毫米", "千米", "分钟", "秒钟",
+              "星期", "礼拜", "章节", "条款")
+_UNIT_CHARS = frozenset(
+    "年月日号点时分秒岁个只件次倍元块毛角斤克吨米里度℃%％章页题组项多来余周"
+    "层楼人位名张台辆本篇章首条根支把份套双包盒箱杯瓶碗万亿")
+_UNIT_BLOCKED = {
+    "分": frozenset("享开配别数析工子明离裂解外内布量类支隔"),
+    "周": frozenset("末围边年期游转全刊报遭长"),
+    "多": frozenset("久少种样次个位些数方重"),
+    "本": frozenset("来身意质子人书地土国能性科行命"),
+    "余": frozenset("下数地外生年光弦热震音"),
+    "层": frozenset("次级面叠林"),
+    "人": frozenset("们民生间格性才数心员工际群道权情"),
+    "名": frozenset("字义下额称单气家人声校誉言牌胜"),
+    "条": frozenset("件款例目文理形约纹子码线幅块规陈"),
+    "支": frozenset("持援出付配部流柱线票架队撑开解离教书行"),
+    "组": frozenset("织成员合装队件曲数团建别稿"),
+    "项": frozenset("目链圈羽背上内外前后级标式款"),
+    "只": frozenset("有是能要会好得剩管顾敢怕"),
+    "个": frozenset("性别案股头"),
+    "包": frozenset("括含围装裹办厢邮袱间租管销赔容揽抄"),
+    "双": frozenset("击方手边向赢输打重层人眼脚膝"),
+    "点": frozenset("心子头名击滴燃亮缀化评赞菜歌数状"),
+    "时": frozenset("候间代刻期光常而装尚差区段"),
+    "里": frozenset("面边头程外应手弄昂拉斯约"),
+    "米": frozenset("饭粉色兰老尺字线粒"),
+    "度": frozenset("假过量日数外娘者身"),
+    "题": frozenset("目材库型字海记名意外干"),
+    "年": frozenset("轻纪级头底初末月代份龄华画会糕夜终"),
+    "月": frozenset("亮份底初末光色饼刊台票薪租子球"),
+    "日": frozenset("子常本记期报光后前夜内程落益元产军"),
+    "号": frozenset("称码角召令子手线外房型哭叫"),
+    "岁": frozenset("月末数寒修"),
+    "秒": frozenset("表针懂杀数"),
+    "克": frozenset("服制复拉星隆"),
+    "吨": frozenset("位级"),
+    "张": frozenset("开望罗嘴口贴扬力家老三灯榜挂"),
+    "台": frozenset("词湾风面灯阶上下球北南"),
+    "篇": frozenset("幅章目名"),
+    "首": frozenset("先次都领要饰页相批创映日长飞播发个位条期届轮演场"),
+    "根": frozenset("本据源部系基治深除号"),
+    "把": frozenset("握手关戏持守风舵脉位玩柄式"),
+    "份": frozenset("额儿"),
+    "章": frozenset("程法鱼印节"),
+    "页": frozenset("面眉眼脚数"),
+    "楼": frozenset("房上下道层梯盘价市"),
+    "位": frozenset("置"),
+    "天": frozenset("气真空使才性边堂鹅敌线亮明文地道府津山河哪啊呀呢吧"),
+    "来": frozenset("不自回到临往着信电访宾年日源头历潮"),
+}
+_CHINESE_NUMERALS = frozenset("零一二三四五六七八九十百千万亿两")
+_NUMBER_PREFIX_END = re.compile(r"(?:约|大约|大概|近|将近|超过|不到|不足|共|第|剩|差|负|零下)$")
+
+
+def _starts_with_unit(text: str) -> bool:
+    """``text`` 开头是不是一个数量单位（用于判断要不要补逗号）。"""
+    if text.startswith(_UNIT_LONG):
+        return True
+    first = text[:1]
+    if first not in _UNIT_CHARS:
+        return False
+    blocked = _UNIT_BLOCKED.get(first)
+    return not (blocked and text[1:2] in blocked)
+
+
+def _has_open_quote(text: str) -> bool:
+    opening = None
+    for char in text:
+        if opening is None:
+            if char in _QUOTE_PAIRS:
+                opening = char
+        elif char == _QUOTE_PAIRS[opening]:
+            opening = None
+    return opening is not None
+
+
+def _needs_separator(previous: str, current: str) -> bool:
+    """两个 ASR 片段之间是否需要补一个逗号。
+
+    时间、日期、负数、范围、千分位、引号内、破折号和数字单位跨片段时
+    都不能插入标点；只在两段普通语句之间补逗号。
+    """
+    if not previous or not current:
+        return False
+    if previous[-1] in _SENTENCE_END or previous[-1] in _CONNECTING_END:
+        return False
+    if current[0] in _CONNECTING_START or _has_open_quote(previous):
+        return False
+    if previous[-1].isdigit():
+        if current[0].isdigit() or current[0] in "-−~～" or _starts_with_unit(current):
+            return False
+    # 中文数字和阿拉伯数字一样：“我买了三”+“个人”不能拆成“三，个人”。
+    if previous[-1] in _CHINESE_NUMERALS and _starts_with_unit(current):
+        return False
+    if previous[-1] in "-−" and current[0].isdigit():
+        return False
+    if _NUMBER_PREFIX_END.search(previous) and current[0].isdigit():
+        return False
+    return True
+
+
 def _overlap(previous: str, current: str, max_chars: int = 40) -> int:
     """返回 previous 的后缀与 current 的前缀最长重合字数。"""
     limit = min(len(previous), len(current), max_chars)
@@ -122,10 +234,7 @@ def merge_segments(segments: list[str]) -> str:
         return ""
     out = kept[0]
     for current in kept[1:]:
-        if out[-1] in "。！？!?" or current[0] in "，,。！？!?、":
-            out += current
-        else:
-            out += "，" + current
+        out += ("，" if _needs_separator(out, current) else "") + current
     return _strip_dup_punct(out)
 
 

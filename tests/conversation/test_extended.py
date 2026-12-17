@@ -50,6 +50,7 @@ def test_policy_declares_brief_and_extended_limits():
     # 陈述句里碰巧出现“怎么调整/教我/给我建议”，不能拉成长回复。
     ("我最近怎么调整都睡不好。", service.BRIEF),
     ("妈妈教我要坚强，可我真的撑不住了。", service.BRIEF),
+    ("他教我怎么处理，可我还是不会。", service.BRIEF),
     ("他给我建议的时候总是很强势。", service.BRIEF),
 ])
 def test_reply_mode_is_explicit_not_length_by_default(text, mode):

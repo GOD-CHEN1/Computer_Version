@@ -3,7 +3,8 @@ from base64 import b64decode, b64encode
 from functools import partial
 from pathlib import Path
 import json
-from threading import Event, Thread
+import time
+from threading import Event, Thread, Timer
 from urllib.error import URLError
 
 import pytest
@@ -392,6 +393,39 @@ def test_voice_interrupt_and_text_fallback(app, origin, media):
     assert called[0] == ("你好。", "neutral", 1.0)
 
 
+def test_audio_deadline_cancels_the_synthesis_thread(app, origin, media, monkeypatch):
+    monkeypatch.setattr("app.transport.AUDIO_DEADLINE_SECONDS", 0.05)
+    observed = Event()
+
+    def synthesize(text, style, cancelled, *, speech_rate, voice=None, extra=""):
+        if text == "你好。":
+            yield b"\x01\x00\x02\x00", 24000
+            return
+        # 模拟实验室首包很慢的合成：一直不吐音频，直到整轮降级把它取消。
+        for _ in range(150):
+            if cancelled():
+                observed.set()
+                break
+            time.sleep(0.02)
+        raise TimeoutError()
+
+    media.synthesize = synthesize
+    client = app.test_client()
+    client.get("/")
+    sid = bootstrap(client)
+    with connect(client, origin) as ws:
+        send(ws, sid, "session.ready", audio_output=True)
+        receive(ws, sid, "turn.state")
+        receive_matching(ws, sid, "reply.audio", lambda m: m["is_last"])
+        send(ws, sid, "input.text", input_id="text-1", text="这里没有声音")
+        failed = receive_matching(ws, sid, "session.error",
+                                  lambda m: m["code"] == "TTS_UNAVAILABLE")
+        assert failed["turn_id"]
+        # 交付期限（这里缩短到 50 ms）到期后必须取消合成线程，而不是让它
+        # 继续算一段用户已经听不到的音频。
+        assert observed.wait(3)
+
+
 class ScriptedAsr:
     """按 seq 吐出 ASR 事件；不启动线程，T5 回放不依赖真实识别速度。"""
 
@@ -431,6 +465,52 @@ class TranscriptBeforeSegmentAsr:
             self.on_segment(SegmentInfo(
                 "A1", "我今天很累。", 1_000, 0, 1_000, 1_000))
         elif seq == 1:
+            self.on_speech(False, 3_400, 0.0)
+
+    def close(self):
+        return None
+
+
+class LateSegmentAsr:
+    """final 先到，segment 晚于兜底宽限才到：不能因此再提交一次。"""
+
+    def __init__(self, _session_id, on_transcript, *, on_speech, on_segment, on_error=None):
+        self.on_transcript = on_transcript
+        self.on_speech = on_speech
+        self.on_segment = on_segment
+        self.timer = None
+
+    def feed(self, pcm, seq, t_ms):
+        if seq == 0:
+            self.on_speech(True, 0, 0.5)
+            self.on_transcript("A1", "我今天很累。", True)
+            self.timer = Timer(1.4, self.on_segment, args=(SegmentInfo(
+                "A1", "我今天很累。", 1_000, 0, 1_000, 1_000),))
+            self.timer.start()
+        elif seq == 1:
+            self.on_speech(False, 3_400, 0.0)
+
+    def close(self):
+        if self.timer is not None:
+            self.timer.cancel()
+
+
+class DuplicateSegmentAsr:
+    """分段适配器把同一个 segment 重发一次，不能聚成重复文本。"""
+
+    def __init__(self, _session_id, _on_transcript, *, on_speech, on_segment, on_error=None):
+        self.on_speech = on_speech
+        self.on_segment = on_segment
+
+    def feed(self, pcm, seq, t_ms):
+        if seq == 0:
+            self.on_speech(True, 0, 0.5)
+            self.on_segment(SegmentInfo(
+                "A1", "我今天很累。", 1_000, 0, 1_000, 1_000))
+        elif seq == 1:
+            self.on_segment(SegmentInfo(
+                "A1", "我今天很累。", 1_000, 0, 1_000, 1_000))
+        elif seq == 2:
             self.on_speech(False, 3_400, 0.0)
 
     def close(self):
@@ -488,6 +568,55 @@ def test_transcript_before_segment_commits_only_once(app, origin, media):
         final = receive_matching(ws, sid, "transcript", lambda m: m["is_final"])
         assert final["text"] == "我今天很累。"
         # 兜底提交后，segment 不能把同一句话再提交一次。
+        for _ in range(20):
+            raw = ws.receive(timeout=0.1)
+            if raw is None:
+                continue
+            message = json.loads(raw)
+            validate_message("server", message, CATALOG)
+            assert not (message["type"] == "transcript" and message["is_final"])
+
+
+def test_late_segment_after_grace_falls_back_once(app, origin, media):
+    # 审查 B6：final 之后 1.4 s 才到 segment，兜底提交后不能再提交一次。
+    media.open_asr = lambda *args, **kwargs: LateSegmentAsr(*args, **kwargs)
+    client = app.test_client()
+    client.get("/")
+    sid = bootstrap(client)
+    silence = b64encode(bytes(640)).decode("ascii")
+    with connect(client, origin) as ws:
+        ready(ws, sid)
+        send(ws, sid, "input.audio", seq=0, t_ms=0,
+             sample_rate=16000, codec="pcm_s16le", data=silence)
+        send(ws, sid, "input.audio", seq=1, t_ms=1_200,
+             sample_rate=16000, codec="pcm_s16le", data=silence)
+        final = receive_matching(ws, sid, "transcript", lambda m: m["is_final"])
+        assert final["text"] == "我今天很累。"
+        # 迟到的 segment 已经处理完；不能出现第二个 final。
+        deadline = time.monotonic() + 1.0
+        while time.monotonic() < deadline:
+            raw = ws.receive(timeout=0.1)
+            if raw is None:
+                continue
+            message = json.loads(raw)
+            validate_message("server", message, CATALOG)
+            assert not (message["type"] == "transcript" and message["is_final"])
+
+
+def test_duplicate_segment_is_committed_only_once(app, origin, media):
+    media.open_asr = lambda *args, **kwargs: DuplicateSegmentAsr(*args, **kwargs)
+    client = app.test_client()
+    client.get("/")
+    sid = bootstrap(client)
+    silence = b64encode(bytes(640)).decode("ascii")
+    with connect(client, origin) as ws:
+        ready(ws, sid)
+        for seq in range(3):
+            send(ws, sid, "input.audio", seq=seq, t_ms=seq * 1_200,
+                 sample_rate=16000, codec="pcm_s16le", data=silence)
+        final = receive_matching(ws, sid, "transcript", lambda m: m["is_final"])
+        # 同一个 input_id 的第二段被守卫挡掉，不能聚成“我今天很累。我今天很累。”。
+        assert final["text"] == "我今天很累。"
         for _ in range(20):
             raw = ws.receive(timeout=0.1)
             if raw is None:

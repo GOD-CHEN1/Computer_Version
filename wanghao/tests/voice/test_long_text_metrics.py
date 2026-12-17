@@ -123,6 +123,18 @@ def test_model_label_hides_absolute_path():
     assert m._model_label("large-v3") == "large-v3"
 
 
+def test_model_label_handles_windows_paths_on_any_platform():
+    assert m._model_label(r"C:\models\faster-whisper-large-v3") == "faster-whisper-large-v3"
+    assert m._model_label("C:/models/faster-whisper-large-v3/") == "faster-whisper-large-v3"
+    assert m._model_label(r"C:\models/mixed\faster-whisper-large-v3") == "faster-whisper-large-v3"
+    assert m._model_label(r"\\server\share\models\faster-whisper-large-v3") == "faster-whisper-large-v3"
+    assert m._model_label("/opt/models/whisper-large-v3/") == "whisper-large-v3"
+
+
+def test_model_label_keeps_repository_identifier():
+    assert m._model_label("Systran/faster-whisper-large-v3") == "Systran/faster-whisper-large-v3"
+
+
 def test_resolve_asr_reports_missing_backend(monkeypatch):
     monkeypatch.setattr(m, "_asr_available", lambda: [])
     transcribe, status = m.resolve_asr("auto")

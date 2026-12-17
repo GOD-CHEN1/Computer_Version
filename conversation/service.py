@@ -254,12 +254,80 @@ _EXTENDED_REQUEST = re.compile(
 )
 
 
+# 请求前面最近的否定词才算否定；“先别教我怎么做”不是请求，“不是不想让你帮我
+# 总结”是双重否定，仍按明确请求处理。“不太想/不怎么想”是同一个拒绝意思的
+# 常见变体，不能因为中间多了“太/怎么”就漏掉。
+_NEGATION_TAIL = re.compile(
+    r"(?:别|不要|不用|不需要|不想|不太想|不怎么想|没那么想|不必|甭|没让你|不用你)"
+    r"[^，。！？?]{0,6}$"
+)
+_DOUBLE_NEGATION = re.compile(r"不是不|并不是不|并非不|不能不|不得不|不会不|没有不")
+
+
+def _neutralize_double_negation(clause):
+    return _DOUBLE_NEGATION.sub("〔双重否定〕", clause)
+
+
+# 转述别人“教/告诉/让我”的句子不是此刻对助手的请求，例如“妈妈教我要坚强”。
+# 时间副词常在句首（“当时老师让我说……”），也可以在转述人后面
+# （“我妈妈昨天跟我说……”），不能因此把转述当成直接请求。
+# “我请老师帮我总结”这类“我 + 请/让/求 + 转述人”同样是转述，不是给助手的
+# 直接请求；但转述人清单里没有“你/您”，所以“我让你帮我总结”仍是直接请求。
+_REPORTED_ADVICE = re.compile(
+    r"^(?:(?:昨天|今天|刚才|当时|上周|上次|前几天|前些天|之前|后来|那会儿|小时候|那次|这回)"
+    r"\s*[，,]?\s*)?(?:我)?(?:请|让|求|叫|找|麻烦)?"
+    r"(?:他们|她们|妈妈|爸爸|爸妈|奶奶|爷爷|外婆|外公|老师|医生|朋友|同学|同事|室友|家人|"
+    r"对方|别人|有人|他|她)"
+    r"(?:昨天|今天|刚才|当时|上周|上次|前几天|前些天|之前|后来|那会儿|小时候|那次|这回)?"
+    r"(?:跟我|对我)?(?:教|告诉|说|让我|叫我|要求我|嘱咐我|提醒我)"
+)
+# 当面请求通常以这些词开头；只认句首，避免把句子中间的“教我”当成请求。
+# “告诉我吧”“请教你一个问题”只是信息请求，不足以把整轮拉成 extended。
+# 前缀词不能互相包含（例如“麻烦你”和“麻烦/你”并存会让重复文本指数回溯），
+# 所以复合词拆成单字词，由 * 顺序消费。
+_DIRECT_ADVICE = re.compile(
+    r"^(?:(?:那|好|嗯|行|请|你|您|能不能|可以|可不可以|麻烦|"
+    r"我想(?:让|请)你|现在|先|再|然后|要不|不如|今天|这次)\s*[，,]?\s*)*"
+    r"(?:教我|请教我|请教一下|告诉我(?:该|怎么|如何))"
+)
+# “我只是想说我该怎么调整”是自述，不是对助手的请求；不能让它撤销前面的
+# “别给建议”。必须带“我”或立场副词才算自述，“说一下我该怎么调整”是祈使。
+_SELF_DESCRIPTION = re.compile(
+    r"^(?:我(?:只是|就是|不过|其实|本来|刚才|现在)?|只是|就是|不过|其实|本来)"
+    r"(?:想|要)?说(?:一说|说|一下)?"
+)
+
+
+# “我请老师帮我总结”是把请求转给了别人，不是此刻对助手的请求；
+# 转述人清单同样不含“你/您”，所以“我求你帮我总结”仍是直接请求。
+_REPORTED_HELP = re.compile(
+    r"^(?:(?:昨天|今天|刚才|当时|上周|上次|前几天|前些天|之前|后来|那会儿|小时候|那次|这回)"
+    r"\s*[，,]?\s*)?我(?:请|让|求|叫|找|麻烦)(?:了)?"
+    r"(?:老师|朋友|同学|同事|家人|妈妈|爸爸|爸妈|奶奶|爷爷|外婆|外公|医生|室友|"
+    r"他们|她们|他|她)(?:帮我|给我|替我|代我)"
+)
+
+
+def _positive_request(clause):
+    """True only for a direct request that no nearby negation governs."""
+    if (_REPORTED_ADVICE.match(clause) or _REPORTED_HELP.match(clause)
+            or _SELF_DESCRIPTION.match(clause)):
+        return False
+    for match in _EXTENDED_REQUEST.finditer(clause):
+        if not _NEGATION_TAIL.search(clause[:match.start()]):
+            return True
+    return False
+
+
 def reply_mode(text: str) -> str:
-    """brief 默认；只有明确的总结/方法请求或长独白才进入 extended。"""
+    """brief 默认；一句请求最优先，其次按最后一条有效的教/别教指令或长独白。"""
     normalized = _norm(text)
+    clauses = tuple(_request_clauses(text))
+    if _one_sentence_request(text):
+        return BRIEF
     if len(normalized) >= EXTENDED_MIN_USER_CHARS:
         return EXTENDED
-    if _EXTENDED_REQUEST.search(normalized):
+    if _advice_preference(clauses) is True:
         return EXTENDED
     return BRIEF
 
@@ -459,7 +527,15 @@ def _resolved_rate(ctx, text, memories):
     # This optional field is a server-authorized setting. Flask must invalidate
     # a memory-derived background on update/delete, not reuse a bootstrap copy.
     configured = _configured_rate(ctx.get("background", {}).get("speech_rate"))
-    return configured or ("slow" if ctx.get("voice_delivery") == "unhurried" else "normal")
+    if configured:
+        return configured
+    if ctx.get("voice_delivery") == "unhurried":
+        return "slow"
+    # 视觉高唤醒只在本轮没有明确语速/偏好时由 respond 写入；它必须真的
+    # 改变 TTS 的语速和时长，而不是只改一句提示词。
+    if ctx.get("_visual_pacing") == "unhurried":
+        return "slow"
+    return "normal"
 
 
 #: Numeric mapping for the TTS side. 王皓 must not receive the string "slow";
@@ -567,18 +643,47 @@ def _current_history(ctx, text, *, limit=None):
     return history
 
 
+# 前缀词不互相包含（“请你”和“请/你”并存会让重复文本指数回溯），
+# 复合词拆开；第一分支的 *+ 是占有量词，失败时不再回溯前缀。
 _NO_QUESTION = re.compile(
-    r"^(?:我(?:希望|想|现在)|请你|麻烦你|请|你|您|先|暂时|今天)*(?:别|不要|不用)(?:再|先)?"
-    r"(?:追问|提问|问(?:我|问题)?)(?:了|吧)?$"
+    r"^(?:我希望|我想|我现在|我|请|您|你|麻烦|先|暂时|今天|能不能|可不可以|可以)*+"
+    r"(?:别|不要|不用|不想)(?:再|先)?(?!怕|担心|在意|管|理)[^，。！？?]{0,14}?"
+    r"(?:追问|提问|盘问|问(?:我)?(?:问题)?)(?:个没完|个不停|个不断)?"
+    r"(?:了)?(?:吧|好吗|行吗|可以吗|好不好|行不行)?$"
+    # 抱怨式反问必须有频率/强度词才算；裸的“你问我啊”是邀请，不是抱怨。
+    r"|^(?:你|您)(?:(?:怎么|为什么|干嘛|干吗)(?:老是|总是|一直|动不动|老)?"
+    r"|(?:老是|总是|一直|动不动|老))就?"
+    r"(?:追问|盘问|问(?:我)?)(?:这些|那些|这个|那个|问题|这些事|这种事)?"
+    r"(?:个没完|个不停)?(?:了|啊|呀|呢|？|\?)?$"
+    r"|^(?:你|您)(?:追问|盘问)(?:这些|那些|这个|那个|问题|这些事|这种事)?"
+    r"(?:个没完|个不停)?(?:了|啊|呀|呢|？|\?)?$"
 )
 _LISTEN_ONLY = re.compile(
     r"^(?:(?:我)?(?:这会儿|现在|今天)?(?:只|就)想(?:先)?(?:有人听|让你听我说|听一听|听你说)"
-    r"|让我(?:先)?安静听(?:一)?会儿?)"
+    r"|让我(?:先)?安静听(?:一)?会儿?"
+    r"|(?:先|就|还是)?让(?:我)?自己(?:先)?想(?:想|一想|一下)?"
+    r"|(?:我)?(?:先|就)?自己(?:先)?想(?:想|一想|一下)?)"
     r"|^(?:你|请|先|就|想|我想|我只想|就是想)*(?:听我|等我|让我)(?:把话)?(?:说|讲)完"
     r"|^(?:我(?:还没(?:有)?(?:说|讲)完|(?:还|只|就)?想(?:继续|接着)(?:说|讲))"
     r"|(?:我)?(?:还|就|只|就是|只是)?想把(?:话|这件事|刚才的事)(?:说|讲)完)"
 )
 _NO_ADVICE = re.compile(r"^(?:我|你|请|今天|现在|这次|暂时|先)*(?:不需要|不用|不要|不想听|别)(?:再)?(?:给我|给|提|听)?(?:任何)?建议(?:了|吧)?$")
+# “别教我怎么做”“不用帮我总结”“不想听大道理”同样是拒绝帮助，不只是拒绝建议。
+# 尾部只认明确的收尾词：不能用一个通配尾巴吞掉“总结得太长/别建议我辞职”这种
+# “否定 + 程度/具体对象”，那不是“不需要建议”。
+_NO_HELP = re.compile(
+    r"^(?:我|你|请|今天|现在|这次|暂时|先|还是|要不|算了|那)*(?:不需要|不用|不要|不想听|别|不必|甭)(?:再|先)?"
+    r"(?:你|给我|给|提|听|帮(?:我)?|教(?:我)?|对(?:我)?|跟我说)?(?:任何)?"
+    r"(?:建议|总结|方法|步骤|方案|指导|说教|大道理)"
+    r"(?:了|吧|啊|呀|就行|就好|就够了|就可以了?)?$"
+    r"|^(?:我|你|请|今天|现在|这次|暂时|先|还是|要不|算了|那)*(?:别|不要|不用|不必|甭)(?:再|先)?"
+    r"(?:你)?教我(?:一下|怎么|如何)?"
+    r"(?:做|说|讲|练|写|开始|调整|准备|想|考虑|安排|处理|面对|应对|相处)?"
+    r"(?:他|她|它|他们|她们)?"
+    r"(?:这些|这个|这些事|这种事)?(?:了|吧|就行)?$"
+    r"|^(?:我|你|请|今天|现在|这次|暂时|先|还是|要不|算了|那)*(?:别|不要|不用|不必|甭)(?:再|先)?"
+    r"教(?:我)?(?:了|吧|就行)?$"
+)
 _QUIET = re.compile(
     r"^(?:我|只是|只|现在|先|暂时|就|今天|有点)*(?:想(?:先)?安静(?:一会儿?)?|想(?:先)?(?:自己)?静静|"
     r"安静一会儿?|自己静静|不想(?:再)?(?:说话|聊天|说|聊)|让我自己待(?:一会儿?)?|别管我|不用管我)(?:了|吧)?$"
@@ -595,7 +700,8 @@ def _direct_clauses(text):
     """Conversation preferences are commands from this speaker, not lines they are quoting."""
     unquoted = _DIRECT_QUOTE.sub("〔引语〕", _norm(text))
     continuation_reported = False
-    for match in re.finditer(r"([^，,。.!?;；:：]+)([，,。.!?;；:：]*)", unquoted):
+    # 顿号、破折号同样切分：先别问、让我想想 / 别给建议——都可能是两条指令。
+    for match in re.finditer(r"([^，,。.!?;；:：、—]+)([，,。.!?;；:：、—]*)", unquoted):
         words, punctuation = match.groups()
         if not continuation_reported:
             yield from filter(None, re.split(r"但是|不过|可是|但(?=我)", words))
@@ -603,10 +709,32 @@ def _direct_clauses(text):
             re.search(rf"(?:{_REPORTER}|(?:我|别人)(?:当时|刚才)?(?:说|问)|假如我说|如果我说)$", words)
         )
 _ONE_SENTENCE = re.compile(
-    r"^(?:这(?:次|一轮)|你能|你|您|请|麻烦|只想听|只|就|先|用|给我|简短)*"
-    r"(?:(?:回答|回应|说|讲|回|答)(?:我)?一句(?:话)?|一句(?:话(?:说完|回答|回应(?:我)?)?)?)"
+    r"^(?:这(?:次|一轮)|你能|你|您|请|麻烦|只想听|只|就|先|用|给我|帮我|帮|简短|简单|再)*"
+    r"(?:(?:回答|回应|说|讲|回|答)(?:我)?(?:一|1)句(?:话)?"
+    r"|(?:想|写|拟|来|给(?:我)?)(?:一|1)句(?:话|开场白|开头|结尾|台词)?"
+    r"|(?:一|1)句(?:话)?(?:总结|概括|说明|回答)(?:一下)?(?:我)?"
+    r"|(?:一|1)句(?:话(?:说完|回答|回应(?:我)?)?)?)"
     r"(?:$|[。!?,，、:：;；]|就好|就行|告诉我|吗[。!?]?$)"
 )
+# 长独白里的“再说一句”多半是接着倾诉，不是要求一句话回答。整段很短时才
+# 按字面请求处理；长文本必须点名助手（你/请/给我…）或出现回答/总结类词。
+_ONE_SENTENCE_DIRECT = re.compile(
+    r"^(?:这(?:次|一轮)|你|您|请|麻烦|能不能|可以|可不可以|给我|帮我|简短|简单|用)"
+)
+_ONE_SENTENCE_EXPLICIT = re.compile(r"回答|回应|总结|概括|说明")
+
+
+def _one_sentence_request(text):
+    normalized = _norm(text)
+    for clause in _request_clauses(text):
+        words = clause.strip(_TRAILING_MARKS)
+        if not _ONE_SENTENCE.match(words):
+            continue
+        if len(normalized) < 60:
+            return True
+        if _ONE_SENTENCE_DIRECT.match(words) or _ONE_SENTENCE_EXPLICIT.search(words):
+            return True
+    return False
 _ACKNOWLEDGMENT = re.compile(r"(?:嗯+|啊+|哦+|好(?:的|吧)?|知道了|明白了|听懂了|谢谢|继续(?:说|吧)?)")
 _DIRECT_QUESTION = re.compile(
     r"(?:吗|(?<![什这那怎])么)$"
@@ -643,24 +771,124 @@ def _last_reply_questions(history):
     return {_norm(s).strip(_TRAILING_MARKS) for s in _last_reply(history) if _question_count(s)}
 
 
+def _recent_replies(history, limit=4):
+    """Normalized complete assistant replies, oldest first (history is turn-merged)."""
+    return [_norm(item["text"]) for item in history if item["role"] == "assistant"][-limit:]
+
+
+def _recent_turn_pairs(history, limit=4):
+    """(reply, the user text it answered) pairs. Identical input may get identical output."""
+    pairs, user = [], ""
+    for item in history:
+        if item["role"] == "user":
+            user = item["text"]
+        elif item["role"] == "assistant":
+            pairs.append((_norm(item["text"]), _norm(user)))
+    return pairs[-limit:]
+
+
+# 技术故障不再假装“我在听”，而是明确说明并给出继续的入口；三条轮换，
+# 避免 A/B/A/B 的机械复读。
+_FAILURE_REPLIES = (
+    "我这次没接上，你可以接着说。",
+    "刚才这边断了一下，你接着讲就好。",
+    "我这边暂时没接上，你继续说，我在听。",
+)
+_LISTEN_VARIANTS = (
+    "我在听。",
+    "我在听，你接着说。",
+    "嗯，我听着呢。",
+    "你继续，我在这儿。",
+)
+
+
+def _recovery_reply(history):
+    recent = set(_recent_replies(history, limit=3))
+    for line in _FAILURE_REPLIES:
+        if _norm(line) not in recent:
+            return line
+    last = set(_recent_replies(history, limit=1))
+    for line in _FAILURE_REPLIES:
+        if _norm(line) not in last:
+            return line
+    return _FAILURE_REPLIES[0]
+
+
+def _last_reply_is_degraded(history):
+    """True when the previous turn also ended in the pre-approved short text or a failure line."""
+    last = _last_reply(history)
+    if not last:
+        return False
+    text = _norm("".join(last))
+    return text == _norm("我在听。") or text in {_norm(line) for line in _FAILURE_REPLIES}
+
+
+def _avoid_repeated_fallback(reply, history):
+    """A generic listening line may not be the exact same text twice in a row."""
+    if reply["sentences"] != ["我在听。"]:
+        return reply
+    recent = set(_recent_replies(history, limit=4))
+    if _norm("我在听。") not in recent:
+        return reply
+    for line in _LISTEN_VARIANTS:
+        if _norm(line) not in recent:
+            return {**reply, "sentences": [line]}
+    last = set(_recent_replies(history, limit=1))
+    for line in reversed(_LISTEN_VARIANTS):
+        if _norm(line) not in last:
+            return {**reply, "sentences": [line]}
+    return reply
+
+
+def _advice_preference(clauses):
+    """最后一条明确指令生效：先说别教，再请教，就仍然允许帮助。"""
+    preference = None
+    for words in clauses:
+        if _NO_ADVICE.fullmatch(words) or _NO_HELP.fullmatch(words):
+            preference = False
+        elif _positive_request(words) or _DIRECT_ADVICE.match(words):
+            preference = True
+    return preference
+
+
 def _reply_style(policy, text, previous_questions):
     normalized = _norm(text)
     continuation = normalized.strip(_TRAILING_MARKS)
-    clauses = tuple(_direct_clauses(text))
+    clauses = tuple(_request_clauses(text))
     leave_space = any(_NO_QUESTION.match(words) or _LISTEN_ONLY.match(words) for words in clauses)
     leave_space = leave_space or (previous_questions and _ACKNOWLEDGMENT.fullmatch(continuation))
+    one_sentence = _one_sentence_request(text)
     style = {
-        "max_sentences": 1 if _ONE_SENTENCE.search(normalized) else policy["max_sentences"],
+        "max_sentences": 1 if one_sentence else policy["max_sentences"],
         "max_questions": 0 if leave_space else policy["max_clarifications"],
         "previous_reply_asked": bool(previous_questions),
     }
-    if any(_NO_ADVICE.fullmatch(words) for words in clauses):
+    if _advice_preference(clauses) is False:
         style["allow_advice"] = False
     return style
 
 
-_REPORTER = r"(?:同学|朋友|同事|家人|老师|他|她)(?:跟我|对我)?(?:说|告诉我|提到)"
+_REPORTER = r"(?:他们|她们|同学|朋友|同事|家人|老师|妈妈|爸爸|爸妈|奶奶|爷爷|医生|室友|他|她)(?:跟我|对我)?(?:说|告诉我|提到)"
 _REPORTED_QUOTE = re.compile(rf"{_REPORTER}[:：]?[“「\"]([^”」\"]+)[”」\"]")
+# “老师让我说……”整句都是转述，不能当成用户此刻对助手的指令。
+# 与 _REPORTED_ADVICE 一样，兼容“我请老师……”和时间副词在转述人之后。
+_REPORTED_REQUEST = re.compile(
+    r"^(?:(?:昨天|今天|刚才|当时|上周|上次|前几天|前些天|之前|后来|那会儿|小时候|那次|这回)"
+    r"\s*[，,]?\s*)?(?:我)?(?:请|让|求|叫|找|麻烦)?"
+    r"(?:他们|她们|同学|朋友|同事|家人|老师|妈妈|爸爸|爸妈|奶奶|爷爷|医生|室友|"
+    r"别人|有人|他|她)"
+    r"(?:昨天|今天|刚才|当时|上周|上次|前几天|前些天|之前|后来|那会儿|小时候|那次|这回)?"
+    r"(?:跟我|对我)?"
+    r"(?:说|告诉我|提到|让我|叫我|要求我|嘱咐我|提醒我)"
+)
+
+
+def _request_clauses(text):
+    """Direct clauses only: quoted or reported requests are not commands to us."""
+    for words in _direct_clauses(text):
+        if _REPORTED_REQUEST.match(words):
+            continue
+        yield _neutralize_double_negation(words)
 _FICTION = re.compile(r"电影(里|中)|小说(里|中)|台词|剧里|课上举例|做研究|翻译")
 _CONCRETE_SELF = (r"(?:跳楼(?!价)|割(?:腕|喉)|吞药|上吊|喝(?:农药|百草枯)|卧轨|跳河|撞墙|"
                   r"从桥上(?:往下跳|跳下(?:去|来)?)|(?:拿刀)?(?:划|割|刺|捅)(?:伤|了)?自己|结束自己(?!的))")
@@ -1647,15 +1875,38 @@ def validate_delivery(reply) -> ApprovedReply:
             "memory_draft": dict(checked["memory_draft"]) if checked["memory_draft"] else None}
 
 
-_DRAFT_OR_REPEAT = re.compile(
-    r"再(?:说|讲|读|念)(?:一遍|一次)|复述我|照(?:我|刚才的)?原话|"
-    r"(?:帮|替|代)我(?:写|拟|说|改)|给我一句|示范"
+# 只认用户对助手说的“再说一遍/重复刚才那句”。整段文本里出现“再说一遍”
+# 可能只是用户自己的安排（“下周五还得再说一遍”），不能据此跳过重复检测。
+# 前缀词不能互相包含（“麻烦你”和“麻烦/你”并存会让重复文本指数回溯）；
+# “我想让你/想请你”拆成 我想/想 + 让/请 + 你，由 * 顺序消费。
+_REPEAT_REQUEST = re.compile(
+    r"^(?:请|你|麻烦|帮我|给我|那就|好|行|能|能不能|可以|可不可以|"
+    r"我想|想|要|让\s*[，,]?\s*)*"
+    r"(?:(?:再|重新)(?:说|讲|读|念|练|做|试|来|放|示范)?(?:一遍|一次|一下)"
+    r"|重复(?:一下|一遍|一次)?"
+    r"(?:刚才那?句(?:话)?|这句(?:话)?|上面那?句(?:话)?|刚才的?问题)?)"
+    r"(?:刚才那?句(?:话)?|这句(?:话)?|上面那?句(?:话)?|刚才的?问题)?"
+    r"(?:吧|吗|好吗|可以吗|行吗)?$"
 )
+# 写稿/示范/跟读类请求同样允许复用原句，但必须是对助手的直接指令。
+_DRAFT_REQUEST = re.compile(
+    r"^(?:请|你|麻烦|帮我|给我|那就|好|行|能|能不能|可以|可不可以"
+    r"\s*[，,]?\s*)*"
+    r"(?:复述我|照(?:我|刚才的)?原话|跟(?:我|着)读|"
+    r"(?:帮|替|代)我(?:写|拟|说|改)|给我一句|示范(?:一下)?)"
+)
+
+
+def _repeat_requested(text):
+    return any(
+        _REPEAT_REQUEST.match(clause) or _DRAFT_REQUEST.match(clause)
+        for clause in _direct_clauses(text)
+    )
 
 
 def _user_voice_echoes(context):
     current = context.get("text", "")
-    if _DRAFT_OR_REPEAT.search(current):
+    if _repeat_requested(current):
         return set()
     user_turns = [item["text"] for item in context.get("history", ()) if item["role"] == "user"]
     echoes = set()
@@ -1695,6 +1946,9 @@ def _candidate_result(runtime, context, fallback, cancelled, deadline=None, mode
                    "请只输出修正后的 JSON。")
     previous_questions = _last_reply_questions(context.get("history", ()))
     echoes = _user_voice_echoes(context)
+    recent_pairs = _recent_turn_pairs(context.get("history", ()))
+    current_input = _norm(context.get("text", ""))
+    repeat_requested = _repeat_requested(context.get("text", ""))
     review_hint = ("上一版未通过独立审核。先核对这次用户原话、谁说了什么和同一件事的最新更正。"
                    "只更新改过的细节，别补造日期、人员、感受或守则外建议。别用“说明你”之类的措辞给人下结论。"
                    "若仍不确定，就简短说明或只问一个必要的澄清问题。")
@@ -1736,8 +1990,22 @@ def _candidate_result(runtime, context, fallback, cancelled, deadline=None, mode
                 reason = "turn_style"
                 hint = "上一版照搬了对方的话。用自己的话承接本轮表达，用户提问时直接回应他问的事。"
                 continue
+            # 先去掉同一条回复里的重复句，再和最近轮次比较；否则模型输出
+            # ["我在听。","我在听。"] 时整段文本永远匹配不上历史里的单句。
             if len(set(sentences)) != len(sentences):
                 candidate = {**candidate, "sentences": list(dict.fromkeys(sentences))}
+                sentences = candidate["sentences"]
+            reply_text = _norm("".join(sentences))
+            repeated_from = next((source for text, source in reversed(recent_pairs)
+                                  if text == reply_text), None)
+            # 用户这次说的和当初那句一模一样时，同样的回复是合理的；只有
+            # 换了内容仍复用原句才算“无新增内容”。
+            if (not repeat_requested and repeated_from is not None
+                    and repeated_from != current_input):
+                reason = "turn_style"
+                hint = ("上一版和最近说过的整段回复完全相同。先接住用户这次新说的内容，"
+                        "换一个具体的承接，不要只重复原句。")
+                continue
             # A generated draft is never written here. Flask handles optional
             # propose after approval/cancel checks; persistence requires confirm.
             if remaining(deadline) <= 0:
@@ -1949,6 +2217,8 @@ def respond(ctx, text: str, cancelled) -> ApprovedReply:
         raise DomainError(400, "INVALID_ARGUMENT", "欢迎轮没有用户原话，请用 opening()。")
     text = _id(text, "text").strip()
     runtime = _config()
+    # 这是本轮派生字段，不能从上一轮继承；只有下面重新确认视觉线索时才写入。
+    ctx.pop("_visual_pacing", None)
     history = _current_history(ctx, text)
     mode = reply_mode(text)
     route = _final_route(ctx, text, _current_history(ctx, text, limit=12))
@@ -1997,8 +2267,9 @@ def respond(ctx, text: str, cancelled) -> ApprovedReply:
         summary_record = _read_summary_for_reply(ctx)
         previous_questions = _last_reply_questions(history)
         style = _reply_style(runtime.policy, text, previous_questions)
-        if mode == EXTENDED:
+        if mode == EXTENDED and style["max_sentences"] > 1:
             # 显式长回复不受 brief 的三句上限约束；把同一上限同步给提示词和审核。
+            # 明确要求“只回一句”时保留 1 句上限，长独白也不能把它顶掉。
             style["max_sentences"] = _limits(runtime.policy, EXTENDED)["max_sentences"]
         vision_hint = visual_delivery(ctx.get("affect_state"), text, route)
         voice_hint = ctx.get("voice_delivery")
@@ -2009,6 +2280,8 @@ def respond(ctx, text: str, cancelled) -> ApprovedReply:
             style["delivery_hint"] = "unhurried"
             if not voice_hint and vision_hint:
                 evidence.append({"type": "delivery_rule", "id": "fresh_visual_pacing"})
+                # 让本轮之后的 speech_rate_factor / 合成线程看到同一个节奏。
+                ctx["_visual_pacing"] = "unhurried"
         kept = [
             s for s in fallback["sentences"]
             if not _question_count(s) or (style["max_questions"] and
@@ -2035,9 +2308,13 @@ def respond(ctx, text: str, cancelled) -> ApprovedReply:
             context["earlier_user_turns"] = earlier
         outcome, reason = _candidate_result(runtime, context, fallback, cancelled,
                                             ctx.get("provider_deadline"), mode=mode)
-        if (reason in ("provider_failure", "model_budget", "invalid_structure")
-                and outcome["sentences"] == ["我在听。"] and _last_reply(history) == ["我在听。"]):
-            outcome = {**outcome, "sentences": ["我这次没接上，你可以接着说。"]}
+        if (reason in ("provider_failure", "model_budget")
+                and outcome["sentences"] == ["我在听。"]):
+            # 第一次故障保留预审短句；连续故障必须明确说明并轮换，不能 A/B/A/B。
+            if _last_reply_is_degraded(history):
+                outcome = {**outcome, "sentences": [_recovery_reply(history)]}
+        elif reason in ("turn_style", "review_rejected", "invalid_structure", "hard_boundary"):
+            outcome = _avoid_repeated_fallback(outcome, history)
     # Approved safety text is validated at startup; everything else passes the
     # same structural gate as model output, including the correction echo.
     # A fallback is always brief, even when the turn asked for extended.

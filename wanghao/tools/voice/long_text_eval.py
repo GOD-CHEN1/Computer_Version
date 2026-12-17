@@ -37,7 +37,7 @@ import time
 import unicodedata
 import wave
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import numpy as np
 
@@ -477,10 +477,25 @@ def _asr_available() -> list[str]:
 
 
 def _model_label(model: str) -> str:
-    """报告里只写模型名/目录名，不把个人绝对路径带进可共享的报告。"""
-    path = Path(model) if model else None
-    if path is not None and (path.is_absolute() or path.exists()):
-        return path.name
+    """报告里只写模型名/目录名，不把个人绝对路径带进可共享的报告。
+
+    Windows 上 ``Path`` 不把 POSIX 绝对路径（``/Users/...``）当作绝对路径，
+    反过来 POSIX 上 ``Path`` 也不识别盘符和 UNC。这里用两种纯路径语义分别
+    判断，再按分隔符风格取最后一段目录名；``组织/模型`` 这类 HF 标识不是
+    绝对路径，原样保留。
+    """
+    if not model:
+        return model
+    text = model.strip()
+    posix = PurePosixPath(text)
+    windows = PureWindowsPath(text)
+    if posix.is_absolute() or windows.is_absolute() or windows.drive:
+        return windows.name if "\\" in text else posix.name
+    try:
+        if Path(text).exists():
+            return Path(text).name
+    except OSError:
+        pass
     return model
 
 

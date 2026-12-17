@@ -299,6 +299,64 @@ def test_identical_sentences_in_one_reply_are_reviewed_once(run_turn):
     assert reviewed[0]["sentences"] == reply["sentences"] == [sentence]
 
 
+@pytest.mark.parametrize("text,mode", [
+    ("先别教我怎么做，就让我吐槽一下。", service.BRIEF),
+    ("不用帮我总结了，我想自己理一理。", service.BRIEF),
+    ('老师让我说：“请你帮我总结一下。”我当时没开口。', service.BRIEF),
+    ("老师让我说帮我总结一下。", service.BRIEF),
+    ("我不是不想让你帮我总结，只是刚才有点乱。", service.EXTENDED),
+    ("请你帮我总结一下。", service.EXTENDED),
+])
+def test_refused_or_reported_requests_do_not_force_a_long_reply(text, mode):
+    assert service.reply_mode(text) == mode
+
+
+def test_one_sentence_request_wins_over_a_long_monologue(run_turn):
+    text = "我昨天又重新排了一次答辩顺序。" * 18 + "这次请只回我一句话，先别问。"
+    reply, calls, _ = run_turn(text, ["我在听。"])
+    assert calls
+    assert all(call["reply_mode"] == service.BRIEF for call in calls)
+    assert all(call["reply_style"]["max_sentences"] == 1 for call in calls)
+    assert all(call["reply_style"]["max_questions"] == 0 for call in calls)
+    assert reply["sentences"] == ["我在听。"]
+
+
+def test_later_request_overrides_an_earlier_refusal(run_turn):
+    text = "先别给建议。好，现在请教我怎么做。"
+    _, calls, _ = run_turn(text, ["可以先从开场说起。"])
+    assert calls and all(call["reply_mode"] == service.EXTENDED for call in calls)
+    assert all(call["reply_style"].get("allow_advice") is not False for call in calls)
+
+
+def test_later_refusal_overrides_an_earlier_request(run_turn):
+    text = "先请教我怎么做。先别教我。"
+    _, calls, _ = run_turn(text, ["可以先从开场说起。"])
+    assert calls and all(call["reply_mode"] == service.BRIEF for call in calls)
+    assert all(call["reply_style"].get("allow_advice") is False for call in calls)
+
+
+def test_refusing_help_keeps_advice_off(run_turn):
+    reply, calls, reviewed = run_turn("先别教我怎么做，就让我吐槽一下。", ["你可以先做个深呼吸。"])
+    assert calls and all(call["reply_style"].get("allow_advice") is False for call in calls)
+    assert all(call["reply_mode"] == service.BRIEF for call in calls)
+    assert not reviewed
+    assert reply["sentences"] == ["我在听。"]
+
+
+def test_anti_interview_feedback_gets_no_question(run_turn):
+    reply, calls, reviewed = run_turn("你能不能别像个机器人一样一直问？", ["那你现在想聊什么？"])
+    assert calls and all(call["reply_style"]["max_questions"] == 0 for call in calls)
+    assert not reviewed
+    assert reply["sentences"] == ["我在听。"]
+
+
+def test_one_opening_line_request_gets_one_sentence(run_turn):
+    reply, calls, reviewed = run_turn("就帮我想一句开场白。", ["大家好，我想先讲一个小故事。"])
+    assert calls and all(call["reply_style"]["max_sentences"] == 1 for call in calls)
+    assert len(calls) == len(reviewed) == 1
+    assert reply["sentences"] == ["大家好，我想先讲一个小故事。"]
+
+
 def test_older_user_facts_are_visible_on_return_without_resurfacing_assistant_guesses(run_turn):
     first = "这次汇报周五，我讲实验，小黎讲背景。"
     correction = "改到周四。"
@@ -317,3 +375,185 @@ def test_older_user_facts_are_visible_on_return_without_resurfacing_assistant_gu
 
     _, calls, _ = run_turn("宿舍昨天也很吵。", ["昨晚也没能休息好。"], prior=prior)
     assert "earlier_user_turns" not in calls[0]
+
+
+@pytest.mark.parametrize("text", [
+    "你告诉我吧，我是不是想多了？",
+    "请教你一个问题：我明天要不要去？",
+])
+def test_information_requests_do_not_become_extended(text):
+    assert service.reply_mode(text) == service.BRIEF
+
+
+@pytest.mark.parametrize("text", [
+    "当时老师让我说帮我总结一下。",
+    "昨天朋友跟我说帮我总结一下。",
+])
+def test_reported_requests_with_a_time_adverb_stay_brief(text):
+    assert service.reply_mode(text) == service.BRIEF
+
+
+def test_self_description_does_not_cancel_an_explicit_refusal():
+    style = service._reply_style(
+        service._config().policy, "别给建议，我只是想说我该怎么调整作息。", False)
+    assert style.get("allow_advice") is False
+
+
+def test_explicit_refusal_with_self_direction_blocks_questions_and_advice():
+    style = service._reply_style(
+        service._config().policy, "别教我怎么准备，先让我自己想。", False)
+    assert style.get("allow_advice") is False
+    assert style["max_questions"] == 0
+
+
+@pytest.mark.parametrize("text", ["简单说一句。", "一句话总结一下。"])
+def test_one_sentence_synonyms_are_recognized(text):
+    assert service._reply_style(service._config().policy, text, False)["max_sentences"] == 1
+
+
+def test_reported_one_sentence_does_not_limit_the_current_answer():
+    style = service._reply_style(
+        service._config().policy, "我妈妈说，说一句就好，别紧张。", False)
+    assert style["max_sentences"] == 3
+
+
+@pytest.mark.parametrize("text", ["别怕老师问，照实回答就好。", "不要在意他们怎么问。"])
+def test_narrative_questions_do_not_stop_questions(text):
+    assert service._reply_style(service._config().policy, text, False)["max_questions"] == 1
+
+
+@pytest.mark.parametrize("text", [
+    "别像面试一样问个没完。",
+    "我不想被一直问。",
+    "你怎么老问我？",
+    "别问我了好吗？",
+])
+def test_complaint_question_paraphrases_stop_questions(text):
+    assert service._reply_style(service._config().policy, text, False)["max_questions"] == 0
+
+
+@pytest.mark.parametrize("text", ["能再练一遍吗？", "重复一遍刚才那句。", "我想再来一遍。"])
+def test_repeat_requests_are_recognized(text):
+    assert service._repeat_requested(text)
+
+
+def test_a_repeat_phrase_in_the_users_own_schedule_is_not_a_request():
+    assert not service._repeat_requested("下周五还得再说一遍，我现在有点紧张。")
+
+
+def test_duplicate_sentences_are_detected_against_history(run_turn):
+    prior = [{"role": "user", "text": "上一件事。"},
+             {"role": "assistant", "text": "我在听。"}]
+    reply, _, _ = run_turn("换一件事说说。", ["我在听。", "我在听。"], prior=prior)
+    assert reply["sentences"] != ["我在听。"]
+
+
+_LONG_MONOLOGUE = (
+    "今天下班的时候我在电梯里突然觉得特别累，脑子里全是白天开会时老板说的那些话。"
+    "我一路走回家都在想自己是不是哪里做得不够好，可是又觉得明明已经很努力了。"
+    "到家以后我连饭都不想吃，坐在沙发上发呆，越坐越觉得心里堵得慌。"
+    "我知道这些想法可能有点过头，但我就是停不下来，总觉得自己在拖大家的后腿。"
+    "后来我给我妈打了个电话，她也没说什么，就让我早点睡，可是我躺下以后还是睡不着。"
+    "我一直在想明天还要面对同样的事情，想到就觉得胸口发紧，连呼吸都变浅了。"
+    "我不太敢跟同事说这些，怕他们觉得我矫情，可是憋在心里又真的很难受。"
+    "我也不知道自己到底是怎么了，就是觉得每天都很沉，提不起劲来。"
+)
+
+
+def test_incidental_repeat_phrase_in_a_long_monologue_does_not_force_one_sentence():
+    assert service.reply_mode(_LONG_MONOLOGUE) == service.EXTENDED
+    text = _LONG_MONOLOGUE + "再说一句，我真的有点撑不住了。"
+    assert service.reply_mode(text) == service.EXTENDED
+    assert service._reply_style(service._config().policy, text, False)["max_sentences"] == 3
+
+
+def test_an_explicit_one_sentence_request_still_wins_in_a_long_monologue():
+    text = _LONG_MONOLOGUE + "你能简单说一句吗？"
+    assert service.reply_mode(text) == service.BRIEF
+    assert service._reply_style(service._config().policy, text, False)["max_sentences"] == 1
+
+
+@pytest.mark.parametrize("text", [
+    "不用总结得太长，简单说几句就行。",
+    "不用总结得很详细。",
+    "别总结太长。",
+    "不用总结过去，我们说说现在怎么调整。",
+    "别建议我辞职，别的都可以说。",
+])
+def test_negated_help_with_complements_is_not_a_refusal(text):
+    assert service._reply_style(service._config().policy, text, False).get("allow_advice") is None
+
+
+@pytest.mark.parametrize("text", [
+    "再说一遍刚才那句。",
+    "你能再说一遍刚才那句话吗？",
+    "重复一下刚才那句。",
+    "我想让你再说一遍。",
+    "你能再示范一遍吗？",
+])
+def test_more_repeat_request_phrasings_are_recognized(text):
+    assert service._repeat_requested(text)
+
+
+@pytest.mark.parametrize("text", ["你问我啊，我肯定知道。", "你问我呀。"])
+def test_invitations_to_ask_do_not_stop_questions(text):
+    assert service._reply_style(service._config().policy, text, False)["max_questions"] == 1
+
+
+def test_a_complaint_with_an_object_stops_questions():
+    assert service._reply_style(
+        service._config().policy, "你怎么老是问我这些？", False)["max_questions"] == 0
+
+
+@pytest.mark.parametrize("text", ["我不太想让你帮我总结。", "我不怎么想让你帮我梳理。"])
+def test_softened_refusals_do_not_become_requests(text):
+    assert service.reply_mode(text) == service.BRIEF
+    assert service._reply_style(service._config().policy, text, False).get("allow_advice") is None
+
+
+@pytest.mark.parametrize("text", [
+    "别跟我说大道理，我只想吐槽一下。",
+    "别教我这些，我想自己摸索。",
+    "别教我怎么应对他。",
+    "不用教我做这个，我自己来。",
+])
+def test_more_help_refusals_disable_advice(text):
+    assert service._reply_style(service._config().policy, text, False).get("allow_advice") is False
+
+
+def test_an_imperative_self_description_is_still_a_request():
+    assert service.reply_mode("说一下我该怎么调整作息。") == service.EXTENDED
+
+
+def test_dunhao_and_dash_boundaries_split_clauses():
+    policy = service._config().policy
+    assert service._reply_style(policy, "先别问、让我想想。", False)["max_questions"] == 0
+    assert service._reply_style(policy, "先别问——让我想想。", False)["max_questions"] == 0
+    assert service._reply_style(policy, "别给建议、别教我怎么做。", False).get("allow_advice") is False
+
+
+@pytest.mark.parametrize("text", [
+    "我请老师帮我总结一下上次的问题。",
+    "我让朋友帮我梳理一下这件事。",
+    "我求他教我怎么调整。",
+    "我妈妈昨天跟我说我该怎么调整。",
+    "妈妈说昨天跟我说我该怎么调整。",
+])
+def test_reported_help_requests_stay_brief(text):
+    assert service.reply_mode(text) == service.BRIEF
+
+
+def test_regex_prefixes_do_not_backtrack_exponentially():
+    import time
+
+    cases = [
+        (service._NO_QUESTION, "请你" * 24 + "别问什么问题"),
+        (service._NO_QUESTION, "你" + "为什么老是" * 24 + "X"),
+        (service._DIRECT_ADVICE, "麻烦你" * 24 + "不是请求"),
+        (service._REPEAT_REQUEST, "麻烦你" * 24 + "不是请求"),
+        (service._DRAFT_REQUEST, "麻烦你" * 24 + "不是请求"),
+    ]
+    for pattern, text in cases:
+        start = time.perf_counter()
+        pattern.match(text)
+        assert time.perf_counter() - start < 0.5, pattern.pattern[:40]

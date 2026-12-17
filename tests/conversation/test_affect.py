@@ -129,6 +129,73 @@ def test_user_reported_numeric_grade_can_be_reflected(store):
     assert approved == candidate
 
 
+def visual_state(*, arousal=0.82, quality="good", age_ms=120):
+    return {"quality": quality, "age_ms": age_ms, "affect": {
+        "source": "blendshape-au-v2", "valence": -0.2,
+        "arousal": arousal, "confidence": 0.6,
+    }}
+
+
+def paced(store, text="我想继续说。", *, state=None, background=None):
+    """One listening turn with an optional fresh visual state."""
+    service.configure(store=store)
+    ctx = {
+        "user_id": "affect-case", "session_id": "turn-pacing", "turn_id": "R1",
+        "input_id": "I1", "background": dict(background or {}), "history": [],
+        "affect_state": visual_state() if state is None else state,
+        "decision_trace_sink": [],
+    }
+    reply = service.respond(ctx, text, lambda: False)
+    return ctx, reply
+
+
+def test_fresh_visual_arousal_reaches_the_tts_rate_and_duration(store):
+    ctx, reply = paced(store)
+    assert reply["sentences"]
+    assert ctx["_visual_pacing"] == "unhurried"
+    # speech_rate_factor is what app.transport hands to the TTS provider; the
+    # lab provider turns 0.85 into duration_factor 1.12, not just a prompt hint.
+    assert service.speech_rate_factor(ctx, "我想继续说。") == 0.85
+    trace = ctx["decision_trace_sink"][-1]
+    assert trace["strategy"]["delivery_hint"] == "unhurried"
+    assert trace["strategy"]["speech_rate"] == "slow"
+    assert {"type": "delivery_rule", "id": "fresh_visual_pacing"} in (
+        trace["sentences"][0]["available_evidence"]
+    )
+
+
+@pytest.mark.parametrize("state,text,background,expected", [
+    (visual_state(quality="low"), "我想继续说。", {}, 1.0),
+    (visual_state(age_ms=1501), "我想继续说。", {}, 1.0),
+    (visual_state(arousal=0.64), "我想继续说。", {}, 1.0),
+    (visual_state(), "我想继续说，我其实很平静。", {}, 1.0),
+    (visual_state(), "我想继续说。", {"speech_rate": "fast"}, 1.15),
+], ids=["low-quality", "stale", "calm-arousal", "self-reported-calm", "explicit-rate"])
+def test_cue_that_must_not_override_the_rate_leaves_it_alone(store, state, text, background, expected):
+    ctx, _ = paced(store, text, state=state, background=background)
+    assert "_visual_pacing" not in ctx
+    assert service.speech_rate_factor(ctx, text) == expected
+    assert ctx["decision_trace_sink"][-1]["strategy"]["delivery_hint"] is None
+    assert ctx["decision_trace_sink"][-1]["strategy"]["speech_rate"] == {
+        1.0: "normal", 1.15: "fast",
+    }[expected]
+
+
+def test_saved_faster_rate_wins_over_a_fresh_visual_cue(store):
+    service.configure(store=store)
+    base = {"user_id": "affect-case", "session_id": "turn-pacing", "turn_id": "R1",
+            "input_id": "I1", "background": {}, "history": []}
+    service.record_source(base, "记住，快一点。", save_authorized=True,
+                          authorized_text="快一点")
+    service.apply_memory("affect-case", {
+        "op": "save", "kind": "preference", "value": "快一点",
+        "session_id": "turn-pacing", "source_turn_id": "R1", "request_id": "visual-speed",
+    })
+    ctx, _ = paced(store)
+    assert "_visual_pacing" not in ctx
+    assert service.speech_rate_factor(ctx, "我想继续说。") == 1.15
+
+
 def test_user_history_continues_after_visual_cue_expires(store):
     generated, reviewed, history = [], [], []
     script = [

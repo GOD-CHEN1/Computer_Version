@@ -3,6 +3,15 @@ import { applyFrame, createReplay } from "./replay.mjs";
 
 const keyOf = (turn, sentence) => JSON.stringify([turn, sentence]);
 const playbackTimeout = 3000;
+const EXPRESSIONS = new Set([
+  "neutral", "attentive", "concern", "thoughtful", "clarify", "relief", "interrupted",
+]);
+// 说话时沿用的是“倾听”的那张脸，而不是回到空白；真正的计划在每条字幕入队时
+// 按 sentence_id 锁定。voice_style 是没有视觉线索时的安全基线。
+const VOICE_EXPRESSIONS = {
+  neutral: "attentive", gentle: "concern", practice: "attentive", check_in: "clarify",
+};
+const expressionOf = (value) => (EXPRESSIONS.has(value) ? value : null);
 const MOUTH_ATTACK_MS = 22;
 const MOUTH_RELEASE_MS = 45;
 const MOUTH_SILENT_LEVEL = 0.025;
@@ -14,12 +23,15 @@ export function mount(bootstrap, send, {
   onView = () => {},
   onEvent = () => {},
   onTiming = () => {},
+  expressionFor = () => null,
 } = {}) {
   const view = createReplay();
   const queue = new Map();
   const receivedText = new Set();
   const spoken = new Set();
   const receipts = new Set();
+  // 整轮语音降级过的回合：之后才到达的字幕只能显示，不能再单独出声。
+  const degraded = new Set();
   let audioOutput = false;
   let voiceId = bootstrap.voice ?? null;
   let connected = false;
@@ -34,7 +46,9 @@ export function mount(bootstrap, send, {
   let sceneBase = bootstrap.scene_id;
   let sceneTurn;
   let sceneLocked = false;
-  let speakingExpression;
+  // 服务端只给整轮状态；表情计划按句锁定，轮次一变就作废，防止跨轮残留。
+  let turnExpression;
+  let turnExpressionTurn;
   view.scene = sceneBase;
 
   const player = createPlayer({ onPlayback, onLevel, onError: fallback, onTiming });
@@ -50,6 +64,22 @@ export function mount(bootstrap, send, {
     if (receipts.has(token)) return;
     receipts.add(token);
     emit("reply.playback", { turn_id: turn, sentence_id: sentence, state, t_ms: Math.max(0, Math.round(time)) });
+  }
+
+  function localExpression() {
+    try {
+      return expressionOf(expressionFor());
+    } catch {
+      return null;
+    }
+  }
+
+  function sentenceExpression(turn, voiceStyle) {
+    // 优先级：此刻用户脸上的本地反射 > 本轮服务端表情 > 语调基线。
+    return localExpression()
+      ?? (turn === turnExpressionTurn ? turnExpression : null)
+      ?? expressionOf(VOICE_EXPRESSIONS[voiceStyle])
+      ?? "attentive";
   }
 
   function complete(entry, state, time) {
@@ -80,7 +110,8 @@ export function mount(bootstrap, send, {
       mouthLevel = smoothedLevel = 0.08;
       levelAt = time;
       reduce(message("reply.playback", { turn_id: turn, sentence_id: sentence, state }));
-      if (speakingExpression) view.expression = speakingExpression;
+      // 同一句的字幕、口型和表情：只在真正开始出声时切换。
+      if (entry.expression) view.expression = entry.expression;
       publish();
       receipt(turn, sentence, state, time);
     } else if (state === "ended") {
@@ -112,10 +143,32 @@ export function mount(bootstrap, send, {
   }
 
   function fallback(turn, sentence, reason) {
+    // 失败消息可能先于该句的 reply.text 到达；先记在轮上，后到的句子也只能
+    // 显示字幕。已经播出的句子保留进度，绝不跳过失败句去单独播放后一句。
+    degraded.add(turn);
     const entry = queue.get(keyOf(turn, sentence));
     if (!entry) return;
     entry.fallback = reason;
+    let after = false;
+    for (const other of queue.values()) {
+      if (other.key === entry.key) {
+        after = true;
+        continue;
+      }
+      if (after && other.turn === turn && !other.fallback) other.fallback = reason;
+    }
     if (entry === head()) pump();
+  }
+
+  function degradeTurn(turn, reason) {
+    // 没有 sentence_id 的整轮错误：正在播的那句保留，其余未开始的都转字幕。
+    degraded.add(turn);
+    const playing = view.playback;
+    for (const [key, entry] of queue) {
+      if (entry.turn === turn && !entry.fallback && key !== playing) entry.fallback = reason;
+    }
+    const entry = head();
+    if (entry?.turn === turn && entry.fallback) pump();
   }
 
   function pump() {
@@ -159,6 +212,9 @@ export function mount(bootstrap, send, {
       mouth = "closed";
       mouthLevel = 0;
     }
+    if (turnExpressionTurn === turn) {
+      turnExpression = turnExpressionTurn = undefined;
+    }
     if (sceneTurn === turn) {
       sceneTurn = undefined;
       if (!sceneLocked) view.scene = sceneBase;
@@ -189,14 +245,19 @@ export function mount(bootstrap, send, {
       return;
     }
     if (event.type === "turn.state" && !view.cancelled.has(turn)) {
-      if (event.state === "speaking") {
-        if (turn === view.turn) speakingExpression = event.expression;
-      } else if (event.state === "preparing" && turn !== view.turn) {
+      if (event.state === "preparing" && turn !== view.turn) {
         // 只有“新一轮开始生成”才允许顶掉旧回合；listening/waiting/ready/closing
         // 可能是同一段话或用户刚开口，绝不能因此取消正在播放的回复。
         if (head()?.turn === view.turn) cancelTurn(view.turn, "next_turn", false);
-        speakingExpression = undefined;
+        turnExpression = turnExpressionTurn = undefined;
         view.notice = "";
+      }
+      // 服务端偶尔会带整轮表情（例如用户刚有新鲜视觉线索）。它只属于该轮，
+      // 进入下一轮时已经清空；客户端本地的逐句计划仍然优先。
+      const declared = expressionOf(event.expression);
+      if (declared) {
+        turnExpression = declared;
+        turnExpressionTurn = turn;
       }
     }
     if (event.type === "reply.text" && receivedText.has(key)) return;
@@ -204,12 +265,26 @@ export function mount(bootstrap, send, {
     onEvent(event, result);
     if (result !== "handle") return;
 
+    // 合同允许 turn.state speaking 带整轮表情；但正在播的那句已经锁定
+    // 逐句计划，不能被整轮声明中途改脸。声明的表情仍然记在 turnExpression，
+    // 供之后入队的句子使用。
+    if (event.type === "turn.state" && event.state === "speaking"
+        && expressionOf(event.expression)) {
+      const entry = head();
+      if (entry?.expression && view.playback === keyOf(entry.turn, entry.sentence)) {
+        view.expression = entry.expression;
+      }
+    }
+
     switch (event.type) {
       case "reply.text": {
         receivedText.add(key);
         const wasEmpty = queue.size === 0;
         queue.set(key, {
           key, turn, sentence: event.sentence_id, voice: audioOutput, nextSeq: 0, frames: [],
+          // 表情计划随这句话入队锁定；没有出声（shown/取消）就不会启用。
+          expression: sentenceExpression(turn, event.voice_style),
+          fallback: degraded.has(turn) ? "语音暂不可用，已切换到字幕。" : undefined,
         });
         if (wasEmpty) pump();
         break;
@@ -229,8 +304,9 @@ export function mount(bootstrap, send, {
         return;
       }
       case "session.error":
-        if (["TTS_UNAVAILABLE", "AUDIO_GAP"].includes(event.code) && event.sentence_id) {
-          fallback(turn, event.sentence_id, event.message);
+        if (["TTS_UNAVAILABLE", "AUDIO_GAP"].includes(event.code)) {
+          if (event.sentence_id) fallback(turn, event.sentence_id, event.message);
+          else degradeTurn(turn, event.message);
         }
         break;
       case "transcript":
@@ -259,6 +335,7 @@ export function mount(bootstrap, send, {
     }
     view.state = "ready";
     view.expression = "neutral";
+    turnExpression = turnExpressionTurn = undefined;
     publish();
   }
 

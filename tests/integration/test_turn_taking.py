@@ -53,6 +53,59 @@ def test_merge_keeps_intentional_repetition():
     assert merge_segments(["我很累", "你听见了吗", "我真的很累"]) == "我很累，你听见了吗，我真的很累"
 
 
+def test_merge_protects_time_date_negative_range_and_thousands():
+    assert merge_segments(["约在10:", "30见。"]) == "约在10:30见。"
+    assert merge_segments(["2026年12月17", "日交。"]) == "2026年12月17日交。"
+    assert merge_segments(["温度是-", "5度。"]) == "温度是-5度。"
+    assert merge_segments(["下午3", "点到5点。"]) == "下午3点到5点。"
+    assert merge_segments(["费用是10,", "000元。"]) == "费用是10,000元。"
+    assert merge_segments(["大约", "10点。"]) == "大约10点。"
+    assert merge_segments(["我跑了5", "公里。"]) == "我跑了5公里。"
+    assert merge_segments(["等了3", "小时。"]) == "等了3小时。"
+    assert merge_segments(["重2", "公斤。"]) == "重2公斤。"
+    # 普通两段话仍然补逗号，不能靠“全部不补”过关。
+    assert merge_segments(["我今天很累", "但是睡不着"]) == "我今天很累，但是睡不着"
+
+
+def test_ordinals_and_prepositions_are_not_units():
+    # 数字后面的“第/对/天哪”不是单位，不能粘成“3第一次/3对我来说/3天哪”。
+    assert merge_segments(["我考了3", "第一次挂科"]) == "我考了3，第一次挂科"
+    assert merge_segments(["我等了3", "天哪"]) == "我等了3，天哪"
+    assert merge_segments(["我考了3", "对我来说已经很好了"]) == "我考了3，对我来说已经很好了"
+
+
+def test_units_do_not_glue_ordinary_words():
+    # 单字量词只按首字匹配会把普通词粘到数字后面（2026-12-17 审查 B5）。
+    assert merge_segments(["我考了3", "分享我的经验"]) == "我考了3，分享我的经验"
+    assert merge_segments(["我考了3", "周末去爬山"]) == "我考了3，周末去爬山"
+    assert merge_segments(["我考了3", "多久都行"]) == "我考了3，多久都行"
+    assert merge_segments(["我考了3", "人们都说难"]) == "我考了3，人们都说难"
+    assert merge_segments(["我考了3", "本来想放弃"]) == "我考了3，本来想放弃"
+    assert merge_segments(["我考了3", "余下两门"]) == "我考了3，余下两门"
+    assert merge_segments(["我考了3", "层次不一样"]) == "我考了3，层次不一样"
+    assert merge_segments(["我考了3", "名字忘了"]) == "我考了3，名字忘了"
+    assert merge_segments(["我考了3", "条件不够"]) == "我考了3，条件不够"
+    assert merge_segments(["我考了3", "支持我的人不多"]) == "我考了3，支持我的人不多"
+    # 真正的数量单位仍要合并。
+    assert merge_segments(["我考了3", "分"]) == "我考了3分"
+    assert merge_segments(["我考了3", "分钟才到"]) == "我考了3分钟才到"
+    assert merge_segments(["我考了3", "个人"]) == "我考了3个人"
+
+
+def test_chinese_numerals_merge_with_measure_words():
+    assert merge_segments(["我买了三", "个人"]) == "我买了三个人"
+    assert merge_segments(["我买了三", "斤苹果"]) == "我买了三斤苹果"
+    assert merge_segments(["我买了三", "本来想买四"]) == "我买了三，本来想买四"
+    assert merge_segments(["等了十", "分钟"]) == "等了十分钟"
+
+
+def test_merge_protects_quotes_corrections_and_dashes():
+    assert merge_segments(["我说——", "不，我换一种说法。"]) == "我说——不，我换一种说法。"
+    assert merge_segments(["他说“今天", "太冷了”，然后走了。"]) == "他说“今天太冷了”，然后走了。"
+    assert merge_segments(["我想说周四", "不对，是周五。"]) == "我想说周四，不对，是周五。"
+    assert merge_segments(["我想想……", "算了。"]) == "我想想……算了。"
+
+
 def test_utterance_accumulates_and_waits():
     u = Utterance(input_id="I1", started_at=0.0)
     u.add("我最近睡得不好", now=1.0, voiced_ms=8_000)
