@@ -142,12 +142,12 @@ _UNIT_BLOCKED = {
     "篇": frozenset("幅章目名"),
     "首": frozenset("先次都领要饰页相批创映日长飞播发个位条期届轮演场"),
     "根": frozenset("本据源部系基治深除号"),
-    "把": frozenset("握关戏持守风舵脉位玩柄式"),
+    "把": frozenset("握关戏持守风舵脉位玩柄式手"),
     "份": frozenset("儿"),
     "章": frozenset("程法鱼印节"),
     "页": frozenset("眉眼脚数"),
     "楼": frozenset("上下道梯盘价市"),
-    "天": frozenset("气真空使才性边堂鹅敌线亮明文地道府津山河哪啊呀呢吧"),
+    "天": frozenset("气真空使才性边堂鹅敌线亮明文地道府津山河哪啊呀呢吧分赋"),
     "来": frozenset("不自回到临往着信电访宾年日源头历潮"),
 }
 _CHINESE_NUMERALS = frozenset("零一二三四五六七八九十百千万亿两")

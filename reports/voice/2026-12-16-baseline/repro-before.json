@@ -224,23 +224,23 @@
   "after": {
     "revalidated_at": "2026-12-17",
     "revalidation_file": "revalidation-2026-12-17.md",
-    "note": "after 块为 2026-12-17 复核二复验；unit_tests_frozen_2026_12_16 保留旧计数，避免与当前结果混用",
+    "note": "after 块为 2026-12-17 复核三复验；source/evidence 哈希按 LF 规范化内容记录（git cat-file blob <commit>:<path> | sha256sum 可复算）；unit_tests_frozen_2026_12_16 保留旧计数，避免与当前结果混用",
     "source_sha256": {
-      "app/transport.py": "ce4fc884247a60aaa104ee2dd2dd7cf4b80d52e6082635192c9b60287fff4088",
-      "conversation/service.py": "dfa6c294e1b56e3e36237aac4d17a39f8ab7de11a7134b8ea5bfe262c1561620",
-      "conversation/turn_taking.py": "9f58cc690fb87c812b682f2e47165ed8d3e5510b930b471d8ab4333f8a30b17e",
-      "wanghao/voice/lab.py": "480f226ad141f76b3f9c1f3f8feeb2f3580739536ecbfb1225b829139f34f2a9",
-      "wanghao/tools/voice/long_text_eval.py": "059e5e82ec1005e0ac97e94c749fe93e55003c1122ede121fb5f1056f48e15b2",
-      "wanghao/tools/voice/lab_tts_server.py": "acc46f1dc9e56db362e7c449723f6617e2def9759352c89ee7d4eb8eb001716f",
-      "wanghao/tests/voice/test_lab.py": "da9f31ab8f877fdd4e7f95477697cd94978ab2558975a07a9c0b319b69463255",
-      "wanghao/tests/voice/test_long_text_metrics.py": "0aa3260fd14be0f065680164b64f80c1e0d32407dbf7c094bcfbfbf64f567315",
+      "app/transport.py": "e35e2f319f5da39456dcb949e36bb493a74a13fc0a73953ce48bb64e62b77a49",
+      "conversation/service.py": "5946588193ca8378f561fe0113e949bee96d86667fe0c2013ba9eb97e60e4a3e",
+      "conversation/turn_taking.py": "ca890364354a1e8e2d21fbbad404d8a2f9fd4911fdc317faced2d39049dd8fe3",
+      "wanghao/voice/lab.py": "9dc64300c9dbf93d2b7b80f213cfb0df288c9bf9d382d9527b066728fd98b203",
+      "wanghao/tools/voice/long_text_eval.py": "f3071f40035aa7a9c3e4853e86c054cd0a0fa78f60cca680bb6fcce7fb8378ec",
+      "wanghao/tools/voice/lab_tts_server.py": "01776b1fa7992fa588e714462703d3eb3e0d1e05757143e755d25022235a78d8",
+      "wanghao/tests/voice/test_lab.py": "db67753fec84711026f1c78108ce5d76199595846fcf2e2b73057bbb43fd506e",
+      "wanghao/tests/voice/test_long_text_metrics.py": "cf170bf37f1925880d135742c6a27a4e1ddb1dd5c6f999d6618df4b56d421a01",
       "wanghao/tests/voice/test_lab_server_queue.py": "843e20397e484cde082b03c8a2edc41403d6023ede11e3e924bac65b236fd161",
-      "web/avatar-preview/live-session.mjs": "a2420c23d97e66a58761a51a75496b55384be4dbb1edf5fab5e5ac46662fc898",
-      "web/avatar-preview/replay.mjs": "1400fdb0487e3f1a9911cb3be1da3f52d89ecef5a170dba5bcbb755cb3bc0481",
-      "tests/integration/test_app.py": "c31d19b304d8d6144d40f951502e7b4599e606d9b668aa9aef9714b687fa8839",
-      "tests/integration/test_turn_taking.py": "9f23a4a08fb451d5dd7de66a318514f9213a62e30aab23ea52f7d4ab43d93c9e",
-      "tests/conversation/test_crisis_turn.py": "def4ed4cd0a11b37c5d91ffdba91fcf37f66dcbe963f47381bbbc6bcdf463a46",
-      "tests/web/turn-lifecycle.test.mjs": "0971d718d1adfb9985a5461ad3288436e64e2e3125ce27ecafc78a4c7b82f814"
+      "web/avatar-preview/live-session.mjs": "943f42bc9d3e762ae5de43b53f08476fb77862ab5821e552dc3fdab5e4fa97a5",
+      "web/avatar-preview/replay.mjs": "93c34443485fff54797b694bf7215b46fd44702cb6d5b8e0a67b2facf2908bbc",
+      "tests/integration/test_app.py": "dbfab88d102d42754bd766c10723b8967587360ac391a181c5abb09c1e46d2c4",
+      "tests/integration/test_turn_taking.py": "d8883c040f7d3c89d1c1c13b764ea1e5ad41d1d61c02d32ab7c919507d547878",
+      "tests/conversation/test_crisis_turn.py": "94df196c35d1f0497a69c273bc063607653faa031f95614dee8ef4333a53a932",
+      "tests/web/turn-lifecycle.test.mjs": "827ad28f3cf58a461a3f0a343a1a882f306d035c6c1da40e625a875861ef6d6d"
     },
     "check-turn": {
       "command": "python -B check-turn.py .",
@@ -253,7 +253,8 @@
       ],
       "evidence": {
         "file": "revalidation-2026-12-17/check-turn.json",
-        "sha256": "bec7ef90d916832e0c5bf5f6b70ddfa83b78b77447c694a4c82bbb7599e33a04"
+        "sha256": "aae3f7c7e1f8263d02ea4e2368360935fd48dae511cd9f57a41364c12b6a84c4",
+        "sha256_method": "LF-normalized content (raw worktree copy fc9fb46c1a…)."
       }
     },
     "check-late": {
@@ -284,7 +285,8 @@
       ],
       "evidence": {
         "file": "revalidation-2026-12-17/check-late.json",
-        "sha256": "0d7e60554565af799424f4165b4f4d9adaccbb5cb31e1999b91aaeb837216ad2"
+        "sha256": "9bb8355f5401b07c2d7cc2d3503e148fcae6f3deb4c01e3d0db2a1606573ab90",
+        "sha256_method": "LF-normalized content (raw worktree copy 0d7e605545…)."
       }
     },
     "check-style": {
@@ -295,7 +297,8 @@
       "positive_control": true,
       "evidence": {
         "file": "revalidation-2026-12-17/check-style.json",
-        "sha256": "060b40025a01e49f5dcbf8fe139bd4ad05a8ca38c527b34e6d4dbfaa598d2b66"
+        "sha256": "07319bd1ff1450a44ab6abe850ea5fcc397ab653bacd8814e577ad13d96a4ea9",
+        "sha256_method": "LF-normalized content (raw worktree copy 060b40025a…)."
       }
     },
     "replay-gap": {
@@ -314,7 +317,8 @@
       ],
       "evidence": {
         "file": "revalidation-2026-12-17/replay-gap.json",
-        "sha256": "ca187dce4c665054ee8cef0def667d15215a7994b7d5bb8013d9a73f8d12a38b"
+        "sha256": "ca187dce4c665054ee8cef0def667d15215a7994b7d5bb8013d9a73f8d12a38b",
+        "sha256_method": "LF-normalized content (raw worktree copy ca187dce4c…)."
       }
     },
     "unit_tests_frozen_2026_12_16": {
@@ -332,8 +336,8 @@
     },
     "unit_tests_revalidation_2026_12_17": {
       "evidence_dir": "revalidation-2026-12-17/",
-      "full": "879 passed, 1 skipped",
-      "app": "729 passed",
+      "full": "901 passed, 1 skipped",
+      "app": "751 passed",
       "voice": "71 passed, 1 skipped",
       "node": {
         "tests": 34,
@@ -349,8 +353,11 @@
         "pytest_voice": "pytest-voice.out",
         "node": "node-tests.out",
         "probe": "probe-selftest.out",
-        "gate": "gate-selftest.out"
-      }
+        "gate": "gate-selftest.out",
+        "contract": "contract.out",
+        "third_review_probe": "third-review-probe.out"
+      },
+      "contract": "5/5 OK, exit 0"
     },
     "lab_cancellation": {
       "pre_first_packet_20_rounds_pre_patch": {
@@ -402,7 +409,9 @@
           "pre_first_packet_pending_after": 0,
           "evidence": {
             "file": "probe/queue-selftest.json",
-            "sha256": "6712402aa4ce3f5d396620ddf52468f24234f0e0b40856ccc2c9eab9a1191567"
+            "sha256": "020944020eb161095ca199a0dba56532b4cc651a465261b3b1e38cbae489c432",
+            "sha256_method": "LF-normalized content (raw worktree copy 998cde5299…).",
+            "note": "2026-12-16 记录的 6712402aa4… 是脱敏前版本（server_file 含 .audit-tmp、CRLF）的字节哈希；文件已按路径脱敏重写，旧值不再作为当前证据。"
           }
         },
         "post_deployment": {
@@ -674,6 +683,15 @@
         "file": "probe/cancel-B-S01.json",
         "sha256": "05863056ca2ee1928e05b82586cd3279ad0c23f4c8d14c4f82d481af0772b31e"
       }
+    },
+    "source_sha256_method": "SHA-256 of LF-normalized content; reproducible in a clean LF clone with `git cat-file blob <commit>:<path> | sha256sum`. Frozen 2026-12-16 blocks keep raw worktree bytes.",
+    "third_review_probe": {
+      "command": "inline python -I probe over conversation.service._route and merge_segments; output in revalidation-2026-12-17/third-review-probe.out",
+      "evidence": {
+        "file": "revalidation-2026-12-17/third-review-probe.out",
+        "sha256": "9b12020eade82143b1f9494da70e0c513d70ef09607c3b9b8b401999e7af3a0b",
+        "sha256_method": "LF-normalized content (raw worktree copy 07e1ea42c0…)."
+      }
     }
   },
   "lab_probe": {
@@ -698,40 +716,6 @@
     "client_python": "3.11.8",
     "client_platform": "Windows-10-10.0.28000-SP0",
     "node": "v22.24.0（便携版，`%USERPROFILE%\\tools\\node-v22.24.0-win-x64`）"
-  },
-  "delivery": {
-    "baseline.md": {
-      "file": "baseline.md",
-      "sha256": "b613f3abed09f440ba837a4763e6bc4bf49600ef2ebd60d55b24912879215a67"
-    },
-    "deployment.json": {
-      "file": "deployment.json",
-      "sha256": "2e3216a5e3e43f027a8c44701a3af8bf4e470413ce2b9e159818a3dde37b8d10"
-    },
-    "manifest.json": {
-      "file": "manifest.json",
-      "sha256": "2205de902f117cfe54dc5264cd87435fd04adc140a4a9732aa6b3a353b88b6a3"
-    },
-    "failures.md": {
-      "file": "failures.md",
-      "sha256": "a29650c32a3eec376e2d377d65f37305539979f13412d3a065e0b56bb79a198f"
-    },
-    "sources.md": {
-      "file": "sources.md",
-      "sha256": "177cc68d30badf389f2b7d24b88102a1b7b5cc2ecc45374a682d5be5b1942b9f"
-    },
-    "rollback.md": {
-      "file": "rollback.md",
-      "sha256": "c808c70570c10a0c8fe53db34141674f2fa6ee6332dd496769442ab12299b14c"
-    },
-    "decision.md": {
-      "file": "decision.md",
-      "sha256": "b0b4ede05e1848f32469eb644f5e83b773dbe79c8c1d2a4db8f55f13716d61e8"
-    },
-    "latency.csv": {
-      "file": "latency.csv",
-      "sha256": "b40e3b419c0940fd33c244a06c746cd148c3e4c51e34bf73cd8b227ff652900c"
-    }
   },
   "delivery_repro": {
     "README.md": {
@@ -761,6 +745,61 @@
     "restart-8440.sh": {
       "file": "probe/repro/restart-8440.sh",
       "sha256": "c130bc0031406a37d940ec7fab457167fa15bd3ac17fe13048f243ddd7ca005f"
+    }
+  },
+  "delivery": {
+    "baseline.md": {
+      "file": "baseline.md",
+      "sha256": "fb4a504260e7a302782d6b5b6dd6d3f47241c55655fa428c1908c23f3f936562",
+      "sha256_method": "LF-normalized content (git cat-file blob HEAD:<path> | sha256sum)"
+    },
+    "deployment.json": {
+      "file": "deployment.json",
+      "sha256": "01f2777cd2958e3fe24d41905142cc02ad85313c2e480769559c70576c923891",
+      "sha256_method": "LF-normalized content (git cat-file blob HEAD:<path> | sha256sum)"
+    },
+    "manifest.json": {
+      "file": "manifest.json",
+      "sha256": "18e67b5c841a103077d759edef050a3f7233da0e08bcf6f3a244f1dabe5be62a",
+      "sha256_method": "LF-normalized content (git cat-file blob HEAD:<path> | sha256sum)"
+    },
+    "failures.md": {
+      "file": "failures.md",
+      "sha256": "6af910d3547d8f91abccc8d56db634a259f02c94b183a76414b7f10fb67516a3",
+      "sha256_method": "LF-normalized content (git cat-file blob HEAD:<path> | sha256sum)"
+    },
+    "sources.md": {
+      "file": "sources.md",
+      "sha256": "fe20251f917e030eb1beb85e9f5c2f1afa9dbaa34d6a21d1efbbe61498d6d00a",
+      "sha256_method": "LF-normalized content (git cat-file blob HEAD:<path> | sha256sum)"
+    },
+    "rollback.md": {
+      "file": "rollback.md",
+      "sha256": "8219bf56511f670169010d9aefa0537663d0ed2f4ffedaf1ee815afcba2802c0",
+      "sha256_method": "LF-normalized content (git cat-file blob HEAD:<path> | sha256sum)"
+    },
+    "decision.md": {
+      "file": "decision.md",
+      "sha256": "0752bbb0dfe0c9d77ab6d20893393bf003459ead71d06e6a44afd21b014a62dc",
+      "sha256_method": "LF-normalized content (git cat-file blob HEAD:<path> | sha256sum)"
+    },
+    "latency.csv": {
+      "file": "latency.csv",
+      "sha256": "0aad4fd099f2c53362cd90b64c7ce7ff12a8055f155580f8519d2d6853bd98a0",
+      "sha256_method": "LF-normalized content (git cat-file blob HEAD:<path> | sha256sum)"
+    }
+  },
+  "delivery_snapshot_2026_12_16": {
+    "note": "2026-12-16 部署时记录的文件哈希。对应内容此后被本 PR 修订，未在仓库中保留独立副本；这些值只作历史对照，无法再用当前工作树或干净 clone 复核。",
+    "hashes": {
+      "baseline.md": "b613f3abed09f440ba837a4763e6bc4bf49600ef2ebd60d55b24912879215a67",
+      "deployment.json": "2e3216a5e3e43f027a8c44701a3af8bf4e470413ce2b9e159818a3dde37b8d10",
+      "manifest.json": "2205de902f117cfe54dc5264cd87435fd04adc140a4a9732aa6b3a353b88b6a3",
+      "failures.md": "a29650c32a3eec376e2d377d65f37305539979f13412d3a065e0b56bb79a198f",
+      "sources.md": "177cc68d30badf389f2b7d24b88102a1b7b5cc2ecc45374a682d5be5b1942b9f",
+      "rollback.md": "c808c70570c10a0c8fe53db34141674f2fa6ee6332dd496769442ab12299b14c",
+      "decision.md": "b0b4ede05e1848f32469eb644f5e83b773dbe79c8c1d2a4db8f55f13716d61e8",
+      "latency.csv": "b40e3b419c0940fd33c244a06c746cd148c3e4c51e34bf73cd8b227ff652900c"
     }
   }
 }

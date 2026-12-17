@@ -10,7 +10,7 @@
 | 升级指南 | `CLAUDE-VOICE.md` sha256 `2636adfa…`；`语音服务升级与验收指南.html` sha256 `dcf0bd34…` | 工单、阈值、交付格式 | 全文读取；哈希与 `SHA256SUMS.txt` 一致 |
 | 工具包 | `check-turn.py` `7ff52b6c…`、`check-late.py` `f02bb18d…`、`check-style.py` `7492e002…`、`replay-gap.mjs` `88be6a10…`、`probe-lab.py` `469c1ffd…`、`gate-t1.py` `7b799361…`、`test-gate.py` `09354a44…` | 回归、探针、T1 判定 | 20 个文件逐一重算 SHA256，全部与 `SHA256SUMS.txt` 一致 |
 | 语料 | `cases.json` sha256 `40d8c964…`；`wanghao/tools/voice/long_text_cases.json` sha256 `a62720d8…` | S/P/E/T 短句与 T1 A/B/C 长文 | 读取内容；仅在 manifest 中冻结，未改动 |
-| 待测仓库 | `cbd716ac5924cb268ff9965523248318dfe4888e`（2026-12-15 `origin/main`） | 故障复现与修复基线 | `git archive` 取纯净树，工作树字节哈希写入 `repro-before.json` |
+| 待测仓库 | `cbd716ac5924cb268ff9965523248318dfe4888e`（2026-12-15 `origin/main`） | 故障复现与修复基线 | `git archive` 取纯净树；冻结块保留工作树字节哈希，当前 `after.source_sha256` 与交付文件按 LF 规范化内容哈希（`git cat-file blob` 后取 SHA-256） |
 | 话轮与 ASR 回调 | `app/transport.py`、`wanghao/voice/asr/stream.py`（`_finalize` 先 final、再 segment、再 speech(False)） | F1 定位 | 源码阅读 + 合成事件回归 |
 | 音频交付 | `app/transport.py::deliver_audio` | F2 定位 | 源码阅读 + 合成事件回归 |
 | 语气判定 | `wanghao/voice/lab.py::line_emotion`、`_request`、`LAUGH_CUES` | F3、取消接口 | 源码阅读 + E01–E12 回归 + 单测 |

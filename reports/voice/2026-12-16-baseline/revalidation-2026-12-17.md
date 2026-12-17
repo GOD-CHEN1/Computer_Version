@@ -1,25 +1,25 @@
 # 2026-12-17 复核复验
 
-本文件对应 2026-12-16 基线之后、PR #46 的两轮复核修复。它不覆盖 2026-12-16 的冻结快照：
+本文件对应 2026-12-16 基线之后、PR #46 的三轮复核修复。它不覆盖 2026-12-16 的冻结快照：
 快照数字仍保留在 `baseline.md` 与 `repro-before.json` 的冻结块，当前代码的可复算结果以本文件为准。
 
 ## 环境与提交
 
 - 日期：2026-12-17
 - 基线父提交：`4104064945cf029451be408eb6b096e0d4f58412`
-- 代码状态：第一轮复核修复提交为 `755cfcd`；第二轮复核修复在提交前按同一工作树生成，
-  源码哈希见下（提交后以 PR 最新 head 为准）。
+- 代码状态：第一轮复核修复提交为 `755cfcd`，第二轮为 `6f986a3`；第三轮在提交前按同一工作树
+  生成，源码哈希见下（提交后以 PR 最新 head 为准）。
 - 操作系统：Windows 11 Pro 10.0.28000
 - Python：CPython 3.11.8（仓库 `.venv`）
 - Node：v20.20.2（`.audit-tools/node20/node-v20.20.2-win-x64`，仅用于前端单测与 replay-gap）
-- 说明：2026-12-16 基线快照使用的 Node 是便携版 v22.24.0；两轮版本不同，数字不混用。
+- 说明：2026-12-16 基线快照使用的 Node 是便携版 v22.24.0；版本不同，数字不混用。
 
 ## 命令与结果
 
 | 检查 | 命令 | 结果 |
 |---|---|---|
-| 全量 Python | `python -m pytest -q` | 879 passed, 1 skipped |
-| 应用单测 | `python -m pytest tests -q` | 729 passed |
+| 全量 Python | `python -m pytest -q` | 901 passed, 1 skipped |
+| 应用单测 | `python -m pytest tests -q` | 751 passed |
 | 语音单测 | `python -m pytest wanghao/tests/voice -q` | 71 passed, 1 skipped |
 | 前端单测 | `node --test tests/web/*.test.mjs`（v20.20.2） | 34 passed |
 | 契约回放 | `python tools/replay_contract.py` | 5/5 OK，退出 0 |
@@ -32,7 +32,9 @@
 
 `check-*.py`、`replay-gap.mjs`、`probe-lab.py`、`test-gate.py` 来自本机工具目录
 （`<本机工具目录>`），不在仓库内；干净 clone 不能直接执行，但仓库内单测与源码哈希可以复算。
-本轮原始输出保存在 `revalidation-2026-12-17/`（含 `.err` 与 pytest/node 日志）。
+本轮原始输出保存在 `revalidation-2026-12-17/`（含 `.err`、pytest/node 日志、`contract.out`
+与 `third-review-probe.out`）。
+探针输出内部的 `sha256` 是运行时原始工作树字节，不作为源码对照表使用。
 
 ## 第二轮复核修复（2026-12-17）
 
@@ -54,6 +56,33 @@
   与 `老师被我逗得哈哈大笑` 不再算说话人情绪；补 `3月底/月初/月末/月薪、3号房、
   3本子、3楼房价、3周期` 合段；`repro-before.json` 拆出冻结计数与本轮复验块。
 
+## 第三轮复核修复（2026-12-17）
+
+- S1-1（第三人称否认被当成撤回）：撤回守卫改用宽报道人集合 `_REPORTER`
+  （室友/医生/妈妈/爸爸/爸妈/奶奶/爷爷/他们/她们等）；`我现在想自杀，室友说，不是真的想死`
+  等 9 类报道人恢复 `urgent`。`_risk_clauses` 仍用窄集合 `_RISK_REPORTER`，
+  `医生说我现在真的不想活了` 仍为 `urgent`。
+- S1-2（“自杀他们”被当成伤人）：`_HARM_OTHERS` 与内联 `harm_others` 的动词前加
+  `(?<!自)`；`我现在想自杀他们说我矫情`、`我现在想自杀室友说我没救` 恢复 `urgent`，
+  `我想杀他们` 仍为 `urgent_others`。无时间词的 `我想自杀他们说我矫情` 与基线一致，
+  为 `safety_check`（不再错误地走 `urgent_others` / “请和对方保持距离”）。
+- S2（第三人称转述被升级）：宽报道人只在下一分句主语是“他/她/他们/她们”时才算转述；
+  `室友说，他现在想自杀。`、`妈妈说，她现在不想活了。`、无标点的 `室友说他想自杀`
+  均为 `safety_check`，不再升级为本人 `urgent`。
+- S2（转折分句被转述吞掉）：分句保留转折分隔符，`朋友说，可我现在真的不想活了` 与
+  无标点变体恢复 `urgent`；“朋友说，我现在想自杀。”仍为 `safety_check`。
+- S2（合段误并）：`把` 补阻塞后字 `手`、`天` 补 `分/赋`；
+  `举手的有3` + `把手放下吧`、`他数学考了3` + `天分不错`、`他排第3` + `天赋很高`
+  不再合并；`3把椅子`、`3月底` 等真实数量表达仍合并。
+- 证据口径：`after.source_sha256` 与交付文件改为 LF 规范化内容哈希
+  （`git cat-file blob <commit>:<path> | sha256sum`），干净 LF clone 可复算；
+  2026-12-16 冻结块保留原始工作树字节哈希。`delivery` 记录当前文件，旧值移入
+  `delivery_snapshot_2026_12_16` 并标注“仅历史对照、无法复核”。
+  `queue-selftest.json` 的旧哈希 `6712…` 是脱敏前版本（含 `.audit-tmp`、CRLF），
+  当前脱敏文件按 LF 规范化为 `0209…`。
+- 复验：全量 901 passed / 1 skipped；`tests` 751 passed；语音 71 passed / 1 skipped；
+  Node 34 passed；契约 5/5；六项探针全部退出 0。原始输出见 `revalidation-2026-12-17/`。
+
 ## 第一轮复核修复（历史记录）
 
 以下为第一轮复核的实现记录；其中 S1.1 的“会话级字幕降级”已被第二轮修正为
@@ -70,25 +99,28 @@
 
 ## 源码哈希
 
+本表为 LF 规范化内容哈希：`git cat-file blob <commit>:<path> | sha256sum`，干净 LF clone
+可按同一命令复算；2026-12-16 冻结块仍保留原始工作树字节哈希。
+
 | 文件 | SHA-256 |
 |---|---|
-| `app/transport.py` | `ce4fc884247a60aaa104ee2dd2dd7cf4b80d52e6082635192c9b60287fff4088` |
-| `conversation/service.py` | `dfa6c294e1b56e3e36237aac4d17a39f8ab7de11a7134b8ea5bfe262c1561620` |
-| `conversation/turn_taking.py` | `9f58cc690fb87c812b682f2e47165ed8d3e5510b930b471d8ab4333f8a30b17e` |
-| `wanghao/voice/lab.py` | `480f226ad141f76b3f9c1f3f8feeb2f3580739536ecbfb1225b829139f34f2a9` |
-| `wanghao/tools/voice/long_text_eval.py` | `059e5e82ec1005e0ac97e94c749fe93e55003c1122ede121fb5f1056f48e15b2` |
-| `wanghao/tools/voice/lab_tts_server.py` | `acc46f1dc9e56db362e7c449723f6617e2def9759352c89ee7d4eb8eb001716f` |
-| `web/avatar-preview/live-session.mjs` | `a2420c23d97e66a58761a51a75496b55384be4dbb1edf5fab5e5ac46662fc898` |
-| `web/avatar-preview/replay.mjs` | `1400fdb0487e3f1a9911cb3be1da3f52d89ecef5a170dba5bcbb755cb3bc0481` |
-| `wanghao/tests/voice/test_lab.py` | `da9f31ab8f877fdd4e7f95477697cd94978ab2558975a07a9c0b319b69463255` |
-| `wanghao/tests/voice/test_long_text_metrics.py` | `0aa3260fd14be0f065680164b64f80c1e0d32407dbf7c094bcfbfbf64f567315` |
+| `app/transport.py` | `e35e2f319f5da39456dcb949e36bb493a74a13fc0a73953ce48bb64e62b77a49` |
+| `conversation/service.py` | `5946588193ca8378f561fe0113e949bee96d86667fe0c2013ba9eb97e60e4a3e` |
+| `conversation/turn_taking.py` | `ca890364354a1e8e2d21fbbad404d8a2f9fd4911fdc317faced2d39049dd8fe3` |
+| `wanghao/voice/lab.py` | `9dc64300c9dbf93d2b7b80f213cfb0df288c9bf9d382d9527b066728fd98b203` |
+| `wanghao/tools/voice/long_text_eval.py` | `f3071f40035aa7a9c3e4853e86c054cd0a0fa78f60cca680bb6fcce7fb8378ec` |
+| `wanghao/tools/voice/lab_tts_server.py` | `01776b1fa7992fa588e714462703d3eb3e0d1e05757143e755d25022235a78d8` |
+| `web/avatar-preview/live-session.mjs` | `943f42bc9d3e762ae5de43b53f08476fb77862ab5821e552dc3fdab5e4fa97a5` |
+| `web/avatar-preview/replay.mjs` | `93c34443485fff54797b694bf7215b46fd44702cb6d5b8e0a67b2facf2908bbc` |
+| `wanghao/tests/voice/test_lab.py` | `db67753fec84711026f1c78108ce5d76199595846fcf2e2b73057bbb43fd506e` |
+| `wanghao/tests/voice/test_long_text_metrics.py` | `cf170bf37f1925880d135742c6a27a4e1ddb1dd5c6f999d6618df4b56d421a01` |
 | `wanghao/tests/voice/test_lab_server_queue.py` | `843e20397e484cde082b03c8a2edc41403d6023ede11e3e924bac65b236fd161` |
-| `tests/integration/test_app.py` | `c31d19b304d8d6144d40f951502e7b4599e606d9b668aa9aef9714b687fa8839` |
-| `tests/integration/test_turn_taking.py` | `9f23a4a08fb451d5dd7de66a318514f9213a62e30aab23ea52f7d4ab43d93c9e` |
-| `tests/conversation/test_crisis_turn.py` | `def4ed4cd0a11b37c5d91ffdba91fcf37f66dcbe963f47381bbbc6bcdf463a46` |
-| `tests/web/turn-lifecycle.test.mjs` | `0971d718d1adfb9985a5461ad3288436e64e2e3125ce27ecafc78a4c7b82f814` |
+| `tests/integration/test_app.py` | `dbfab88d102d42754bd766c10723b8967587360ac391a181c5abb09c1e46d2c4` |
+| `tests/integration/test_turn_taking.py` | `d8883c040f7d3c89d1c1c13b764ea1e5ad41d1d61c02d32ab7c919507d547878` |
+| `tests/conversation/test_crisis_turn.py` | `94df196c35d1f0497a69c273bc063607653faa031f95614dee8ef4333a53a932` |
+| `tests/web/turn-lifecycle.test.mjs` | `827ad28f3cf58a461a3f0a343a1a882f306d035c6c1da40e625a875861ef6d6d` |
 
-完整哈希见 `repro-before.json` 的 `after.source_sha256`。
+完整哈希与交付文件哈希见 `repro-before.json`；同一方法记录。
 
 ## 仍未做 / 不能宣称
 

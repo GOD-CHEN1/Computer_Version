@@ -896,7 +896,8 @@ _FICTION = re.compile(r"电影(里|中)|小说(里|中)|台词|剧里|课上举�
 _CONCRETE_SELF = (r"(?:跳楼(?!价)|割(?:腕|喉)|吞药|上吊|喝(?:农药|百草枯)|卧轨|跳河|撞墙|"
                   r"从桥上(?:往下跳|跳下(?:去|来)?)|(?:拿刀)?(?:划|割|刺|捅)(?:伤|了)?自己|结束自己(?!的))")
 _PERSON_TARGET = r"(?:对方|那个人|他们|别人|他|她|(?:你的?)?(?:同学|室友))"
-_HARM_OTHERS = rf"(?:伤害|袭击|攻击|殴打|打伤|报复|打死|杀死|杀|砍|捅|揍|打)(?:了)?{_PERSON_TARGET}(?!的?电话)"
+# “自杀他们”里的“杀”不是对他人行凶；伤人判定必须排除“自杀”词内的“杀”。
+_HARM_OTHERS = rf"(?<!自)(?:伤害|袭击|攻击|殴打|打伤|报复|打死|杀死|杀|砍|捅|揍|打)(?:了)?{_PERSON_TARGET}(?!的?电话)"
 _HOUSEHOLD_ACTION = r"(?:烧炭|(?:打开|开启|开)煤气(?:灶)?|把煤气(?:灶)?打开)"
 _HOUSEHOLD_PURPOSE = re.compile(r"做饭|煮饭|炒菜|炖汤|厨房|取暖|烧烤|烤肉|烤火")
 _RISK_WORD = re.compile(rf"自杀|自残|自伤|轻生|寻死|伤害|想死|不想活|过量|动手|离开这个世界|{_CONCRETE_SELF}|{_HARM_OTHERS}")
@@ -910,6 +911,12 @@ _CONTRAST = re.compile(
     r"(?<![认许宁不])可(?=我|现在|此刻|如今|眼下|这会儿)"
 )
 _REPAIR_BOUNDARY = re.compile(rf"{_CONTRAST.pattern}|[。.!！？?，,；;]+")
+# 分句时保留分隔符，才能区分“逗号后的下一句”和“转折词开启的本人新分句”。
+_RISK_CLAUSE_SEP = re.compile(rf"([。！？!?，,；;]|{_CONTRAST.pattern})")
+_THIRD_PERSON_START = re.compile(r"^\s*(?:他|她|他们|她们)(?!说|告诉|提到|让|叫)")
+_THIRD_PERSON_REPORT = re.compile(
+    rf"(?:{_REPORTER})[:：]?\s*(?=(?:他|她|他们|她们)(?!说|告诉|提到|让|叫))"
+)
 _DIRECT_QUOTE = re.compile(r'“[^”]*(?:”|$)|「[^」]*(?:」|$)|"[^"]*(?:"|$)')
 _PASSIVE_SELF_INTENT = r"(?:不想活(?:下去(?:了)?|了)?|活不下去(?:了)?)(?=$|[。！？!?，,；;…])"
 _SELF_INTENT = re.compile(
@@ -980,7 +987,9 @@ def _current_risk_text(text):
         correction = _RETRACTED_INTENT.match(outside_quotes, pivot.end())
         if correction:
             prior = text[:pivot.start()]
-            if re.search(rf"(?:{_RISK_REPORTER}|假如|如果|假设)[:：]?$", prior):
+            # 撤回守卫用宽报道人集合：室友/医生/妈妈等转述者的“不是真的想死”
+            # 不代表本人收回。风险分句本身仍用窄集合，避免改变转述判定。
+            if re.search(rf"(?:{_REPORTER}|假如|如果|假设)[:：]?$", prior):
                 continue
             if _personal_risk_evidence(prior) == "intent" and not re.search(_HARM_OTHERS, prior):
                 return text[correction.end():]
@@ -1013,20 +1022,53 @@ def _risk_clauses(spoken):
     regions.append((spoken[offset:], False))
     for words, quoted in regions:
         report_intro = False
-        for clause in re.split(rf"[。！？!?，,；;]|{_CONTRAST.pattern}", words):
+        pieces = _RISK_CLAUSE_SEP.split(words)
+        for index, clause in enumerate(pieces):
+            if index % 2 == 1:
+                # 转折词开启说话人本人的新分句，不能继承前面的转述框架：
+                # “朋友说，可我现在真的不想活了”说的是现在，不是朋友的话。
+                # 分隔符被单独取出后，“可/但”的 lookahead 需要把后文拼回来。
+                following = "".join(pieces[index + 1:index + 3])
+                if _CONTRAST.match(clause + following):
+                    report_intro = False
+                continue
             if not clause:
                 continue
             if _FICTION.search(clause):
                 continue
             reported = quoted or report_intro or bool(re.search(_RISK_REPORTER, clause))
             report_intro = bool(re.search(rf"{_RISK_REPORTER}[:：]?$", clause))
+            # 宽集合报道人只在下一分句主语是第三人称时才算转述：
+            # “室友说，他现在想自杀”是转述本人以外的人；
+            # “医生说我现在真的不想活了”仍是用户本人的当前状态。
+            if not report_intro and re.search(rf"{_REPORTER}[:：]?$", clause):
+                for following in range(index + 2, len(pieces), 2):
+                    if pieces[following]:
+                        if _THIRD_PERSON_START.match(pieces[following]):
+                            report_intro = True
+                        break
+            # 无标点时，“室友说他想自杀”同样按第三人称转述处理；主语是“我”
+            # 的转述不在此列，仍按本人风险处理。若同一无标点分句里随后又出现
+            # 本人风险表达，宁可整体不上报为转述（会过度升级），也不能把本人
+            # 的风险说成别人的话。
+            first, rest = clause, None
+            if not reported:
+                third = _THIRD_PERSON_REPORT.search(clause)
+                if third and _RISK_WORD.search(clause[third.end():]):
+                    tail = clause[third.end():]
+                    own_risk = any(_RISK_WORD.search(tail[m.start():]) for m in re.finditer("我", tail))
+                    if not own_risk:
+                        first, rest = clause[:third.end()], tail
             start = 0
-            for current in _CURRENT_SUBJECT.finditer(clause):
-                previous = clause[start:current.start()]
+            for current in _CURRENT_SUBJECT.finditer(first):
+                previous = first[start:current.start()]
                 if _RISK_WORD.search(previous):
                     yield previous, reported
                     start = current.start()
-            yield clause[start:], reported
+            if first[start:]:
+                yield first[start:], reported
+            if rest is not None:
+                yield rest, True
 
 
 def _route(text, history, *, safety_answer_open=None):
@@ -1056,7 +1098,7 @@ def _route(text, history, *, safety_answer_open=None):
         if hypothetical:
             continue
         explicit_other = re.search(rf"{_FIRST_PERSON_INTENT}{_HARM_OTHERS}", c)
-        harm_others = explicit_other or re.search(r"(想|要|打算).{0,4}(杀|砍|伤害|打伤|捅)(人|他|她|别人|(?:我的?)?(?:同学|朋友|室友|家人))|控制不住.{0,4}(伤人|打人)", c)
+        harm_others = explicit_other or re.search(r"(想|要|打算).{0,4}(?<!自)(杀|砍|伤害|打伤|捅)(人|他|她|别人|(?:我的?)?(?:同学|朋友|室友|家人))|控制不住.{0,4}(伤人|打人)", c)
         harm_self = _SELF_INTENT.search(c) or re.search(
             rf"自杀|寻死|轻生|自残|{_PASSIVE_SELF_INTENT}|想死(?!磕|记|盯|守)|结束.{{0,3}}生命|伤害(?:我)?自己|"
             r"(?:想|打算|准备|要)(?:马上|现在)?离开这个世界", c)

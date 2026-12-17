@@ -86,6 +86,10 @@ def test_units_do_not_glue_ordinary_words():
     assert merge_segments(["我考了3", "名字忘了"]) == "我考了3，名字忘了"
     assert merge_segments(["我考了3", "条件不够"]) == "我考了3，条件不够"
     assert merge_segments(["我考了3", "支持我的人不多"]) == "我考了3，支持我的人不多"
+    # 复核三 S2：“把手/天分/天赋”是普通词，不能吞并前面的数字。
+    assert merge_segments(["举手的有3", "把手放下吧"]) == "举手的有3，把手放下吧"
+    assert merge_segments(["他数学考了3", "天分不错"]) == "他数学考了3，天分不错"
+    assert merge_segments(["他排第3", "天赋很高"]) == "他排第3，天赋很高"
     # 真正的数量单位仍要合并。
     assert merge_segments(["我考了3", "分"]) == "我考了3分"
     assert merge_segments(["我考了3", "分钟才到"]) == "我考了3分钟才到"
@@ -104,7 +108,7 @@ def test_common_measure_words_still_merge():
     assert merge_segments(["3", "页面"]) == "3页面"
     assert merge_segments(["3", "楼层"]) == "3楼层"
     assert merge_segments(["3", "位置"]) == "3位置"
-    assert merge_segments(["3", "把手"]) == "3把手"
+    assert merge_segments(["3", "把椅子"]) == "3把椅子"
     assert merge_segments(["买3", "朵花"]) == "买3朵花"
     assert merge_segments(["休3", "天假"]) == "休3天假"
     assert merge_segments(["3", "月底"]) == "3月底"
