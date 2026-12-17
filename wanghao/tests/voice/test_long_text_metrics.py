@@ -143,6 +143,29 @@ def test_resolve_asr_reports_missing_backend(monkeypatch):
     assert "安装" in status["reason"]
 
 
+def test_resolve_asr_scrubs_absolute_paths(monkeypatch):
+    def boom(name, model, language):
+        raise OSError(r"cannot load C:\Users\someone\models\fw from /mnt/data1/home/wh/models")
+    monkeypatch.setattr(m, "load_asr", boom)
+    transcribe, status = m.resolve_asr("faster-whisper")
+    assert transcribe is None
+    reason = status["reason"]
+    assert "C:\\Users" not in reason
+    assert "/mnt/data1" not in reason
+    assert "<路径>" in reason
+    assert "OSError" in reason
+    assert "faster-whisper" in reason
+
+
+def test_scrub_paths_covers_windows_unc_and_home():
+    text = m._scrub_paths(r"C:\models\x \\server\share\y /home/wh/z ~/local/w")
+    assert "C:\\models" not in text
+    assert "server" not in text
+    assert "/home/wh" not in text
+    assert "local" not in text
+    assert text.count("<路径>") == 4
+
+
 def test_resolve_asr_off_never_touches_imports(monkeypatch):
     def boom():
         raise AssertionError("--asr off 不应探测 ASR 后端")

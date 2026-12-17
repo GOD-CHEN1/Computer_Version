@@ -33,6 +33,8 @@ export function mount(bootstrap, send, {
   // 整轮语音降级过的回合：之后才到达的字幕只能显示，不能再单独出声。
   const degraded = new Set();
   let audioOutput = false;
+  // 没有 turn_id 的整轮错误（AUDIO_GAP）是会话级降级：本连接后续句子只显示字幕。
+  let audioGap = false;
   let voiceId = bootstrap.voice ?? null;
   let connected = false;
   let disposed = false;
@@ -55,6 +57,15 @@ export function mount(bootstrap, send, {
   const head = () => queue.values().next().value;
   const publish = (change) => onView({ ...view, mouth, mouthLevel, transcript, connected }, change);
   const reduce = (message) => applyFrame(view, { message });
+  // 这些集合只增不删会随 30 分钟长会话单调增长；重连时整段连接状态已作废。
+  function resetConnectionState() {
+    receivedText.clear();
+    spoken.clear();
+    receipts.clear();
+    degraded.clear();
+    view.cancelled.clear();
+    audioGap = false;
+  }
   const message = (type, fields) => ({ ...fields, v: 1, type, session_id: bootstrap.session_id });
   const emit = (type, fields) => connected && !disposed && send(message(type, fields)) !== false;
   const readyFields = () => ({ audio_output: audioOutput, ...(voiceId ? { voice: voiceId } : {}) });
@@ -145,6 +156,11 @@ export function mount(bootstrap, send, {
   function fallback(turn, sentence, reason) {
     // 失败消息可能先于该句的 reply.text 到达；先记在轮上，后到的句子也只能
     // 显示字幕。已经播出的句子保留进度，绝不跳过失败句去单独播放后一句。
+    if (!turn) {
+      audioGap = true;
+      view.notice = reason;
+      return;
+    }
     degraded.add(turn);
     const entry = queue.get(keyOf(turn, sentence));
     if (!entry) return;
@@ -161,6 +177,12 @@ export function mount(bootstrap, send, {
   }
 
   function degradeTurn(turn, reason) {
+    // 没有 turn_id 的整轮错误：这是会话级降级，不能再往 degraded 里塞 undefined。
+    if (!turn) {
+      audioGap = true;
+      view.notice = reason;
+      return;
+    }
     // 没有 sentence_id 的整轮错误：正在播的那句保留，其余未开始的都转字幕。
     degraded.add(turn);
     const playing = view.playback;
@@ -168,7 +190,7 @@ export function mount(bootstrap, send, {
       if (entry.turn === turn && !entry.fallback && key !== playing) entry.fallback = reason;
     }
     const entry = head();
-    if (entry?.turn === turn && entry.fallback) pump();
+    if (entry && entry.turn === turn && entry.fallback) pump();
   }
 
   function pump() {
@@ -281,10 +303,10 @@ export function mount(bootstrap, send, {
         receivedText.add(key);
         const wasEmpty = queue.size === 0;
         queue.set(key, {
-          key, turn, sentence: event.sentence_id, voice: audioOutput, nextSeq: 0, frames: [],
+          key, turn, sentence: event.sentence_id, voice: audioOutput && !audioGap, nextSeq: 0, frames: [],
           // 表情计划随这句话入队锁定；没有出声（shown/取消）就不会启用。
           expression: sentenceExpression(turn, event.voice_style),
-          fallback: degraded.has(turn) ? "语音暂不可用，已切换到字幕。" : undefined,
+          fallback: degraded.has(turn) || audioGap ? "语音暂不可用，已切换到字幕。" : undefined,
         });
         if (wasEmpty) pump();
         break;
@@ -336,6 +358,7 @@ export function mount(bootstrap, send, {
     view.state = "ready";
     view.expression = "neutral";
     turnExpression = turnExpressionTurn = undefined;
+    resetConnectionState();
     publish();
   }
 
@@ -343,6 +366,7 @@ export function mount(bootstrap, send, {
     applyEvent, disconnect, interrupt, getActiveTurn, emit,
     ready() {
       connected = true;
+      resetConnectionState();
       emit("session.ready", readyFields());
       publish();
     },

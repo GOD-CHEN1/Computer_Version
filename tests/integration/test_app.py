@@ -495,6 +495,20 @@ class LateSegmentAsr:
             self.timer.cancel()
 
 
+class VeryLateSegmentAsr(LateSegmentAsr):
+    """segment 在 hold 提交之后才到：兜底必须登记 input_id，不能再起一轮。"""
+
+    def feed(self, pcm, seq, t_ms):
+        if seq == 0:
+            self.on_speech(True, 0, 0.5)
+            self.on_transcript("A1", "我今天很累。", True)
+            self.timer = Timer(3.4, self.on_segment, args=(SegmentInfo(
+                "A1", "我今天很累。", 1_000, 0, 1_000, 1_000),))
+            self.timer.start()
+        elif seq == 1:
+            self.on_speech(False, 3_400, 0.0)
+
+
 class DuplicateSegmentAsr:
     """分段适配器把同一个 segment 重发一次，不能聚成重复文本。"""
 
@@ -594,6 +608,34 @@ def test_late_segment_after_grace_falls_back_once(app, origin, media):
         assert final["text"] == "我今天很累。"
         # 迟到的 segment 已经处理完；不能出现第二个 final。
         deadline = time.monotonic() + 1.0
+        while time.monotonic() < deadline:
+            raw = ws.receive(timeout=0.1)
+            if raw is None:
+                continue
+            message = json.loads(raw)
+            validate_message("server", message, CATALOG)
+            assert not (message["type"] == "transcript" and message["is_final"])
+
+
+def test_very_late_segment_after_hold_commit_is_ignored(app, origin, media):
+    # 审查 S3：segment 在 hold 提交之后才到，兜底分支没有登记 input_id 时，
+    # 会把它当成一段新话语再提交一轮。
+    media.open_asr = lambda *args, **kwargs: VeryLateSegmentAsr(*args, **kwargs)
+    client = app.test_client()
+    client.get("/")
+    sid = bootstrap(client)
+    silence = b64encode(bytes(640)).decode("ascii")
+    with connect(client, origin) as ws:
+        ready(ws, sid)
+        send(ws, sid, "input.audio", seq=0, t_ms=0,
+             sample_rate=16000, codec="pcm_s16le", data=silence)
+        send(ws, sid, "input.audio", seq=1, t_ms=1_200,
+             sample_rate=16000, codec="pcm_s16le", data=silence)
+        final = receive_matching(ws, sid, "transcript", lambda m: m["is_final"])
+        assert final["text"] == "我今天很累。"
+        # 等 3.4 s 的迟到 segment 处理完，并留出 hold 提交窗口；期间不允许
+        # 出现第二个 final。
+        deadline = time.monotonic() + 5.0
         while time.monotonic() < deadline:
             raw = ws.receive(timeout=0.1)
             if raw is None:

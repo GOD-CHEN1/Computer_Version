@@ -222,13 +222,24 @@
     }
   },
   "after": {
+    "revalidated_at": "2026-12-17",
+    "revalidation_file": "revalidation-2026-12-17.md",
     "source_sha256": {
-      "app/transport.py": "3c83bed86fec58d5093e8b038ddc2d5099cdf2424ece78347294cf3056855297",
-      "wanghao/voice/lab.py": "92a9df920e663c634813ae27bd3a65a0038599c191c4a2882c11ba9a24f53e06",
-      "wanghao/tools/voice/long_text_eval.py": "d5b23ec65c61220d522adf566b74b34e04705f0017de1e028e015be6d6fc8a2e",
-      "wanghao/tests/voice/test_lab.py": "535f18e161822f603dc098dee57741b5addc66a0a51a2b0d5df497a40781b4af",
-      "wanghao/tests/voice/test_long_text_metrics.py": "b76ea842130f200b9923d635200310fb79466c5132a4286ced4932bb29e8e7f4",
-      "web/avatar-preview/replay.mjs": "9a571d312a0e23064a02c4e2f2d5d06b992fea93c4937f938ea1b4fc5dcc8620"
+      "app/transport.py": "ce4fc884247a60aaa104ee2dd2dd7cf4b80d52e6082635192c9b60287fff4088",
+      "conversation/service.py": "695f16a64cb97d287fdcdc5f2314bc7f1f6e64add3d7a5228e9e7cb31a318dfb",
+      "conversation/turn_taking.py": "68a4a6466406fd94f93f55f229306af907b618f9198a2b6623882d38f9b85595",
+      "wanghao/voice/lab.py": "c9029b169824db5b3a865dd4159a76943a8c94e5c8ffff815a8760d32be67df3",
+      "wanghao/tools/voice/long_text_eval.py": "72bf6bf59a5f347d695a8715f4035cc9b777ee3bd7c77d746fc265f70ab91fc7",
+      "wanghao/tools/voice/lab_tts_server.py": "a85aab18c995a81776c22181880b7bc7b40911baa0edaef07e8473569e562e95",
+      "wanghao/tests/voice/test_lab.py": "df26ec6cdbcaf47ef6ab47de16ad35fce9da5e87a61d166f2cbd4e6a7910fdaa",
+      "wanghao/tests/voice/test_long_text_metrics.py": "ea63a980bfbf5d8eb1df303845a37cf541f1e2ba77674180f18fa38bbd3714a9",
+      "wanghao/tests/voice/test_lab_server_queue.py": "bc3122d2963c16383cdfa2f9b8970649f525eaaf43327b7e9b487175ec2b1428",
+      "web/avatar-preview/live-session.mjs": "e2118af87613548eaa60a65090a8ec40d2f0e086d9de5476db38f8fea2ac2031",
+      "web/avatar-preview/replay.mjs": "1400fdb0487e3f1a9911cb3be1da3f52d89ecef5a170dba5bcbb755cb3bc0481",
+      "tests/integration/test_app.py": "c31d19b304d8d6144d40f951502e7b4599e606d9b668aa9aef9714b687fa8839",
+      "tests/integration/test_turn_taking.py": "66725d8bd52aa19d5c3ecb6214b14673e1de998734e3e908dca1bf9680ba7c5f",
+      "tests/conversation/test_crisis_turn.py": "d8d282e8169b40249c3007b1722611d3883aa2d9264e017dc952d98e4acbc6a1",
+      "tests/web/turn-lifecycle.test.mjs": "b148af1ed80223bd3dd3df3f81b8bc4149fbb8aaf711ec15db2dd3781f478aab"
     },
     "check-turn": {
       "command": "python -B check-turn.py .",

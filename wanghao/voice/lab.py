@@ -129,7 +129,7 @@ _CLAUSE_BREAKS = frozenset("，,。！？!?;；：:")
 _CONTRAST_BREAK = re.compile(r"但|却|不过|可是|然而")
 _NEGATION_WINDOW = 8
 _SUBJECTS = re.compile(
-    r"我|我们|咱们|你|您|你们|他|她|他们|她们|别人|对方|人家|"
+    r"我|我们|咱们|你|您|你们|他|她|他们|她们|别人|对方|人家|有人|"
     r"老师|同学|朋友|家人|同事|室友|妈妈|爸爸|家长|孩子|儿子|女儿"
 )
 # “他说你哈哈大笑”里最后一个主语是“你”，但整句是转述，不是说话人
@@ -138,8 +138,10 @@ _REPORTED_SPEECH = re.compile(
     r"(?:他|她|他们|她们|别人|对方|人家|老师|同学|朋友|家人|同事|室友|妈妈|爸爸|家长)"
     r"(?:说|告诉|讲|问|提到)"
 )
+# 电视/广播/节目里的笑声不是说话人此刻的情绪。
+_MEDIA = re.compile(r"电视|广播|节目|电影|视频|录音|收音机|手机里|网上|新闻|小说里|书里|剧里")
 _THIRD_PERSON = frozenset({
-    "他", "她", "他们", "她们", "别人", "对方", "人家",
+    "他", "她", "他们", "她们", "别人", "对方", "人家", "有人",
     "老师", "同学", "朋友", "家人", "同事", "室友",
     "妈妈", "爸爸", "家长", "孩子", "儿子", "女儿",
 })
@@ -172,6 +174,18 @@ def _clause_start(text: str, start: int) -> int:
     return index + 1
 
 
+def _negation_is_word_internal(text: str, index: int) -> bool:
+    """“特别/告别/区别/类别/性别/级别/别人/别的”里的“别”不是否定。"""
+    char = text[index]
+    if char == "未":
+        return index + 1 < len(text) and text[index + 1] == "来"
+    if char != "别":
+        return False
+    previous = text[index - 1] if index else ""
+    following = text[index + 1] if index + 1 < len(text) else ""
+    return previous in "特告区类性级个分差派离" or following in "人的致"
+
+
 def _negated(text: str, start: int) -> bool:
     """线索词是否处在否定范围内。
 
@@ -190,7 +204,7 @@ def _negated(text: str, start: int) -> bool:
     # “未来很开心”里的“未”是词的一部分，不是否定；只排除这一种常见组合。
     positions = [index for index, char in enumerate(window)
                  if char in _NEGATION_CHARS
-                 and not (char == "未" and index + 1 < len(window) and window[index + 1] == "来")]
+                 and not _negation_is_word_internal(window, index)]
     if not positions:
         return False
     if len(positions) >= 2:
@@ -206,13 +220,25 @@ def _other_subject(text: str, start: int) -> bool:
     begin = _clause_start(text, start)
     window = text[max(begin, start - 12):start]
     subjects = list(_SUBJECTS.finditer(window))
+    # “老师让我说开心的事”是转述请求，不是说话人此刻开心；“他说的话让你
+    # 这么开心”里情绪主体仍是“你”，保留原来的因果分支。
+    if subjects and re.search(r"让|使|令", window):
+        if (subjects[0].group() in _THIRD_PERSON
+                and re.search(r"(?:让|使|令)(?:我|我们)(?:说|讲|问|告诉|提|聊|写|读|念)",
+                              window)):
+            return True
+        return False
+    # 先认转述：“他说我被老师逗得哈哈大笑”仍是转述，不是说话人自己的情绪。
+    if _REPORTED_SPEECH.search(window):
+        return True
+    # 被动句：“我被老师逗得哈哈大笑”里情绪主体是“我”，不是老师。
+    if re.search(r"(?:我|我们)被", window):
+        return False
+    if _MEDIA.search(window):
+        return True
     if subjects and subjects[-1].group() in _THIRD_PERSON:
         return True
-    # “他说的话让你这么开心”里“你”才是情绪主体，前面是原因不是转述；
-    # “他说你哈哈大笑”没有“让/使/令”，仍按转述处理。
-    if subjects and re.search(r"让|使|令", window):
-        return False
-    return bool(_REPORTED_SPEECH.search(window))
+    return False
 
 
 # “开心不起来/高兴不了”是否定在线索词之后；前置窗口覆盖不到。

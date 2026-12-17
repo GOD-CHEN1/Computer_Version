@@ -625,6 +625,9 @@ def serve(ws, user_id, registry, catalog, logger, media, vision_enabled):
             del pending_finals[input_id]
             if logical.inputs.get(input_id) is not None:
                 continue
+            # 兜底已经消费了这个 final；登记 input_id，迟到的 segment 不能再
+            # 开一段新话语（否则同一句话会提交成两轮）。
+            logical.seen_segments.append(input_id)
             current = open_utterance(now)
             utterance.add(text, now=now)
             send("transcript", input_id=current.input_id,

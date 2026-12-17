@@ -499,6 +499,23 @@ def _model_label(model: str) -> str:
     return model
 
 
+_ABS_PATH = re.compile(
+    r"(?:(?<![A-Za-z0-9])[A-Za-z]:[\\/][^\s'\"“”‘’；;，,。)]*"
+    r"|\\\\[^\s'\"“”‘’；;，,。)]+"
+    r"|/(?:home|Users|root|opt|mnt|media|var|tmp|private|data)/[^\s'\"“”‘’；;，,。)]*"
+    r"|~[\\/][^\s'\"“”‘’；;，,。)]*)"
+)
+
+
+def _scrub_paths(text: str) -> str:
+    """报告与日志里不留个人/挂载绝对路径；错误类型和可操作信息保留。"""
+    return _ABS_PATH.sub("<路径>", text)
+
+
+def _safe_error(exc: BaseException) -> str:
+    return f"{type(exc).__name__}: {_scrub_paths(str(exc))}"
+
+
 def load_asr(name: str, model: str, language: str = "zh"):
     """加载一个 Whisper 后端，返回 ``transcribe(wav_path) -> str``。"""
     model = model or ASR_DEFAULT_MODELS[name]
@@ -552,7 +569,7 @@ def resolve_asr(requested: str, model: str = "", language: str = "zh"):
         try:
             transcribe = load_asr(name, model, language)
         except Exception as exc:  # 模型缺失、CUDA/依赖问题等
-            errors.append(f"{name}: {exc}")
+            errors.append(f"{name}: {_safe_error(exc)}")
             continue
         return transcribe, {
             "asr": "ok", "backend": name,
@@ -791,17 +808,17 @@ def main() -> int:
                     row["cer"] = cer("".join(text["paragraphs"]), hypothesis)
                     print(f"    ASR: CER {_fmt_pct(row['cer'])}", flush=True)
                 except Exception as exc:
-                    row["asr_error"] = str(exc)
+                    row["asr_error"] = _safe_error(exc)
                     asr_errors += 1
-                    print(f"    ASR 失败: {exc}", flush=True)
+                    print(f"    ASR 失败: {_safe_error(exc)}", flush=True)
             row["evaluation"] = evaluate(row)
             rows.append(row)
             print(f"    → {row['duration_s']:.1f}s, {row['cps']:.2f} 字/秒, "
                   f"停顿 {row['pause_count']} 次, F0 漂移 {_fmt(row['f0_drift_max_hz'], 1)} Hz, "
                   f"{row['evaluation']['status']}", flush=True)
         except Exception as exc:
-            print(f"    × {key} 失败: {exc}", flush=True)
-            errors.append({"key": key, "error": str(exc)})
+            print(f"    × {key} 失败: {_safe_error(exc)}", flush=True)
+            errors.append({"key": key, "error": _safe_error(exc)})
 
     summary = []
     for voice in voices:

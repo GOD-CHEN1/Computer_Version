@@ -3,12 +3,12 @@
 - 分支：`feat/voice-supervision-20261216`
 - 起点：`cbd716ac5924cb268ff9965523248318dfe4888e`（2026-12-15 的 `origin/main`）
 - 范围：四个离线回归、Windows 单测、实验室单请求 G0 探针
-- 状态：源码修复已提交（3417942）并开 PR #46 送审（2026-12-17）；实验室 8440 队列补丁已于 2026-12-16T12:24:32Z 部署并复测；真机、双卡、T1 与盲听仍未做
+- 状态：源码修复已提交并开 PR #46 送审（最新 head 以 PR 为准）；2026-12-17 完成第二轮复核修复，复验见 `revalidation-2026-12-17.md`；实验室 8440 队列补丁已于 2026-12-16T12:24:32Z 部署并复测；真机、双卡、T1 与盲听仍未做
 
 四个离线回归使用合成事件、假时钟或假播放器，只能证明逻辑修复，不是实时性能或设备基准。
 
 配套清单：`manifest.json`（冻结用例与版本）、`failures.md`（失败片段与处置）、`decision.md`（逐项判定）、
-`sources.md`（来源与证据等级）、`rollback.md`（回退命令）、`latency.csv`（127 行原始耗时，23 个试次）。
+`sources.md`（来源与证据等级）、`rollback.md`（回退命令）、`latency.csv`（574 行数据、106 个试次，含 G0 与补丁后冒烟）。
 `trace.jsonl`、`metrics.json`、`evidence.json`、`effective/`、`listening.csv` 属 T1/T2，本轮未运行，不预造。
 早期三份探针 JSON（`cancel-repeat.json`、`queue-selftest-before.json`、`queue-selftest.json`）的 stdout
 原为 cp936，已无损转换为 UTF-8；内容与轮次未变，转换后哈希以 `repro-before.json` 为准。
@@ -62,9 +62,11 @@ E07“真棒！这一步是你自己做到了。”是必须保留的正例。
 
 改动文件与哈希见 `repro-before.json` 的 `after.source_sha256`。
 
-## 03 修复后验证
+## 03 修复后验证（2026-12-16 快照）
 
-所有命令均在工作树根目录执行，证据在 `reports/voice/2026-12-16-baseline/`。
+所有命令均在工作树根目录执行，证据在 `reports/voice/2026-12-16-baseline/`。本节数字是
+2026-12-16 冻结时的快照；当前提交的复验数字、版本与源码哈希见 `revalidation-2026-12-17.md`，
+两轮数字不混用。
 
 | 检查 | 命令 | 结果 |
 |---|---|---|
@@ -79,6 +81,7 @@ E07“真棒！这一步是你自己做到了。”是必须保留的正例。
 | 判定器自测 | `python -B test-gate.py` | 六种异常均被拦下 |
 
 Node 使用便携版 v22.24.0（`%USERPROFILE%\tools\node-v22.24.0-win-x64`）；实验室与本机原先都没有 Node。
+2026-12-17 复验改用 v20.20.2（`.audit-tools`），结果见 `revalidation-2026-12-17.md`。
 
 ## 04 实验室 G0（单请求，已预热）
 

@@ -294,3 +294,24 @@ test("reconnect drops expression plans and returns to a neutral face", async (t)
   player().onPlayback("T2", "s2", "started", 300);
   assert.equal(view().expression, "attentive");
 });
+
+test("a session-wide AUDIO_GAP without a turn id degrades captions without throwing", async (t) => {
+  const { session, event, queued, sent, view } = setup({ tts: true });
+  t.after(() => session.dispose());
+  await session.setVoice(true);
+  // 服务端的 session.error 只有 code/message，没有 turn_id；不能走到
+  // degradeTurn(undefined) 后解引用空队列。
+  assert.doesNotThrow(() => event("session.error", {
+    code: "AUDIO_GAP", message: "语音暂不可用，已切换到字幕。",
+  }));
+  assert.match(view().notice, /语音/);
+  // 会话级降级后，后续句子即使开着重播也只能显示字幕。
+  event("turn.state", { turn_id: "T2", state: "preparing", reason: "input" });
+  event("reply.text", { turn_id: "T2", sentence_id: "s1", text: "你好。", voice_style: "neutral" });
+  event("reply.audio", { turn_id: "T2", sentence_id: "s1", seq: 0, sample_rate: 22050,
+                         codec: "pcm_s16le", data: "AAA=", is_last: true });
+  assert.deepEqual(queued, []);
+  const states = sent.filter((m) => m.type === "reply.playback" && m.sentence_id === "s1")
+                     .map((m) => m.state);
+  assert.ok(states.includes("shown"));
+});

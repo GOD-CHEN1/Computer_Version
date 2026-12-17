@@ -93,6 +93,30 @@ def test_post_negation_and_causative_reported_speech():
     assert lab.line_emotion("他说你哈哈大笑。", "neutral")[0] != "happy"
 
 
+def test_special_and_passive_subject():
+    # “特别”里的“别”不是否定（2026-12-17 复核 S2）。
+    for text in ("今天特别开心。", "我特别高兴。"):
+        assert lab.line_emotion(text, "neutral")[0] == "happy", text
+    assert lab.line_emotion("我特别不开心。", "neutral")[0] != "happy"
+    # 被字句的情绪主体是“我”，不是老师；把字句同理。
+    assert lab.line_emotion("我被老师逗得哈哈大笑。", "neutral")[0] == "happy"
+    assert lab.line_emotion("老师把我逗得哈哈大笑。", "neutral")[0] == "happy"
+    body = json.loads(lab._request("我被老师逗得哈哈大笑。", "neutral", "B", "", 1.0).data)
+    assert body["emo_audio"] == lab.LAUGH_EMO_AUDIO
+
+
+def test_reported_requests_and_media_are_not_speaker_emotion():
+    # “老师让我说开心的事”是转述请求；电视/听说里的笑声也不是说话人此刻的情绪。
+    assert lab.line_emotion("老师让我说开心的事。", "neutral")[0] != "happy"
+    assert lab.line_emotion("听说有人在笑哈哈。", "neutral")[0] != "happy"
+    assert lab.line_emotion("电视里有人在笑哈哈。", "neutral")[0] != "happy"
+    body = json.loads(lab._request("电视里有人在笑哈哈。", "neutral", "B", "", 1.0).data)
+    assert "emo_audio" not in body
+    # 既有口径不变。
+    assert lab.line_emotion("他说你哈哈大笑。", "neutral")[0] != "happy"
+    assert lab.line_emotion("他说的话让你这么开心。", "neutral")[0] == "happy"
+
+
 def test_auto_emotion_never_uses_heavy_emotions():
     # 用户原话：陪伴系统以安慰贴心为主；难过/生气/害怕只留给显式调用。
     for text in ("我很难过。", "我很生气。", "我有点害怕。", "这让我很烦。"):

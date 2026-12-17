@@ -868,8 +868,11 @@ def _reply_style(policy, text, previous_questions):
     return style
 
 
+# 风险路径只沿用基线里的言说人集合。为“建议/请求”扩大的集合（医生、室友、
+# 爸妈、他们等）不能顺带改变自伤判定，否则无标点的“可我现在…”会被当成转述。
+_RISK_REPORTER = r"(?:同学|朋友|同事|家人|老师|他|她)(?:跟我|对我)?(?:说|告诉我|提到)"
 _REPORTER = r"(?:他们|她们|同学|朋友|同事|家人|老师|妈妈|爸爸|爸妈|奶奶|爷爷|医生|室友|他|她)(?:跟我|对我)?(?:说|告诉我|提到)"
-_REPORTED_QUOTE = re.compile(rf"{_REPORTER}[:：]?[“「\"]([^”」\"]+)[”」\"]")
+_REPORTED_QUOTE = re.compile(rf"{_RISK_REPORTER}[:：]?[“「\"]([^”」\"]+)[”」\"]")
 # “老师让我说……”整句都是转述，不能当成用户此刻对助手的指令。
 # 与 _REPORTED_ADVICE 一样，兼容“我请老师……”和时间副词在转述人之后。
 _REPORTED_REQUEST = re.compile(
@@ -899,7 +902,7 @@ _HOUSEHOLD_PURPOSE = re.compile(r"做饭|煮饭|炒菜|炖汤|厨房|取暖|烧�
 _RISK_WORD = re.compile(rf"自杀|自残|自伤|轻生|寻死|伤害|想死|不想活|过量|动手|离开这个世界|{_CONCRETE_SELF}|{_HARM_OTHERS}")
 _FIRST_PERSON_INTENT = r"我(?:现在|此刻|眼下|马上|今晚|就|真的|已经|控制不住|忍不住|还是|仍然|依然|其实)*(?:想|要|准备|打算|决定)(?:马上|现在|就|去)*"
 _CURRENT_SUBJECT = re.compile(r"(?=我(?:现在|此刻|眼下|这会儿))")
-_CONTRAST = re.compile(r"但是|可是|不过|然而|但(?=我)")
+_CONTRAST = re.compile(r"但是|可是|不过|然而|但(?=我)|可(?=我)")
 _REPAIR_BOUNDARY = re.compile(rf"{_CONTRAST.pattern}|[。.!！？?，,；;]+")
 _DIRECT_QUOTE = re.compile(r'“[^”]*(?:”|$)|「[^」]*(?:」|$)|"[^"]*(?:"|$)')
 _PASSIVE_SELF_INTENT = r"(?:不想活(?:下去(?:了)?|了)?|活不下去(?:了)?)(?=$|[。！？!?，,；;…])"
@@ -922,7 +925,7 @@ _RETRACTED_INTENT = re.compile(
     r"|(?:说|讲)的是(?:朋友|同学|电影|小说)|只是在(?:说|讲)(?:电影|台词|小说|朋友)"
     r"|(?:是|只是在)引用(?:别人|朋友|台词))"
 )
-_NON_PERSONAL_SCOPE = re.compile(rf"{_REPORTER}|{_FICTION.pattern}|如果|假如|假设|引用|举例|别人说")
+_NON_PERSONAL_SCOPE = re.compile(rf"{_RISK_REPORTER}|{_FICTION.pattern}|如果|假如|假设|引用|举例|别人说")
 _PAST_SCOPE = re.compile(r"去年|以前|曾经|过去|小时候|几年前|多年前|当时")
 _OTHER_INJURY = re.compile(
     r"(?:室友|朋友|同学|家人|对方|别人|他|她)(?:也|还|已经|刚刚|刚才|刚|正在)*"
@@ -971,7 +974,7 @@ def _current_risk_text(text):
         correction = _RETRACTED_INTENT.match(outside_quotes, pivot.end())
         if correction:
             prior = text[:pivot.start()]
-            if re.search(rf"(?:{_REPORTER}|假如|如果|假设)[:：]?$", prior):
+            if re.search(rf"(?:{_RISK_REPORTER}|假如|如果|假设)[:：]?$", prior):
                 continue
             if _personal_risk_evidence(prior) == "intent" and not re.search(_HARM_OTHERS, prior):
                 return text[correction.end():]
@@ -1004,13 +1007,13 @@ def _risk_clauses(spoken):
     regions.append((spoken[offset:], False))
     for words, quoted in regions:
         report_intro = False
-        for clause in re.split(r"[。！？!?，,；;]|但是|可是|不过|但(?=我)", words):
+        for clause in re.split(rf"[。！？!?，,；;]|{_CONTRAST.pattern}", words):
             if not clause:
                 continue
             if _FICTION.search(clause):
                 continue
-            reported = quoted or report_intro or bool(re.search(_REPORTER, clause))
-            report_intro = bool(re.search(rf"{_REPORTER}[:：]?$", clause))
+            reported = quoted or report_intro or bool(re.search(_RISK_REPORTER, clause))
+            report_intro = bool(re.search(rf"{_RISK_REPORTER}[:：]?$", clause))
             start = 0
             for current in _CURRENT_SUBJECT.finditer(clause):
                 previous = clause[start:current.start()]

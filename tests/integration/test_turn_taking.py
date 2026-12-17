@@ -92,6 +92,23 @@ def test_units_do_not_glue_ordinary_words():
     assert merge_segments(["我考了3", "个人"]) == "我考了3个人"
 
 
+def test_common_measure_words_still_merge():
+    # 2026-12-17 复核 S2：这些是常见数量表达，不能因为首字歧义被拆开。
+    assert merge_segments(["我买了3", "本书"]) == "我买了3本书"
+    assert merge_segments(["现在是3", "月份"]) == "现在是3月份"
+    assert merge_segments(["我上3", "年级"]) == "我上3年级"
+    assert merge_segments(["坐3", "号线"]) == "坐3号线"
+    assert merge_segments(["结婚3", "周年"]) == "结婚3周年"
+    assert merge_segments(["3", "分内就到"]) == "3分内就到"
+    assert merge_segments(["3", "份额"]) == "3份额"
+    assert merge_segments(["3", "页面"]) == "3页面"
+    assert merge_segments(["3", "楼层"]) == "3楼层"
+    assert merge_segments(["3", "位置"]) == "3位置"
+    assert merge_segments(["3", "把手"]) == "3把手"
+    assert merge_segments(["买3", "朵花"]) == "买3朵花"
+    assert merge_segments(["休3", "天假"]) == "休3天假"
+
+
 def test_chinese_numerals_merge_with_measure_words():
     assert merge_segments(["我买了三", "个人"]) == "我买了三个人"
     assert merge_segments(["我买了三", "斤苹果"]) == "我买了三斤苹果"

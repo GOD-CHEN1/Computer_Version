@@ -3,7 +3,7 @@
 ## 稳定版本
 
 - 稳定起点：`cbd716ac5924cb268ff9965523248318dfe4888e`（2026-12-15 的 `origin/main`）。
-- 当前开发分支：`feat/voice-supervision-20261216`，源码已提交（3417942）并推送为 PR #46（未合并）。
+- 当前开发分支：`feat/voice-supervision-20261216`，源码已提交并推送为 PR #46（未合并；最新 head 以 PR 为准）。
 - 实验室 8440 自 2026-12-16T12:24:32Z 起运行队列补丁（sha256 `22a9ddf0…`）；
   2026-12-17 只读核对线上文件与备份哈希，与记录一致（`04df5658…` 为备份）。
 - 生产入口未切换，模型、权重、参考音未替换。
@@ -14,7 +14,9 @@ PR #46 尚未合并，直接关闭 PR 即可让 `main` 不受影响。如果已�
 不要改写共享历史：
 
 ```powershell
-git revert 3417942
+git log --oneline origin/main..HEAD        # 先核对 PR 内的提交列表
+git revert --no-commit origin/main..HEAD   # 从新到旧回退整个 PR
+git commit -m "revert: 回退语音线 PR #46"
 ```
 
 恢复后重跑：
