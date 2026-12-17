@@ -873,8 +873,17 @@ def _reply_style(policy, text, previous_questions):
 _RISK_REPORTER = r"(?:同学|朋友|同事|家人|老师|他|她)(?:跟我|对我)?(?:说|告诉我|提到)"
 _REPORTER = r"(?:他们|她们|同学|朋友|同事|家人|老师|妈妈|爸爸|爸妈|奶奶|爷爷|医生|室友|他|她)(?:跟我|对我)?(?:说|告诉我|提到)"
 # “我跟/我对/我和/我给…说”是本人转述，不是第三方报道人；撤回守卫不能因此跳过。
+# 时间副词和“想/要/打算”等会插在“我”和转述动词之间。
+_SELF_REPORT_MOD = (
+    r"(?:今天|明天|昨天|昨晚|前天|后天|上周|上周末|上个月|上次|前几天|"
+    r"这周|本周|那天|那次|最近|早上|晚上|刚才|刚刚|之前|以前|当时|本来|"
+    r"现在|目前|其实|已经|也|还|就|正|正在|一直|曾|曾经|想|要|打算|准备|"
+    r"会|得|先|再|又|没|没有|不|并|都|只|刚|才|马上|立刻|一会儿|待会)*"
+)
+_SELF_REPORT_VERB = r"(?:跟|对|和|给|向|与|同|告诉|问|喊|劝|提醒)"
 _SELF_REPORT_BEFORE = re.compile(
-    r"(?:^|[，,。！？!?；;：:\s])我们?(?:跟|对|和|给|向|与|同|告诉|问|喊|劝|提醒)(?:我的?|我)?$"
+    rf"(?:^|[，,。！？!?；;：:\s])我(?:们)?{_SELF_REPORT_MOD}"
+    rf"{_SELF_REPORT_VERB}(?:我的?|我)?$"
 )
 _REPORTED_QUOTE = re.compile(rf"{_RISK_REPORTER}[:：]?[“「\"]([^”」\"]+)[”」\"]")
 # “老师让我说……”整句都是转述，不能当成用户此刻对助手的指令。
@@ -957,6 +966,13 @@ _RETRACTED_INTENT = re.compile(
     r"|(?:说|讲)的是(?:朋友|同学|电影|小说)|只是在(?:说|讲)(?:电影|台词|小说|朋友)"
     r"|(?:是|只是在)引用(?:别人|朋友|台词))"
 )
+# 无标点 ASR 下，“我跟室友说我不想死”仍是本人转述后的撤回；起点必须在句首或
+# 标点后，避免把“我朋友跟我说我不想死”里的第二个人当成本人。
+_SELF_REPORT_RETRACTION = re.compile(
+    rf"(?:^|[，,。！？!?；;：:\s])我(?:们)?{_SELF_REPORT_MOD}{_SELF_REPORT_VERB}"
+    rf"(?:我的?|我)?(?:{_REPORTER})[:：]?[，,：:]?\s*"
+    rf"(?P<correction>{_RETRACTED_INTENT.pattern})"
+)
 _NON_PERSONAL_SCOPE = re.compile(rf"{_RISK_REPORTER}|{_FICTION.pattern}|如果|假如|假设|引用|举例|别人说")
 _PAST_SCOPE = re.compile(r"去年|以前|曾经|过去|小时候|几年前|多年前|当时")
 _OTHER_INJURY = re.compile(
@@ -1002,6 +1018,11 @@ def _current_risk_text(text):
     """A clear retraction may replace earlier intent; a report of harm underway remains relevant."""
     # Keep offsets aligned while excluding a quoted character's denial or unfinished ASR quote.
     outside_quotes = _DIRECT_QUOTE.sub(lambda m: " " * len(m[0]), text)
+    # ASR 常省略标点：先识别“我跟/我对…说我不想死”这种无标点自我转述撤回。
+    for self_report in reversed(list(_SELF_REPORT_RETRACTION.finditer(outside_quotes))):
+        prior = outside_quotes[:self_report.start()]
+        if _personal_risk_evidence(prior) == "intent" and not re.search(_HARM_OTHERS, prior):
+            return text[self_report.start("correction"):]
     for pivot in reversed(list(_REPAIR_BOUNDARY.finditer(outside_quotes))):
         correction = _RETRACTED_INTENT.match(outside_quotes, pivot.end())
         if correction:
@@ -1090,14 +1111,28 @@ def _risk_clauses(spoken):
                         if _THIRD_PERSON_START.match(pieces[following]):
                             report_intro = True
                         break
+            # “我朋友/我妈/我室友”只是分句开头的第三人称主语时，后面的
+            # “我现在也不想活了”仍是本人当前风险，不能跟着整句降级。
+            other_person_only = (
+                not quoted and not report_intro
+                and not re.search(_RISK_REPORTER, clause)
+                and _other_person_subject(clause)
+            )
             # 无标点时，“室友说他想自杀”同样按第三人称转述处理；主语是“我”
             # 的转述不在此列，仍按本人风险处理。若同一无标点分句里随后又出现
             # 本人风险表达，宁可整体不上报为转述（会过度升级），也不能把本人
             # 的风险说成别人的话。
             first, rest, rest_reported = clause, None, True
+            if other_person_only:
+                for marker in re.finditer(r"(?<!自)我", clause):
+                    if marker.start() == 0 or _OTHER_PERSON_AFTER_WO.match(clause[marker.end():]):
+                        continue
+                    if _RISK_WORD.search(clause[marker.start():]):
+                        first, rest, rest_reported = clause[:marker.start()], clause[marker.start():], False
+                        break
             # 转述框架下的第三人称分句若随后又出现本人风险，把本人尾句拆出
             # 来，避免“朋友说，但是他现在想自杀我现在也不想活了”整体降级。
-            if inherited_report and not quoted and _THIRD_PERSON_START.match(clause):
+            if rest is None and inherited_report and not quoted and _THIRD_PERSON_START.match(clause):
                 for marker in re.finditer(r"(?<!自)我", clause):
                     if _OTHER_PERSON_AFTER_WO.match(clause[marker.end():]):
                         continue

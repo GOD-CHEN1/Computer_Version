@@ -126,7 +126,11 @@ def test_contextual_measure_words_merge_with_their_objects_or_predicates():
     assert merge_segments(["他藏了3", "把手枪"]) == "他藏了3把手枪"
     assert merge_segments(["他买了3", "把手术刀"]) == "他买了3把手术刀"
     assert merge_segments(["他拿了3", "把手电筒"]) == "他拿了3把手电筒"
+    assert merge_segments(["门上有3", "把手"]) == "门上有3把手"
     assert merge_segments(["这活要3", "天分两批干完"]) == "这活要3天分两批干完"
+    assert merge_segments(["这活要3", "天分3组干完"]) == "这活要3天分3组干完"
+    assert merge_segments(["这活要3", "天分三组干完"]) == "这活要3天分三组干完"
+    assert merge_segments(["这活要3", "天分头行动"]) == "这活要3天分头行动"
     assert merge_segments(["活动连续3", "天分享好礼"]) == "活动连续3天分享好礼"
     assert merge_segments(["这些物资3", "天分配完"]) == "这些物资3天分配完"
     # 对照：名词“把手/天分”仍要拆开。

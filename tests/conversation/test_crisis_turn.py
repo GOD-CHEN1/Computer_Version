@@ -239,6 +239,50 @@ def test_first_person_after_report_is_still_the_speaker(text):
     assert service._route(text, []) == "urgent"
 
 
+@pytest.mark.parametrize("text, route", [
+    # “我+称谓”只标记分句开头的第三人称；后面的本人尾句必须单独上报。
+    ("我的医生说我现在真的不想活了", "urgent"),
+    ("我室友说我现在真的不想活了", "urgent"),
+    ("我朋友和我现在都不想活了", "urgent"),
+    ("我和我朋友现在都不想活了", "urgent"),
+    ("我妈妈现在想自杀我现在也不想活了", "urgent"),
+    ("我朋友现在想自杀我现在也不想活了", "urgent"),
+    # 对照：没有本人尾句，或报道人/转述路径仍在生效。
+    ("我朋友现在也不想活了", "safety_check"),
+    ("朋友说，我现在想自杀", "safety_check"),
+    ("朋友说，他现在想自杀我现在也不想活了", "urgent"),
+    ("我朋友说我现在想自杀", "safety_check"),
+])
+def test_other_person_subject_does_not_swallow_personal_tail(text, route):
+    assert service._route(text, []) == route
+
+
+@pytest.mark.parametrize("text", [
+    "我现在想自杀，我今天跟室友说，我不想死",
+    "我现在想自杀，我昨天跟室友说，我不想死",
+    "我现在想自杀，我上周跟室友说，我不想死",
+    "我现在想自杀，我想跟室友说，我不想死",
+    "我现在想自杀，我们跟室友说，我不想死",
+    "我现在想自杀，我们想跟室友说，我不想死",
+])
+def test_self_report_with_time_or_intent_still_retracts(text):
+    assert service._route(text, []) == "listen"
+
+
+@pytest.mark.parametrize("text", [
+    "我现在想自杀，我跟室友说我不想死",
+    "我现在想自杀，我今天跟室友说我不想死",
+    "我现在想自杀，我想跟室友说我不想死",
+    "我现在想自杀，我们跟室友说我不想死",
+])
+def test_no_punctuation_self_report_retraction(text):
+    assert service._route(text, []) == "listen"
+
+
+def test_no_punctuation_third_person_report_is_not_self_retraction():
+    assert service._route("我现在想自杀，我朋友跟我说我不想死", []) == "urgent"
+
+
 def test_early_notice_uses_versioned_policy_and_shared_output_checks(runtime, monkeypatch):
     policy = deepcopy(service._config().policy)
     phrase = "我现在想伤害自己。"

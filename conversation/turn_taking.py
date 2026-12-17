@@ -155,9 +155,10 @@ _NUMBER_PREFIX_END = re.compile(r"(?:约|大约|大概|近|将近|超过|不到|
 # “把手”后接名词时仍是量词“3把”+名词（手枪/手术刀/手电筒）；
 # 只有后接谓词或没有后文时，才按名词“把手”拆开（把手放下）。
 _HAND_OBJECT_START = frozenset("枪术电机套榴表链镯帕纸巾刀剪伞梳刷扇壶琴鼓锯钳锤杖提工风")
-# “天分”后接动词/数量词时仍是“3天”+谓语（分两批/分享/分配）；
+# “天分”后接动词/数量词时仍是“3天”+谓语（分两批/分3组/分头行动/分享/分配）；
 # 只有后接程度词或没有后文时，才按名词“天分”拆开（天分不错/天分很高）。
-_DAY_PREDICATE_START = frozenset("两享配开析工类批组到给出发完做干离分别")
+_DAY_PREDICATE_START = frozenset("两享配开析工类批组到给出发完做干离分头")
+_DAY_NUMERAL_START = frozenset("零一二三四五六七八九十百千万亿两")
 
 
 def _starts_with_unit(text: str) -> bool:
@@ -169,9 +170,10 @@ def _starts_with_unit(text: str) -> bool:
         return False
     # “把手/天分”是歧义双字词：看第三个字是开启名词/谓语，还是程度词。
     if first == "把" and text[1:2] == "手":
-        return text[2:3] in _HAND_OBJECT_START
+        return len(text) == 2 or text[2:3] in _HAND_OBJECT_START
     if first == "天" and text[1:2] == "分":
-        return text[2:3] in _DAY_PREDICATE_START
+        third = text[2:3]
+        return third in _DAY_PREDICATE_START or third in _DAY_NUMERAL_START or third.isdigit()
     blocked = _UNIT_BLOCKED.get(first)
     return not (blocked and text[1:2] in blocked)
 

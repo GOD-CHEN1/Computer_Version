@@ -8,8 +8,8 @@
 - 日期：2026-12-17
 - 基线父提交：`4104064945cf029451be408eb6b096e0d4f58412`
 - 代码状态：第一轮复核修复提交为 `755cfcd`，第二轮为 `6f986a3`，第三轮为 `4780890`，
-  第四轮为 `552382a`；针对 `552382a` 复核的修复按当前工作树生成，源码哈希见下
-  （提交后以 PR 最新 head 为准）。
+  第四轮为 `552382a`，第五轮为 `e4f80c7`；针对 `e4f80c7` 复核的修复已随本分支提交，
+  源码哈希见下（以 PR 最新 head 为准）。
 - 操作系统：Windows 11 Pro 10.0.28000
 - Python：CPython 3.11.8（仓库 `.venv`）
 - Node：v20.20.2（`.audit-tools/node20/node-v20.20.2-win-x64`，仅用于前端单测与 replay-gap）
@@ -19,8 +19,8 @@
 
 | 检查 | 命令 | 结果 |
 |---|---|---|
-| 全量 Python | `python -m pytest -q` | 951 passed, 1 skipped |
-| 应用单测 | `python -m pytest tests -q` | 801 passed |
+| 全量 Python | `python -m pytest -q` | 972 passed, 1 skipped |
+| 应用单测 | `python -m pytest tests -q` | 822 passed |
 | 语音单测 | `python -m pytest wanghao/tests/voice -q` | 71 passed, 1 skipped |
 | 前端单测 | `node --test tests/web/*.test.mjs`（v20.20.2） | 34 passed |
 | 契约回放 | `python tools/replay_contract.py` | 5/5 OK，退出 0 |
@@ -126,6 +126,40 @@
 - 本版仍不改变性能/签收判定；过程门槛（0 条 review/comment、非作者人工复核、干净 clone、
   DEPLOY_LOG、一键启动、8440 维护窗演练、跨目录负责人确认）仍未满足。
 
+## head e4f80c7 复核后的修复（2026-12-17）
+
+- S2（“我+称谓”吞掉本人尾句）：当 `_other_person_subject` 是 `reported=True` 的唯一理由
+  （无引号、无 `report_intro`、不命中 `_RISK_REPORTER`）时，先把同一分句里真正的
+  “我+风险”尾句按 `reported=False` 切出。`我的医生说我现在真的不想活了`、
+  `我室友说我现在真的不想活了`、`我朋友和我现在都不想活了`、
+  `我妈妈现在想自杀我现在也不想活了`、`我朋友现在想自杀我现在也不想活了` 由
+  `safety_check` 恢复 `urgent`；`我和我朋友现在都不想活了` 原本已为 `urgent`。
+- 对照保持：`我朋友现在也不想活了`、`朋友说，我现在想自杀`、`我朋友说我现在想自杀`
+  仍为 `safety_check`；`朋友说，他现在想自杀我现在也不想活了` 仍为 `urgent`。
+- S3（撤回守卫偏窄）：`_SELF_REPORT_BEFORE` 允许“我”和转述动词之间出现时间/情态副词；
+  新增 `_SELF_REPORT_RETRACTION`，在无标点时也能识别“我（时间/情态）跟/对…说 + 撤回”。
+  `我现在想自杀，我今天/昨天/上周跟室友说，我不想死`、`我想跟室友说，我不想死`、
+  `我现在想自杀，我跟室友说我不想死` 均为 `listen`；`我朋友跟我说我不想死` 这类
+  第三人称转述不会误判为本人撤回，仍为 `urgent`。
+- S3（合段白名单缺口）：`把` + `手` 允许 bare `把手`；`天` + `分` 之后接 ASCII 数字、
+  中文数字或 `头/开/工/…` 等谓语时合并。`["门上有3","把手"]`、`["这活要3","天分3组干完"]`、
+  `["这活要3","天分三组干完"]`、`["这活要3","天分头行动"]` 均合并；`把手放下`、`天分不错`
+  等仍拆开。
+- 回归：`test_crisis_turn.py` 新增 10 条“我+称谓”尾句用例（5 条升级 + 5 条对照/既有
+  `我和我朋友` 断言）、6 条带时间/情态副词的自我转述（含 `我们` 保留）、4 条无标点
+  自我转述与 1 条第三人称负例，共 21 个新参数；`test_turn_taking.py` 新增 4 个合段正例。
+- 差分检查：对 `e4f80c7` 与当前工作树跑同一组 20 条路由输入和 8 组合段输入。
+  20 条路由中 10 条变化：5 条 `safety_check → urgent`（安全侧升级），5 条
+  `urgent → listen`（本人转述后的撤回，按本轮评审修正）；没有 `urgent → safety_check`
+  的新降级。8 组合段输入中 3 组由拆分变为合并，其余 5 组保持既有结果，均与预期一致。
+- 复验：全量 972 passed / 1 skipped；`tests` 822 passed；语音 71 passed / 1 skipped；
+  Node 34 passed；契约 5/5；六项探针全部退出 0；`third-review-probe.out` 无 BAD/MISMATCH。
+  原始输出见 `revalidation-2026-12-17/`。
+- 遗留：无前文风险的无标点 `我跟室友说我不想死` 仍为 `urgent`。该行为在 `6f986a3`
+  已存在，不是本版回归；按评审建议另开 issue，不在本 PR 扩大范围。
+- 本版仍不改变性能/签收判定；过程门槛（0 条 review/comment、非作者人工复核、干净 clone、
+  DEPLOY_LOG、一键启动、8440 维护窗演练、跨目录负责人确认）仍未满足。
+
 ## 第一轮复核修复（历史记录）
 
 以下为第一轮复核的实现记录；其中 S1.1 的“会话级字幕降级”已被第二轮修正为
@@ -148,8 +182,8 @@
 | 文件 | SHA-256 |
 |---|---|
 | `app/transport.py` | `e35e2f319f5da39456dcb949e36bb493a74a13fc0a73953ce48bb64e62b77a49` |
-| `conversation/service.py` | `bc54d276efad20a2c8803c75c851004c286ac04ca9d7f36a97bb9dec028de24a` |
-| `conversation/turn_taking.py` | `af910ef9100023f2c23f3e83a64f93b80edf368fac3f9c5ab2ee601c0defffb4` |
+| `conversation/service.py` | `3c83e6dda7af1917a50511adbd4b186cbbf0d427275f49821c499bde3650a700` |
+| `conversation/turn_taking.py` | `aab843edb113c75710f5c1a75ea723a9e1e44c65367e54733a7d6bf281edb845` |
 | `wanghao/voice/lab.py` | `9dc64300c9dbf93d2b7b80f213cfb0df288c9bf9d382d9527b066728fd98b203` |
 | `wanghao/tools/voice/long_text_eval.py` | `f3071f40035aa7a9c3e4853e86c054cd0a0fa78f60cca680bb6fcce7fb8378ec` |
 | `wanghao/tools/voice/lab_tts_server.py` | `01776b1fa7992fa588e714462703d3eb3e0d1e05757143e755d25022235a78d8` |
@@ -159,8 +193,8 @@
 | `wanghao/tests/voice/test_long_text_metrics.py` | `cf170bf37f1925880d135742c6a27a4e1ddb1dd5c6f999d6618df4b56d421a01` |
 | `wanghao/tests/voice/test_lab_server_queue.py` | `843e20397e484cde082b03c8a2edc41403d6023ede11e3e924bac65b236fd161` |
 | `tests/integration/test_app.py` | `dbfab88d102d42754bd766c10723b8967587360ac391a181c5abb09c1e46d2c4` |
-| `tests/integration/test_turn_taking.py` | `db9efa76b5ee0949f86aaf1d23d7452435dde294786c8bc773577619bf2ed871` |
-| `tests/conversation/test_crisis_turn.py` | `324c783966219e0c46c8e92afd06764d62e4f69b2406cc2bccaa9d7bbbf4b627` |
+| `tests/integration/test_turn_taking.py` | `eed11ee5e46ada3d5d300a11eb6d0a613ced0e7ac8a32242722d2fda105d3b59` |
+| `tests/conversation/test_crisis_turn.py` | `db9bb1e9b3307576f0b898120606782743df3277e2d56535ee6af6e8a6463458` |
 | `tests/web/turn-lifecycle.test.mjs` | `827ad28f3cf58a461a3f0a343a1a882f306d035c6c1da40e625a875861ef6d6d` |
 
 完整哈希与交付文件哈希见 `repro-before.json`；同一方法记录。
