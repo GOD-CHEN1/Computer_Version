@@ -114,7 +114,8 @@ python3 -m wanghao.voice.live_server --asr fixture
 - **服务端源码**：`wanghao/tools/voice/lab_tts_server.py`，包含队列/取消实现
   （`POST /tts/{task_id}/cancel`、响应头 `X-Task-ID`、单 worker 串行推理）。实验室
   8440 部署的是同源队列文件 `lab_tts_server_queue.py`，其参考音仍为 B_cat3/13_cat3，
-  与定稿的 B_cat4/13_cat2 不一致，重新部署前需语音线确认。启动：
+  与定稿的 B_cat4/13_cat2 不一致。2026-12-17 语音线确认重新部署以 B_cat4/13_cat2
+  为准；线上尚未重启，需维护窗口。启动：
 
   ```sh
   cd /mnt/data1/home/wh/psyche/index-tts
