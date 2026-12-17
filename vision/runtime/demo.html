@@ -751,7 +751,7 @@
                 }
               }
               // 打开摄像头期间持续记录，关闭后用于生成基线报告
-              if (sessionStates) sessionStates.push({ ...state, quality: stream ? "good" : "unavailable" });
+              if (sessionStates) sessionStates.push({ ...state, quality: state.quality ?? (stream ? "good" : "unavailable") });
               for (const listener of stateListeners) listener(state);
               // 12 Hz 的过程量：现场就能看到“动作 → 效价/强度”，但**不显示分数给用户**
               // （演示版这里是给答辩用的证据面板；麻瓜版不会渲染这些数字）
