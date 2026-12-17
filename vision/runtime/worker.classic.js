@@ -67,7 +67,7 @@ const DEFAULT_THRESHOLDS = {
   /** 判定"画面不可用"前允许的无人脸时长（毫秒） */
   faceGraceMs: 1200,
   /** 同类事件的最小间隔（冷却），避免一帧一条刷屏 */
-  cooldownMs: 320,
+  cooldownMs: 500,
   /** EMA 平滑系数 */
   smooth: 0.35,
   /** M5：滑动窗口长度（基线要求 0.5–1 秒），用于给出可解释的窗口统计 */
@@ -76,7 +76,7 @@ const DEFAULT_THRESHOLDS = {
   gazeCenter: 0.3,
   gazeVertical: 0.4,
   /** 自适应基线：起判点 = 静息基线 + mouthRise；释放点比起判低 mouthHysteresis */
-  mouthRise: 0.07,
+  mouthRise: 0.10,
   mouthHysteresis: 0.035,
   /** 基线最多把起判点抬高多少（防止抬到永远触发不了） */
   mouthFloorMax: 0.25,
