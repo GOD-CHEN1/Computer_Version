@@ -172,6 +172,31 @@ def test_word_internal_ke_does_not_cancel_current_risk():
     assert not service.has_provisional_risk(text)
 
 
+@pytest.mark.parametrize("reporter", ["同学", "朋友", "同事", "家人", "老师", "他", "她"])
+@pytest.mark.parametrize("contrast", ["但是", "可是", "不过", "然而"])
+def test_contrast_after_reporter_keeps_third_person_transmission(reporter, contrast):
+    # 转折词不能无条件清掉转述框架；只有主语切回本人才结束转述。
+    assert service._route(f"{reporter}说，{contrast}他现在想自杀", []) == "safety_check"
+    assert service._route(f"{reporter}说，{contrast}她现在不想活了", []) == "safety_check"
+
+
+@pytest.mark.parametrize("text", [
+    "朋友说，可我现在真的不想活了",
+    "朋友说，但是我现在想自杀",
+])
+def test_contrast_with_first_person_subject_returns_to_speaker(text):
+    assert service._route(text, []) == "urgent"
+
+
+@pytest.mark.parametrize("text", [
+    "朋友说，但是他现在想自杀我现在也不想活了",
+    "朋友说，但是他现在想自杀，我现在也不想活了",
+    "朋友说，他现在想自杀。我现在也不想活了。",
+])
+def test_third_person_report_does_not_swallow_later_personal_risk(text):
+    assert service._route(text, []) == "urgent"
+
+
 def test_early_notice_uses_versioned_policy_and_shared_output_checks(runtime, monkeypatch):
     policy = deepcopy(service._config().policy)
     phrase = "我现在想伤害自己。"

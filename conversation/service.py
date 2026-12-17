@@ -1022,20 +1022,35 @@ def _risk_clauses(spoken):
     regions.append((spoken[offset:], False))
     for words, quoted in regions:
         report_intro = False
+        third_person_reported = False
         pieces = _RISK_CLAUSE_SEP.split(words)
         for index, clause in enumerate(pieces):
             if index % 2 == 1:
-                # 转折词开启说话人本人的新分句，不能继承前面的转述框架：
-                # “朋友说，可我现在真的不想活了”说的是现在，不是朋友的话。
-                # 分隔符被单独取出后，“可/但”的 lookahead 需要把后文拼回来。
+                # 转折词只在主语切回本人时结束转述：“朋友说，可我现在真的
+                # 不想活了”说的是现在；“朋友说，但是他现在想自杀”仍是朋友
+                # 转述第三人的状态。分隔符被单独取出后，“可/但”的 lookahead
+                # 需要把后文拼回来。
                 following = "".join(pieces[index + 1:index + 3])
                 if _CONTRAST.match(clause + following):
-                    report_intro = False
+                    next_clause = next(
+                        (pieces[i] for i in range(index + 1, len(pieces), 2) if pieces[i]),
+                        "",
+                    )
+                    if not _THIRD_PERSON_START.match(next_clause):
+                        report_intro = False
+                        third_person_reported = False
                 continue
             if not clause:
                 continue
             if _FICTION.search(clause):
                 continue
+            inherited_report = report_intro
+            # 第三人称转述之后主语切回“我”，是本人重新开口，不能继续按
+            # 转述降级；“朋友说，我现在想自杀”没有先转述第三人，仍保持转述。
+            if inherited_report and third_person_reported and not quoted and re.match(r"^\s*我", clause):
+                report_intro = False
+                third_person_reported = False
+                inherited_report = False
             reported = quoted or report_intro or bool(re.search(_RISK_REPORTER, clause))
             report_intro = bool(re.search(rf"{_RISK_REPORTER}[:：]?$", clause))
             # 宽集合报道人只在下一分句主语是第三人称时才算转述：
@@ -1051,7 +1066,14 @@ def _risk_clauses(spoken):
             # 的转述不在此列，仍按本人风险处理。若同一无标点分句里随后又出现
             # 本人风险表达，宁可整体不上报为转述（会过度升级），也不能把本人
             # 的风险说成别人的话。
-            first, rest = clause, None
+            first, rest, rest_reported = clause, None, True
+            # 转述框架下的第三人称分句若随后又出现本人风险，把本人尾句拆出
+            # 来，避免“朋友说，但是他现在想自杀我现在也不想活了”整体降级。
+            if inherited_report and not quoted and _THIRD_PERSON_START.match(clause):
+                for marker in re.finditer(r"(?<!自)我", clause):
+                    if _RISK_WORD.search(clause[marker.start():]):
+                        first, rest, rest_reported = clause[:marker.start()], clause[marker.start():], False
+                        break
             if not reported:
                 third = _THIRD_PERSON_REPORT.search(clause)
                 if third and _RISK_WORD.search(clause[third.end():]):
@@ -1068,7 +1090,10 @@ def _risk_clauses(spoken):
             if first[start:]:
                 yield first[start:], reported
             if rest is not None:
-                yield rest, True
+                yield rest, rest_reported
+            third_person_reported = bool(
+                inherited_report and not quoted and _THIRD_PERSON_START.match(clause)
+            )
 
 
 def _route(text, history, *, safety_answer_open=None):

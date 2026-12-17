@@ -116,3 +116,13 @@
 - 复验：`pytest -q` 901 passed / 1 skipped；`pytest tests` 751 passed；语音 71 passed /
   1 skipped；Node 34 passed；契约 5/5；六项离线回归均退出 0。
   证据见 `revalidation-2026-12-17.md` 与 `revalidation-2026-12-17/`。
+
+## head 4780890 复核后的修复（2026-12-17）
+
+- S2 回归：转折分支不再无条件清空转述框架，只有下一个非空分句不是“他/她/他们/她们”
+  开头时才结束转述；“朋友说，但是他现在想自杀”等 56 组为 `safety_check`，
+  “朋友说，可我现在真的不想活了”等第一人称转折仍为 `urgent`。
+- 混合分句：第三人称转述后切回“我”的本人风险保持 `urgent`，不被“朋友说……”吞掉。
+- 复验：`pytest -q` 934 passed / 1 skipped；`pytest tests` 784 passed；语音 71 passed /
+  1 skipped；Node 34 passed；契约 5/5；六项离线回归均退出 0。
+  证据见 `revalidation-2026-12-17.md` 与 `revalidation-2026-12-17/`。

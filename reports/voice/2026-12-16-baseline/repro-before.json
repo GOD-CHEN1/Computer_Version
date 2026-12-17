@@ -224,10 +224,10 @@
   "after": {
     "revalidated_at": "2026-12-17",
     "revalidation_file": "revalidation-2026-12-17.md",
-    "note": "after 块为 2026-12-17 复核三复验；source/evidence 哈希按 LF 规范化内容记录（git cat-file blob <commit>:<path> | sha256sum 可复算）；unit_tests_frozen_2026_12_16 保留旧计数，避免与当前结果混用",
+    "note": "after 块为 2026-12-17 head 4780890 复核后的复验；source/evidence 哈希按 LF 规范化内容记录（git cat-file blob <commit>:<path> | sha256sum 可复算）；unit_tests_frozen_2026_12_16 保留旧计数，避免与当前结果混用",
     "source_sha256": {
       "app/transport.py": "e35e2f319f5da39456dcb949e36bb493a74a13fc0a73953ce48bb64e62b77a49",
-      "conversation/service.py": "5946588193ca8378f561fe0113e949bee96d86667fe0c2013ba9eb97e60e4a3e",
+      "conversation/service.py": "26668b4bd8562561fd0ced92ed5ca81044f3619578feeb752da46e9cde090e88",
       "conversation/turn_taking.py": "ca890364354a1e8e2d21fbbad404d8a2f9fd4911fdc317faced2d39049dd8fe3",
       "wanghao/voice/lab.py": "9dc64300c9dbf93d2b7b80f213cfb0df288c9bf9d382d9527b066728fd98b203",
       "wanghao/tools/voice/long_text_eval.py": "f3071f40035aa7a9c3e4853e86c054cd0a0fa78f60cca680bb6fcce7fb8378ec",
@@ -239,7 +239,7 @@
       "web/avatar-preview/replay.mjs": "93c34443485fff54797b694bf7215b46fd44702cb6d5b8e0a67b2facf2908bbc",
       "tests/integration/test_app.py": "dbfab88d102d42754bd766c10723b8967587360ac391a181c5abb09c1e46d2c4",
       "tests/integration/test_turn_taking.py": "d8883c040f7d3c89d1c1c13b764ea1e5ad41d1d61c02d32ab7c919507d547878",
-      "tests/conversation/test_crisis_turn.py": "94df196c35d1f0497a69c273bc063607653faa031f95614dee8ef4333a53a932",
+      "tests/conversation/test_crisis_turn.py": "fe4232b0fe7a719758a95565b85c993f60c238395994f861cd9ba91e9dfeca31",
       "tests/web/turn-lifecycle.test.mjs": "827ad28f3cf58a461a3f0a343a1a882f306d035c6c1da40e625a875861ef6d6d"
     },
     "check-turn": {
@@ -336,8 +336,8 @@
     },
     "unit_tests_revalidation_2026_12_17": {
       "evidence_dir": "revalidation-2026-12-17/",
-      "full": "901 passed, 1 skipped",
-      "app": "751 passed",
+      "full": "934 passed, 1 skipped",
+      "app": "784 passed",
       "voice": "71 passed, 1 skipped",
       "node": {
         "tests": 34,
@@ -686,11 +686,11 @@
     },
     "source_sha256_method": "SHA-256 of LF-normalized content; reproducible in a clean LF clone with `git cat-file blob <commit>:<path> | sha256sum`. Frozen 2026-12-16 blocks keep raw worktree bytes.",
     "third_review_probe": {
-      "command": "inline python -I probe over conversation.service._route and merge_segments; output in revalidation-2026-12-17/third-review-probe.out",
+      "command": "inline python -I probe over conversation.service._route and merge_segments (含 7×4 转折矩阵); output in revalidation-2026-12-17/third-review-probe.out",
       "evidence": {
         "file": "revalidation-2026-12-17/third-review-probe.out",
-        "sha256": "9b12020eade82143b1f9494da70e0c513d70ef09607c3b9b8b401999e7af3a0b",
-        "sha256_method": "LF-normalized content (raw worktree copy 07e1ea42c0…)."
+        "sha256": "f849d24490b344076f93c607e00e50dafee7aecc4082dc67b5040b8f504769a5",
+        "sha256_method": "LF-normalized content (raw worktree copy 12ab14488a…)."
       }
     }
   },
@@ -780,7 +780,7 @@
     },
     "decision.md": {
       "file": "decision.md",
-      "sha256": "0752bbb0dfe0c9d77ab6d20893393bf003459ead71d06e6a44afd21b014a62dc",
+      "sha256": "bee90b3db8fc1f457a1be1dc50cfe67288c34b883e6d2424a2fb8efb88128d4b",
       "sha256_method": "LF-normalized content (git cat-file blob HEAD:<path> | sha256sum)"
     },
     "latency.csv": {
