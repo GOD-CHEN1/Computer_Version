@@ -164,3 +164,18 @@ node vision/tools/replay_metrics.mjs --input vision/recordings/synthetic-10min.j
 - 数据：`members/wangjie/evidence/scene-1..6*.json`（只含摘要）；
 - 分析：`members/wangjie/evidence/2026-12-11-six-scenes.md`；
 - 复跑：`vision/docs/camera-acceptance-2026-12-11.md`。
+
+## 8. 12-15 整改状态（2026-12-17）
+
+| 整改项 | 状态 | 证据 |
+| --- | --- | --- |
+| §03 线程/校准/失效（四态、五段、心跳、作废在途） | ✅ | 单测 + `vision-state-12s.md` §6 |
+| §04 评测反例（占位点/归一/结束延迟/最差 2s/未测） | ✅ | `table5-eval`、`replay-events.md` §3.1 |
+| §05 时序接线（`emotionTemporal`） | ✅ | `integration.md` 时序模块一节 |
+| §06 讲话策略/扩类过滤/冲突降置信 | ✅ | `speech-policy`、`labels-and-affect` 测试 |
+| §06 v2 224 维适配器 | 接口已冻结，**待郭子毅片段包** | `segment-adapter.js` + `integration.md` |
+| §11 三条件回放 | ✅ | `replay_conditions.mjs`、`replay-events.md` §7 |
+| §18 干净 clone/四态 | 部分：clone+服务+测试 ✅；摄像头“已就绪”未测 | `logs/2026-12-16-...` |
+| §09 文献记录 | ✅（2 篇可核来源；三组对照未测） | `members/wangjie/research/2026-12-16-...` |
+| §07 消融/24 段真人试点 | ⬜ 需真人素材与双人标注 | 未测，不补造 |
+| 配对四列互斥 | 陈尧武主责；王杰待验对照 | — |

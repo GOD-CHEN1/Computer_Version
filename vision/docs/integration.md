@@ -270,3 +270,21 @@ startVision({ emotionSpeechPolicy: "off" | "mask" | "downweight" })：
 
 只调整**送进分类器**的口部输入；mouth.active 与 mouth_motion 事件仍用原始值，
 续说判断不受影响。主线程与 Worker 都透传该参数。
+
+## v2 片段适配器（接口已冻结，待郭子毅的包）
+
+§06 改动四要求 v2 接收 **224 维片段统计**、输出四个头。仓库当前没有正式片段包，
+所以只冻结接口，不冒充接通：
+
+```js
+import { buildSegmentVector, segmentTensorShape } from "./segment-adapter.js";
+
+const spec = { featureOrder: manifest.feature_order, statsOrder: ["mean", "std", "max", "delta"] };
+const vector = buildSegmentVector(statsByChannel, spec); // Float32Array(224)
+// 输入形状 [1, 224]；缺通道/非有限值直接抛错，不补零
+```
+
+- 56 通道 × 4 统计量 = 224；通道顺序与统计量顺序必须由 manifest 显式给出；
+- `SEGMENT_SPEC_VERSION = "v2-224"`，字段顺序变化必须升版本；
+- 现有 `createOnnxClassifier` 是单图/测试替身，**不能**只换文件名当成 v2 接通；
+  郭子毅的片段包到位后，再在适配器上接 session 与四个输出头。
