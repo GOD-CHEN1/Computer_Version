@@ -103,15 +103,30 @@ def test_special_and_passive_subject():
     assert lab.line_emotion("老师把我逗得哈哈大笑。", "neutral")[0] == "happy"
     body = json.loads(lab._request("我被老师逗得哈哈大笑。", "neutral", "B", "", 1.0).data)
     assert body["emo_audio"] == lab.LAUGH_EMO_AUDIO
+    # “老师被我……”笑的是老师，不是说话人。
+    assert lab.line_emotion("老师被我逗得哈哈大笑。", "neutral")[0] != "happy"
+    body = json.loads(lab._request("老师被我逗得哈哈大笑。", "neutral", "B", "", 1.0).data)
+    assert "emo_audio" not in body
+    # 句首的“别”是否定；窗口截断后的空邻字不能把它当成“特别/别人”的词内字。
+    for text in ("别高兴得太早。", "别太高兴了。", "别开心。", "别哈哈了，说正经的。"):
+        assert lab.line_emotion(text, "neutral")[0] != "happy", text
+    body = json.loads(lab._request("别哈哈了，说正经的。", "neutral", "B", "", 1.0).data)
+    assert "emo_audio" not in body
 
 
 def test_reported_requests_and_media_are_not_speaker_emotion():
-    # “老师让我说开心的事”是转述请求；电视/听说里的笑声也不是说话人此刻的情绪。
-    assert lab.line_emotion("老师让我说开心的事。", "neutral")[0] != "happy"
-    assert lab.line_emotion("听说有人在笑哈哈。", "neutral")[0] != "happy"
-    assert lab.line_emotion("电视里有人在笑哈哈。", "neutral")[0] != "happy"
-    body = json.loads(lab._request("电视里有人在笑哈哈。", "neutral", "B", "", 1.0).data)
-    assert "emo_audio" not in body
+    # “老师/朋友让我说开心的事”是转述请求；电视/听说里的笑声也不是说话人此刻的情绪。
+    for text in ("老师让我说开心的事。", "我朋友让我说开心的事。",
+                 "听说有人在笑哈哈。", "听说你哈哈大笑。",
+                 "听说隔壁在笑哈哈。", "有人说我哈哈大笑。",
+                 "电视里有人在笑哈哈。"):
+        assert lab.line_emotion(text, "neutral")[0] != "happy", text
+        body = json.loads(lab._request(text, "neutral", "B", "", 1.0).data)
+        assert "emo_audio" not in body, text
+    # 媒体词不是笑声来源时，说话人仍是情绪主体。
+    for text in ("看电影很开心。", "看节目很开心。",
+                 "听广播特别高兴。", "我刷视频特别开心。"):
+        assert lab.line_emotion(text, "neutral")[0] == "happy", text
     # 既有口径不变。
     assert lab.line_emotion("他说你哈哈大笑。", "neutral")[0] != "happy"
     assert lab.line_emotion("他说的话让你这么开心。", "neutral")[0] == "happy"

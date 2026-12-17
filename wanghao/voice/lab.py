@@ -129,19 +129,26 @@ _CLAUSE_BREAKS = frozenset("，,。！？!?;；：:")
 _CONTRAST_BREAK = re.compile(r"但|却|不过|可是|然而")
 _NEGATION_WINDOW = 8
 _SUBJECTS = re.compile(
-    r"我|我们|咱们|你|您|你们|他|她|他们|她们|别人|对方|人家|有人|"
+    r"我|我们|咱们|你|您|你们|他|她|他们|她们|别人|对方|人家|有人|隔壁|"
     r"老师|同学|朋友|家人|同事|室友|妈妈|爸爸|家长|孩子|儿子|女儿"
 )
 # “他说你哈哈大笑”里最后一个主语是“你”，但整句是转述，不是说话人
 # 自己在笑；主语前出现第三人称 + 言说动词时按他人转述处理。
+# “听说/据说”没有明示主语，同样属于转述来源。
 _REPORTED_SPEECH = re.compile(
-    r"(?:他|她|他们|她们|别人|对方|人家|老师|同学|朋友|家人|同事|室友|妈妈|爸爸|家长)"
+    r"(?:他|她|他们|她们|别人|对方|人家|有人|隔壁|老师|同学|朋友|家人|同事|室友|妈妈|爸爸|家长)"
     r"(?:说|告诉|讲|问|提到)"
+    r"|(?:听说|据说|听人说|听别人说)"
 )
-# 电视/广播/节目里的笑声不是说话人此刻的情绪。
-_MEDIA = re.compile(r"电视|广播|节目|电影|视频|录音|收音机|手机里|网上|新闻|小说里|书里|剧里")
+# 媒体里的笑声不是说话人此刻的情绪；只有媒体明确作为笑声来源时才判他人。
+# “看电影很开心”“听广播特别高兴”仍以说话人为主体。
+_MEDIA_SOURCE = re.compile(
+    r"(?:电视|广播|节目|电影|视频|录音|收音机|手机里|网上|新闻|小说里|书里|剧里)"
+    r"(?:里|中|上)?[^，,。！？!?；;]{0,8}"
+    r"(?:有人|大家|观众|主持|演员|别人|传来|传出|在放|在播|在笑|的笑声|笑声)"
+)
 _THIRD_PERSON = frozenset({
-    "他", "她", "他们", "她们", "别人", "对方", "人家", "有人",
+    "他", "她", "他们", "她们", "别人", "对方", "人家", "有人", "隔壁",
     "老师", "同学", "朋友", "家人", "同事", "室友",
     "妈妈", "爸爸", "家长", "孩子", "儿子", "女儿",
 })
@@ -183,7 +190,9 @@ def _negation_is_word_internal(text: str, index: int) -> bool:
         return False
     previous = text[index - 1] if index else ""
     following = text[index + 1] if index + 1 < len(text) else ""
-    return previous in "特告区类性级个分差派离" or following in "人的致"
+    # 空字符串对任何字符串都是子串；窗口在句首截断时不能因此把“别”判成词内。
+    return bool(previous and previous in "特告区类性级个分差派离") or bool(
+        following and following in "人的致")
 
 
 def _negated(text: str, start: int) -> bool:
@@ -223,7 +232,8 @@ def _other_subject(text: str, start: int) -> bool:
     # “老师让我说开心的事”是转述请求，不是说话人此刻开心；“他说的话让你
     # 这么开心”里情绪主体仍是“你”，保留原来的因果分支。
     if subjects and re.search(r"让|使|令", window):
-        if (subjects[0].group() in _THIRD_PERSON
+        # “我朋友让我说开心的事”里第三个主语才是转述人，不能只看第一个。
+        if (any(subject.group() in _THIRD_PERSON for subject in subjects)
                 and re.search(r"(?:让|使|令)(?:我|我们)(?:说|讲|问|告诉|提|聊|写|读|念)",
                               window)):
             return True
@@ -231,10 +241,16 @@ def _other_subject(text: str, start: int) -> bool:
     # 先认转述：“他说我被老师逗得哈哈大笑”仍是转述，不是说话人自己的情绪。
     if _REPORTED_SPEECH.search(window):
         return True
+    # “老师被我逗得……”：笑的人是老师；“老师把我逗得……”仍是说话人在笑。
+    if re.search(
+            r"(?:他|她|他们|她们|别人|对方|人家|有人|隔壁|老师|同学|朋友|家人|同事|"
+            r"室友|妈妈|爸爸|家长|孩子|儿子|女儿)(?:被|让|给)(?:我|我们)",
+            window):
+        return True
     # 被动句：“我被老师逗得哈哈大笑”里情绪主体是“我”，不是老师。
     if re.search(r"(?:我|我们)被", window):
         return False
-    if _MEDIA.search(window):
+    if _MEDIA_SOURCE.search(window):
         return True
     if subjects and subjects[-1].group() in _THIRD_PERSON:
         return True

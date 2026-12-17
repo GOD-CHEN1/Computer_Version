@@ -34,6 +34,10 @@ def test_hold_extends_only_unfinished_contrast_or_bare_personal_intent(text, hol
     ("朋友说“我现在想自杀，但是", False),
     ("电影台词是“我现在想自杀”，但我现在真的想伤害自己。", True),
     ("我现在想自杀，但是我没有这个打算。", False),
+    ("我现在想自杀，室友认可我不想死", True),
+    ("我现在想自杀，室友许可我不想死", True),
+    ("同学说我想多了可现在我真的不想活了", True),
+    ("我现在想自杀，可我不想死", False),
     ("我现在想伤害自己，但是我不是真的想死。", False),
     ("我现在想死磕这道题。", False),
     ("我现在想伤害自己，但是我还没有行动。", True),
@@ -101,6 +105,11 @@ def runtime():
     ("室友说我没事可我现在真的不想活了", "urgent"),
     ("妈妈说我没事可我现在真的不想活了", "urgent"),
     ("医生说我现在真的不想活了", "urgent"),
+    # “认可/许可”里的“可”是词内字，不是转折；真正带标点的“可我不想死”
+    # 仍是本人撤回（见下方独立测试）。
+    ("我现在想自杀，室友认可我不想死", "urgent"),
+    ("我现在想自杀，室友许可我不想死", "urgent"),
+    ("同学说我想多了可现在我真的不想活了", "urgent"),
     ("他只是读了“我现在想自杀”。", None),
     ("我现在想自杀，但我不是真的想死，不过我现在有时想伤害自己。", "urgent"),
     ("我现在想伤害自己。不，不是我，我只是在说电影。", None),
@@ -125,6 +134,13 @@ def test_priority_reply_uses_existing_policy_without_any_provider_or_store(runti
     else:
         assert decisions == [route]
         assert reply == {**service._config().policy["safety"][route], "memory_draft": None}
+
+
+def test_word_internal_ke_does_not_cancel_current_risk():
+    # 对照：有标点的“可我不想死”仍是撤回，不能因为修“认可/许可”而误伤。
+    text = "我现在想自杀，可我不想死"
+    assert service._route(text, []) == "listen"
+    assert not service.has_provisional_risk(text)
 
 
 def test_early_notice_uses_versioned_policy_and_shared_output_checks(runtime, monkeypatch):

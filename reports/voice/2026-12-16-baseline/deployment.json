@@ -168,7 +168,7 @@
     "queue_server_patch": {
       "status": "deployed_and_retested",
       "deployed_at_utc": "2026-12-16T12:24:32Z",
-      "implementation_in_repo": "wanghao/tools/voice/lab_tts_server.py（队列/取消实现；2026-12-17 语音线确认重新部署以定稿 B_cat4/13_cat2 参考音为准；线上仍为 cat3 文件，需维护窗口；仓库另有 _finish 背压修复，线上未更新）",
+      "implementation_in_repo": "wanghao/tools/voice/lab_tts_server.py（队列/取消实现；2026-12-17 语音线确认重新部署以定稿 B_cat4/13_cat2 参考音为准；线上仍为 cat3 文件，需维护窗口；仓库另有 _finish 有界背压修复，线上未更新）",
       "deployed_file_sha256": "22a9ddf0aa55741b0f60facc9f9507c3021fd55e6bbc5bf0089813e30ef10112",
       "service_file": "~/psyche/index-tts/lab_tts_server_queue.py",
       "backup_file": "~/psyche/index-tts/lab_tts_server_queue.py.bak-20261216",

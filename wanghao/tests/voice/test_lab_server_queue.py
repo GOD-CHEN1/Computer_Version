@@ -2,6 +2,7 @@
 
 import queue
 import threading
+import time
 
 import pytest
 
@@ -38,4 +39,15 @@ def test_finish_drops_audio_only_after_cancel():
     task.out.put_nowait(("data", b"audio"))
     task.cancel.set()
     server._finish(task)
+    assert task.out.get_nowait()[0] == "end"
+
+
+def test_finish_wait_is_bounded_when_client_never_reads(monkeypatch):
+    # 客户端既不读也不取消时，不能无限占住唯一 worker。
+    monkeypatch.setattr(server, "FINISH_TIMEOUT_S", 0.1)
+    task = _task()
+    task.out.put_nowait(("data", b"audio"))
+    started = time.monotonic()
+    server._finish(task)
+    assert time.monotonic() - started < 2.0
     assert task.out.get_nowait()[0] == "end"

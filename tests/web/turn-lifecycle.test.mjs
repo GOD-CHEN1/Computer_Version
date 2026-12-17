@@ -295,23 +295,42 @@ test("reconnect drops expression plans and returns to a neutral face", async (t)
   assert.equal(view().expression, "attentive");
 });
 
-test("a session-wide AUDIO_GAP without a turn id degrades captions without throwing", async (t) => {
-  const { session, event, queued, sent, view } = setup({ tts: true });
+test("a session-wide AUDIO_GAP notice never silences later audio", async (t) => {
+  const { session, event, queued, view } = setup({ tts: true });
   t.after(() => session.dispose());
   await session.setVoice(true);
-  // 服务端的 session.error 只有 code/message，没有 turn_id；不能走到
-  // degradeTurn(undefined) 后解引用空队列。
+  // 上行丢块（AUDIO_GAP）只重置该段 ASR，不是 TTS 输出故障；提示后必须继续出声。
   assert.doesNotThrow(() => event("session.error", {
-    code: "AUDIO_GAP", message: "语音暂不可用，已切换到字幕。",
+    code: "AUDIO_GAP", message: "音频序号不连续，已重新开始这一段，请再说一次。",
   }));
-  assert.match(view().notice, /语音/);
-  // 会话级降级后，后续句子即使开着重播也只能显示字幕。
+  assert.match(view().notice, /音频序号不连续/);
   event("turn.state", { turn_id: "T2", state: "preparing", reason: "input" });
   event("reply.text", { turn_id: "T2", sentence_id: "s1", text: "你好。", voice_style: "neutral" });
   event("reply.audio", { turn_id: "T2", sentence_id: "s1", seq: 0, sample_rate: 22050,
                          codec: "pcm_s16le", data: "AAA=", is_last: true });
+  assert.equal(queued.length, 1);
+});
+
+test("a sentence-only TTS error degrades that turn, not the whole connection", async (t) => {
+  const { session, event, queued, sent } = setup({ tts: true });
+  t.after(() => session.dispose());
+  await session.setVoice(true);
+  event("turn.state", { turn_id: "T1", state: "preparing", reason: "input" });
+  event("reply.text", { turn_id: "T1", sentence_id: "s1", text: "第一句。", voice_style: "neutral" });
+  event("reply.text", { turn_id: "T1", sentence_id: "s2", text: "第二句。", voice_style: "neutral" });
+  // 合同允许只带 sentence_id：按句子找到所属回合，只降级这一轮。
+  event("session.error", { sentence_id: "s1", code: "TTS_UNAVAILABLE",
+                           message: "语音暂不可用，已切换到字幕。" });
+  event("reply.audio", { turn_id: "T1", sentence_id: "s2", seq: 0, sample_rate: 22050,
+                         codec: "pcm_s16le", data: "AAA=", is_last: true });
   assert.deepEqual(queued, []);
-  const states = sent.filter((m) => m.type === "reply.playback" && m.sentence_id === "s1")
-                     .map((m) => m.state);
-  assert.ok(states.includes("shown"));
+  const shown = sent.filter((m) => m.type === "reply.playback" && m.state === "shown")
+                    .map((m) => m.sentence_id);
+  assert.deepEqual(shown, ["s1", "s2"]);
+  // 下一轮不受影响。
+  event("turn.state", { turn_id: "T2", state: "preparing", reason: "input" });
+  event("reply.text", { turn_id: "T2", sentence_id: "s1", text: "第三句。", voice_style: "neutral" });
+  event("reply.audio", { turn_id: "T2", sentence_id: "s1", seq: 0, sample_rate: 22050,
+                         codec: "pcm_s16le", data: "AAA=", is_last: true });
+  assert.equal(queued.length, 1);
 });

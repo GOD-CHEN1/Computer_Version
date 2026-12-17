@@ -152,21 +152,24 @@ def _emit(task: Task, item: tuple[str, bytes | str | None]) -> bool:
             continue
     return False
 
+FINISH_TIMEOUT_S = 5.0
+
 def _finish(task: Task) -> None:
     """终态不受取消影响：等待者必须能退出，哪怕输出队列已满。
 
-    正常完成或慢客户端时消费端仍在读，必须等它腾出位置，不能丢掉音频块；
-    只有取消后才允许挤掉旧音频，为终态让路。
+    正常完成或慢客户端时消费端仍在读，先等它腾出位置，不丢音频块；若客户端
+    既不读也不取消，等待有上限，超时后挤掉旧音频，避免占住唯一 worker。
     """
+    deadline = time.monotonic() + FINISH_TIMEOUT_S
     while True:
         try:
             task.out.put_nowait(("end", None))
             return
         except queue.Full:
             pass
-        if task.cancel.is_set():
+        if task.cancel.is_set() or time.monotonic() >= deadline:
             try:
-                # 取消后不再需要旧音频，为终态腾一个位置。
+                # 已取消或消费者长时间不读：旧音频不再有价值，为终态腾位。
                 task.out.get_nowait()
             except queue.Empty:
                 pass

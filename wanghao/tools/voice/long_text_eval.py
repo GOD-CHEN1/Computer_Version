@@ -362,10 +362,11 @@ def synthesize_paragraph(text: str, voice: str, condition: str, dst: Path,
             return wall
         except Exception as exc:  # 连接、超时、5xx 都重试
             last = exc
-            print(f"    ! {dst.name} 第 {attempt}/{retries} 次失败: {exc}", flush=True)
+            print(f"    ! {dst.name} 第 {attempt}/{retries} 次失败: {_safe_error(exc)}",
+                  flush=True)
             if attempt < retries:
                 time.sleep(3.0 * attempt)
-    raise RuntimeError(f"{dst.name}: {last}")
+    raise RuntimeError(f"{dst.name}: {_safe_error(last)}")
 
 
 def build_combined(paragraph_paths: list[Path], dst: Path, gap_ms: float) -> None:
@@ -499,17 +500,29 @@ def _model_label(model: str) -> str:
     return model
 
 
+_PATH_PREFIX = (
+    r"(?:[A-Za-z]:[\\/]|\\\\|"
+    r"/(?:home|Users|root|opt|mnt|media|var|tmp|private|data)(?:/|\\)|"
+    r"~[\\/])"
+)
+_PATH_CHUNK = r"[^\s'\"“”‘’；;，,。)]*"
+# 带引号的路径优先整体替换，允许路径内部含空格；未加引号时只拼接着仍带
+# 分隔符的后续片段，避免把路径后面的普通句子一起吞掉。
 _ABS_PATH = re.compile(
-    r"(?:(?<![A-Za-z0-9])[A-Za-z]:[\\/][^\s'\"“”‘’；;，,。)]*"
-    r"|\\\\[^\s'\"“”‘’；;，,。)]+"
-    r"|/(?:home|Users|root|opt|mnt|media|var|tmp|private|data)/[^\s'\"“”‘’；;，,。)]*"
-    r"|~[\\/][^\s'\"“”‘’；;，,。)]*)"
+    rf"(?<![A-Za-z0-9]){_PATH_PREFIX}{_PATH_CHUNK}"
+    rf"(?:\s+(?!{_PATH_PREFIX}){_PATH_CHUNK}[\\/]{_PATH_CHUNK})*"
+)
+_QUOTED_PATH = re.compile(
+    rf'"[^"]*{_PATH_PREFIX}[^"]*"'
+    rf"|'[^']*{_PATH_PREFIX}[^']*'"
+    rf"|“[^”]*{_PATH_PREFIX}[^”]*”"
+    rf"|‘[^’]*{_PATH_PREFIX}[^’]*’"
 )
 
 
 def _scrub_paths(text: str) -> str:
     """报告与日志里不留个人/挂载绝对路径；错误类型和可操作信息保留。"""
-    return _ABS_PATH.sub("<路径>", text)
+    return _ABS_PATH.sub("<路径>", _QUOTED_PATH.sub("<路径>", text))
 
 
 def _safe_error(exc: BaseException) -> str:

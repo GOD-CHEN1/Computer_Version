@@ -108,9 +108,9 @@ _UNIT_CHARS = frozenset(
     "层楼人位名张台辆本篇章首条根支把份套双包盒箱杯瓶碗万亿天朵")
 _UNIT_BLOCKED = {
     "分": frozenset("享开配别数析工子明离裂解外布量类支隔"),
-    "周": frozenset("末围边期游转全刊报遭长"),
+    "周": frozenset("末围边游转全刊报遭长"),
     "多": frozenset("久少种样次个位些数方重"),
-    "本": frozenset("来身意质子人地土国能性科行命"),
+    "本": frozenset("来身意质人地土国能性科行命"),
     "余": frozenset("下数地外生年光弦热震音"),
     "层": frozenset("次级面叠林"),
     "人": frozenset("们民生间格性才数心员工际群道权情"),
@@ -130,9 +130,9 @@ _UNIT_BLOCKED = {
     "度": frozenset("假过量日数外娘者身"),
     "题": frozenset("目材库型字海记名意外干"),
     "年": frozenset("轻纪头底初末月代份龄华画会糕夜终"),
-    "月": frozenset("亮底初末光色饼刊台票薪租子球"),
+    "月": frozenset("亮光色饼刊台票租子球"),
     "日": frozenset("子常本记期报光后前夜内程落益元产军"),
-    "号": frozenset("称码角召令子手外房型哭叫"),
+    "号": frozenset("称码角召令子手外型哭叫"),
     "岁": frozenset("月末数寒修"),
     "秒": frozenset("表针懂杀数"),
     "克": frozenset("服制复拉星隆"),
@@ -146,7 +146,7 @@ _UNIT_BLOCKED = {
     "份": frozenset("儿"),
     "章": frozenset("程法鱼印节"),
     "页": frozenset("眉眼脚数"),
-    "楼": frozenset("房上下道梯盘价市"),
+    "楼": frozenset("上下道梯盘价市"),
     "天": frozenset("气真空使才性边堂鹅敌线亮明文地道府津山河哪啊呀呢吧"),
     "来": frozenset("不自回到临往着信电访宾年日源头历潮"),
 }

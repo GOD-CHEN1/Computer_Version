@@ -33,8 +33,6 @@ export function mount(bootstrap, send, {
   // 整轮语音降级过的回合：之后才到达的字幕只能显示，不能再单独出声。
   const degraded = new Set();
   let audioOutput = false;
-  // 没有 turn_id 的整轮错误（AUDIO_GAP）是会话级降级：本连接后续句子只显示字幕。
-  let audioGap = false;
   let voiceId = bootstrap.voice ?? null;
   let connected = false;
   let disposed = false;
@@ -64,7 +62,6 @@ export function mount(bootstrap, send, {
     receipts.clear();
     degraded.clear();
     view.cancelled.clear();
-    audioGap = false;
   }
   const message = (type, fields) => ({ ...fields, v: 1, type, session_id: bootstrap.session_id });
   const emit = (type, fields) => connected && !disposed && send(message(type, fields)) !== false;
@@ -157,7 +154,6 @@ export function mount(bootstrap, send, {
     // 失败消息可能先于该句的 reply.text 到达；先记在轮上，后到的句子也只能
     // 显示字幕。已经播出的句子保留进度，绝不跳过失败句去单独播放后一句。
     if (!turn) {
-      audioGap = true;
       view.notice = reason;
       return;
     }
@@ -177,9 +173,8 @@ export function mount(bootstrap, send, {
   }
 
   function degradeTurn(turn, reason) {
-    // 没有 turn_id 的整轮错误：这是会话级降级，不能再往 degraded 里塞 undefined。
+    // 没有 turn_id 的整轮错误：只能提示，不能把整条连接降级。
     if (!turn) {
-      audioGap = true;
       view.notice = reason;
       return;
     }
@@ -303,10 +298,10 @@ export function mount(bootstrap, send, {
         receivedText.add(key);
         const wasEmpty = queue.size === 0;
         queue.set(key, {
-          key, turn, sentence: event.sentence_id, voice: audioOutput && !audioGap, nextSeq: 0, frames: [],
+          key, turn, sentence: event.sentence_id, voice: audioOutput, nextSeq: 0, frames: [],
           // 表情计划随这句话入队锁定；没有出声（shown/取消）就不会启用。
           expression: sentenceExpression(turn, event.voice_style),
-          fallback: degraded.has(turn) || audioGap ? "语音暂不可用，已切换到字幕。" : undefined,
+          fallback: degraded.has(turn) ? "语音暂不可用，已切换到字幕。" : undefined,
         });
         if (wasEmpty) pump();
         break;
@@ -325,12 +320,24 @@ export function mount(bootstrap, send, {
         if (entry === head()) pump();
         return;
       }
-      case "session.error":
-        if (["TTS_UNAVAILABLE", "AUDIO_GAP"].includes(event.code)) {
-          if (event.sentence_id) fallback(turn, event.sentence_id, event.message);
-          else degradeTurn(turn, event.message);
+      case "session.error": {
+        if (event.code === "AUDIO_GAP") {
+          // 上行音频丢块只重置该段 ASR；提示“再说一次”，下行语音继续正常播放。
+          view.notice = event.message || "音频序号不连续，已重新开始这一段，请再说一次。";
+          break;
         }
+        if (event.code !== "TTS_UNAVAILABLE") break;
+        const reason = event.message || "语音暂不可用，已切换到字幕。";
+        const sentence = event.sentence_id;
+        // 合同允许 turn_id 与 sentence_id 独立省略；只带句子时按当前队列定位
+        // 所属回合，不能把整条连接降级（句子 ID 只在回合内唯一）。
+        const owner = turn
+          || [...queue.values()].find((entry) => entry.sentence === sentence)?.turn;
+        if (owner && sentence) fallback(owner, sentence, reason);
+        else if (owner) degradeTurn(owner, reason);
+        else view.notice = reason;
         break;
+      }
       case "transcript":
         transcript = event.text;
         break;

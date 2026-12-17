@@ -107,6 +107,14 @@ def test_common_measure_words_still_merge():
     assert merge_segments(["3", "把手"]) == "3把手"
     assert merge_segments(["买3", "朵花"]) == "买3朵花"
     assert merge_segments(["休3", "天假"]) == "休3天假"
+    assert merge_segments(["3", "月底"]) == "3月底"
+    assert merge_segments(["3", "月初"]) == "3月初"
+    assert merge_segments(["3", "月末"]) == "3月末"
+    assert merge_segments(["3", "月薪"]) == "3月薪"
+    assert merge_segments(["3", "号房"]) == "3号房"
+    assert merge_segments(["3", "本子"]) == "3本子"
+    assert merge_segments(["3", "楼房价"]) == "3楼房价"
+    assert merge_segments(["3", "周期"]) == "3周期"
 
 
 def test_chinese_numerals_merge_with_measure_words():
