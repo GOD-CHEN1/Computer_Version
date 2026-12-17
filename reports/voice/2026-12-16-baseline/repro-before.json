@@ -224,11 +224,11 @@
   "after": {
     "revalidated_at": "2026-12-17",
     "revalidation_file": "revalidation-2026-12-17.md",
-    "note": "after 块为 2026-12-17 head 4780890 复核后的复验；source/evidence 哈希按 LF 规范化内容记录（git cat-file blob <commit>:<path> | sha256sum 可复算）；unit_tests_frozen_2026_12_16 保留旧计数，避免与当前结果混用",
+    "note": "after 块为 2026-12-17 复核后的复验；source/evidence 哈希按 LF 规范化内容记录（git cat-file blob <commit>:<path> | sha256sum 可复算）。after.lab_cancellation 的 13 条已逐条复算；其中 11 条原记录是 CRLF 工作树字节，现改为 HEAD blob 的 LF 哈希，并在每条 evidence 标注 sha256_method。unit_tests_frozen_2026_12_16 保留旧计数，避免与当前结果混用。",
     "source_sha256": {
       "app/transport.py": "e35e2f319f5da39456dcb949e36bb493a74a13fc0a73953ce48bb64e62b77a49",
-      "conversation/service.py": "26668b4bd8562561fd0ced92ed5ca81044f3619578feeb752da46e9cde090e88",
-      "conversation/turn_taking.py": "ca890364354a1e8e2d21fbbad404d8a2f9fd4911fdc317faced2d39049dd8fe3",
+      "conversation/service.py": "bc54d276efad20a2c8803c75c851004c286ac04ca9d7f36a97bb9dec028de24a",
+      "conversation/turn_taking.py": "af910ef9100023f2c23f3e83a64f93b80edf368fac3f9c5ab2ee601c0defffb4",
       "wanghao/voice/lab.py": "9dc64300c9dbf93d2b7b80f213cfb0df288c9bf9d382d9527b066728fd98b203",
       "wanghao/tools/voice/long_text_eval.py": "f3071f40035aa7a9c3e4853e86c054cd0a0fa78f60cca680bb6fcce7fb8378ec",
       "wanghao/tools/voice/lab_tts_server.py": "01776b1fa7992fa588e714462703d3eb3e0d1e05757143e755d25022235a78d8",
@@ -238,8 +238,8 @@
       "web/avatar-preview/live-session.mjs": "943f42bc9d3e762ae5de43b53f08476fb77862ab5821e552dc3fdab5e4fa97a5",
       "web/avatar-preview/replay.mjs": "93c34443485fff54797b694bf7215b46fd44702cb6d5b8e0a67b2facf2908bbc",
       "tests/integration/test_app.py": "dbfab88d102d42754bd766c10723b8967587360ac391a181c5abb09c1e46d2c4",
-      "tests/integration/test_turn_taking.py": "d8883c040f7d3c89d1c1c13b764ea1e5ad41d1d61c02d32ab7c919507d547878",
-      "tests/conversation/test_crisis_turn.py": "fe4232b0fe7a719758a95565b85c993f60c238395994f861cd9ba91e9dfeca31",
+      "tests/integration/test_turn_taking.py": "db9efa76b5ee0949f86aaf1d23d7452435dde294786c8bc773577619bf2ed871",
+      "tests/conversation/test_crisis_turn.py": "324c783966219e0c46c8e92afd06764d62e4f69b2406cc2bccaa9d7bbbf4b627",
       "tests/web/turn-lifecycle.test.mjs": "827ad28f3cf58a461a3f0a343a1a882f306d035c6c1da40e625a875861ef6d6d"
     },
     "check-turn": {
@@ -253,8 +253,8 @@
       ],
       "evidence": {
         "file": "revalidation-2026-12-17/check-turn.json",
-        "sha256": "aae3f7c7e1f8263d02ea4e2368360935fd48dae511cd9f57a41364c12b6a84c4",
-        "sha256_method": "LF-normalized content (raw worktree copy fc9fb46c1a…)."
+        "sha256": "facbf416f0cec8523587e192f23ea7c45b85bb816e91b3eba039f1abd1a01183",
+        "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
       }
     },
     "check-late": {
@@ -286,7 +286,7 @@
       "evidence": {
         "file": "revalidation-2026-12-17/check-late.json",
         "sha256": "9bb8355f5401b07c2d7cc2d3503e148fcae6f3deb4c01e3d0db2a1606573ab90",
-        "sha256_method": "LF-normalized content (raw worktree copy 0d7e605545…)."
+        "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
       }
     },
     "check-style": {
@@ -298,7 +298,7 @@
       "evidence": {
         "file": "revalidation-2026-12-17/check-style.json",
         "sha256": "07319bd1ff1450a44ab6abe850ea5fcc397ab653bacd8814e577ad13d96a4ea9",
-        "sha256_method": "LF-normalized content (raw worktree copy 060b40025a…)."
+        "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
       }
     },
     "replay-gap": {
@@ -318,7 +318,7 @@
       "evidence": {
         "file": "revalidation-2026-12-17/replay-gap.json",
         "sha256": "ca187dce4c665054ee8cef0def667d15215a7994b7d5bb8013d9a73f8d12a38b",
-        "sha256_method": "LF-normalized content (raw worktree copy ca187dce4c…)."
+        "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
       }
     },
     "unit_tests_frozen_2026_12_16": {
@@ -336,8 +336,8 @@
     },
     "unit_tests_revalidation_2026_12_17": {
       "evidence_dir": "revalidation-2026-12-17/",
-      "full": "934 passed, 1 skipped",
-      "app": "784 passed",
+      "full": "951 passed, 1 skipped",
+      "app": "801 passed",
       "voice": "71 passed, 1 skipped",
       "node": {
         "tests": 34,
@@ -384,7 +384,8 @@
         },
         "evidence": {
           "file": "probe/cancel-repeat.json",
-          "sha256": "f6fe27f80cc15ae453d6ad9bdcd99426bf18a6cf7b6699d2674cbf057a3a5f25"
+          "sha256": "afa762aa8b4dcf8287f58d106b40f464b669d9e9697f012aa3061556c1f7f124",
+          "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
         }
       },
       "queue_server_patch": {
@@ -399,7 +400,8 @@
           "pre_first_packet_pending_after": 1,
           "evidence": {
             "file": "probe/queue-selftest-before.json",
-            "sha256": "c55cbbe7cdc44961de7b3f8741f29e2049dcc32bd127a68cae858b9b2d1b201c"
+            "sha256": "3e49e5af404370f5be70fc4043eb4bc663ad22461c6d0c9db828a575aa507464",
+            "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
           }
         },
         "after": {
@@ -423,7 +425,8 @@
               "pcm_sha256": "1005eb40180820efac39b3f5e5335fe9aa806e09abc58f9102a7184e81abe573",
               "evidence": {
                 "file": "probe/postpatch-B-S01.json",
-                "sha256": "26732116e507c8a514ea1d345b46a96e6a159bd6974d939fa5654dc57fe75b44"
+                "sha256": "15f088aac0882e8d3d7803a27f563b9286b788f7f353472d334d80b1c7fb5441",
+                "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
               }
             },
             "01/E05": {
@@ -433,7 +436,8 @@
               "pcm_sha256": "8558fe096bb92180eb7d80d0a4576175039021633559f40d699932626eb6b844",
               "evidence": {
                 "file": "probe/postpatch-01-E05.json",
-                "sha256": "731b23a77fd0d544e9e1151daba966cded493a73ae54134a71396481274dae61"
+                "sha256": "b6d0b26a90e94be433f2becb5779b976749860fb0c6d8e30fbe9bc5c33e6ac13",
+                "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
               }
             },
             "13/P01": {
@@ -443,7 +447,8 @@
               "pcm_sha256": "6ef41c8f81ac490e9626263238857cf703dcb25d916cb40ede68e158f77c4608",
               "evidence": {
                 "file": "probe/postpatch-13-P01.json",
-                "sha256": "2ea6d3af33c1403a85f040d528c22fd3ea1b03d9726b2e09a19d9aa8c99e4da9"
+                "sha256": "cf89215e90c7f3371752673285da419f58b6fb84b570b31d061f440224983b22",
+                "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
               }
             }
           },
@@ -511,7 +516,8 @@
             },
             "evidence": {
               "file": "reports\\voice\\2026-12-16-baseline\\probe\\cancel-queued-patched.json",
-              "sha256": "e334f81ef40673f1903a2f5a8a98176623bab2ecb4664bf290f721e1f0cff063"
+              "sha256": "03a7a779d8ce88f8ea931fb38a58d7a5d26a9aec5da534a7142bb6e86944142d",
+              "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
             }
           },
           "half_20": {
@@ -565,7 +571,8 @@
             },
             "evidence": {
               "file": "reports\\voice\\2026-12-16-baseline\\probe\\cancel-half-patched.json",
-              "sha256": "678d97ee9320904bfbfb9b6fd920c530c6d32ac61909c1b53b95dd426f8e6ef7"
+              "sha256": "6d03823f29a8f7d183e9ebc2e77adcda03fa24943337adcc3a977bec9abf90fd",
+              "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
             }
           },
           "disconnect_20": {
@@ -615,7 +622,8 @@
             },
             "evidence": {
               "file": "reports\\voice\\2026-12-16-baseline\\probe\\cancel-disconnect-patched.json",
-              "sha256": "67b6b90c6df2eaa45530de9c5c72a8a5c8c8bf7e3accabc82dbbe53b8208c5aa"
+              "sha256": "10de124ef2851418ca7e712c03cb74f28b23e9ffd63a928b718a8b67dca313d6",
+              "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
             }
           },
           "pre_first_20": {
@@ -650,7 +658,8 @@
             },
             "evidence": {
               "file": "reports\\voice\\2026-12-16-baseline\\probe\\cancel-repeat-patched.json",
-              "sha256": "97ff36de267da700daf697c4d53ceece0aad26e2d05f28dc1f5f18bde9828e7c"
+              "sha256": "4525613fa21c08139d71c29698c148f67a3243ab3a8d46bc17c2f8871e4d600a",
+              "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
             }
           },
           "log": {
@@ -661,7 +670,8 @@
             "cancelled_false": 46,
             "tasks_without_audio": 41,
             "tracebacks": 0,
-            "error_lines": 0
+            "error_lines": 0,
+            "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
           },
           "pending_cleanup_proxy": {
             "method": "取消完成后再次 POST /tts/{id}/cancel；若 PENDING 未清理会再次返回 cancelled=true",
@@ -675,22 +685,24 @@
           },
           "evidence": {
             "file": "probe/cancel-matrix-summary.json",
-            "sha256": "d2fd99a13524baa725dda10fb034ef93b5be04c7266b9dbf431853865b1e2f69"
+            "sha256": "d05176c9c0b1fb1657da72a4ea44a049b4d5b20940d2be734ca5db050280d206",
+            "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
           }
         }
       },
       "live_single_cancel": {
         "file": "probe/cancel-B-S01.json",
-        "sha256": "05863056ca2ee1928e05b82586cd3279ad0c23f4c8d14c4f82d481af0772b31e"
+        "sha256": "e08125db4ab4badbade77fefddf82f50fce5379af3f5d0ad0ff0c25f17c596cc",
+        "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
       }
     },
     "source_sha256_method": "SHA-256 of LF-normalized content; reproducible in a clean LF clone with `git cat-file blob <commit>:<path> | sha256sum`. Frozen 2026-12-16 blocks keep raw worktree bytes.",
     "third_review_probe": {
-      "command": "inline python -I probe over conversation.service._route and merge_segments (含 7×4 转折矩阵); output in revalidation-2026-12-17/third-review-probe.out",
+      "command": "inline python -I probe over conversation.service._route and merge_segments (含 7×4 转折矩阵、合段、自我转述与“我+称谓”用例); output in revalidation-2026-12-17/third-review-probe.out",
       "evidence": {
         "file": "revalidation-2026-12-17/third-review-probe.out",
-        "sha256": "f849d24490b344076f93c607e00e50dafee7aecc4082dc67b5040b8f504769a5",
-        "sha256_method": "LF-normalized content (raw worktree copy 12ab14488a…)."
+        "sha256": "d5fa75ec1b6dfaeb371fbab5db3ab2467325cadde3fb42d8452147c81c6b70bd",
+        "sha256_method": "LF-normalized content (raw worktree bytes contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
       }
     }
   },

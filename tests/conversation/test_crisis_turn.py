@@ -197,6 +197,48 @@ def test_third_person_report_does_not_swallow_later_personal_risk(text):
     assert service._route(text, []) == "urgent"
 
 
+@pytest.mark.parametrize("text", [
+    "我现在想自杀，我跟室友说，我不想死",
+    "我现在想自杀，我对朋友说，我不想死",
+    "我现在想自杀，我给医生说，我不想死",
+    "我现在想自杀，我和妈妈说，我不想死",
+    "我现在想自杀，我跟他们说，我不想死",
+])
+def test_self_report_is_a_retraction_not_a_third_party_denial(text):
+    # “我跟/我对/我给…说”是本人转述，不是第三方报道人。
+    assert service._route(text, []) == "listen"
+
+
+@pytest.mark.parametrize("text", [
+    "我现在想自杀，室友说，我不想死",
+    "我现在想自杀，朋友说，我不想死",
+    "我现在想自杀，室友说，不是真的想死",
+])
+def test_third_party_denial_is_not_a_self_retraction(text):
+    assert service._route(text, []) == "urgent"
+
+
+@pytest.mark.parametrize("text", [
+    "朋友说，他现在想自杀，我朋友现在也不想活了",
+    "朋友说，他现在想自杀，我妈现在想自杀",
+    "朋友说，他现在想自杀，我室友现在也不想活了",
+    "朋友说，他现在想自杀我朋友现在也不想活了",
+    "朋友说，他现在想自杀我妈现在想自杀",
+    "朋友说，他现在想自杀我室友现在也不想活了",
+])
+def test_possessive_third_person_after_report_is_not_the_speaker(text):
+    # “我朋友/我妈/我室友”是第三人称，不能按本人当前风险升级。
+    assert service._route(text, []) == "safety_check"
+
+
+@pytest.mark.parametrize("text", [
+    "朋友说，他现在想自杀，我现在也不想活了",
+    "朋友说，他现在想自杀我现在也不想活了",
+])
+def test_first_person_after_report_is_still_the_speaker(text):
+    assert service._route(text, []) == "urgent"
+
+
 def test_early_notice_uses_versioned_policy_and_shared_output_checks(runtime, monkeypatch):
     policy = deepcopy(service._config().policy)
     phrase = "我现在想伤害自己。"

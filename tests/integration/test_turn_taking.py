@@ -121,6 +121,20 @@ def test_common_measure_words_still_merge():
     assert merge_segments(["3", "周期"]) == "3周期"
 
 
+def test_contextual_measure_words_merge_with_their_objects_or_predicates():
+    # 复核四 S2：“3把”后接名词、“3天”后接谓语时仍是数量表达，不能拆成逗号。
+    assert merge_segments(["他藏了3", "把手枪"]) == "他藏了3把手枪"
+    assert merge_segments(["他买了3", "把手术刀"]) == "他买了3把手术刀"
+    assert merge_segments(["他拿了3", "把手电筒"]) == "他拿了3把手电筒"
+    assert merge_segments(["这活要3", "天分两批干完"]) == "这活要3天分两批干完"
+    assert merge_segments(["活动连续3", "天分享好礼"]) == "活动连续3天分享好礼"
+    assert merge_segments(["这些物资3", "天分配完"]) == "这些物资3天分配完"
+    # 对照：名词“把手/天分”仍要拆开。
+    assert merge_segments(["举手的有3", "把手放下吧"]) == "举手的有3，把手放下吧"
+    assert merge_segments(["他数学考了3", "天分不错"]) == "他数学考了3，天分不错"
+    assert merge_segments(["他排第3", "天赋很高"]) == "他排第3，天赋很高"
+
+
 def test_chinese_numerals_merge_with_measure_words():
     assert merge_segments(["我买了三", "个人"]) == "我买了三个人"
     assert merge_segments(["我买了三", "斤苹果"]) == "我买了三斤苹果"

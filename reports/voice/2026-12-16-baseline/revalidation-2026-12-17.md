@@ -7,8 +7,9 @@
 
 - 日期：2026-12-17
 - 基线父提交：`4104064945cf029451be408eb6b096e0d4f58412`
-- 代码状态：第一轮复核修复提交为 `755cfcd`，第二轮为 `6f986a3`，第三轮为 `4780890`；
-  针对 `4780890` 复核的修复按当前工作树生成，源码哈希见下（提交后以 PR 最新 head 为准）。
+- 代码状态：第一轮复核修复提交为 `755cfcd`，第二轮为 `6f986a3`，第三轮为 `4780890`，
+  第四轮为 `552382a`；针对 `552382a` 复核的修复按当前工作树生成，源码哈希见下
+  （提交后以 PR 最新 head 为准）。
 - 操作系统：Windows 11 Pro 10.0.28000
 - Python：CPython 3.11.8（仓库 `.venv`）
 - Node：v20.20.2（`.audit-tools/node20/node-v20.20.2-win-x64`，仅用于前端单测与 replay-gap）
@@ -18,8 +19,8 @@
 
 | 检查 | 命令 | 结果 |
 |---|---|---|
-| 全量 Python | `python -m pytest -q` | 934 passed, 1 skipped |
-| 应用单测 | `python -m pytest tests -q` | 784 passed |
+| 全量 Python | `python -m pytest -q` | 951 passed, 1 skipped |
+| 应用单测 | `python -m pytest tests -q` | 801 passed |
 | 语音单测 | `python -m pytest wanghao/tests/voice -q` | 71 passed, 1 skipped |
 | 前端单测 | `node --test tests/web/*.test.mjs`（v20.20.2） | 34 passed |
 | 契约回放 | `python tools/replay_contract.py` | 5/5 OK，退出 0 |
@@ -99,6 +100,32 @@
 - 复验：全量 934 passed / 1 skipped；`tests` 784 passed；语音 71 passed / 1 skipped；
   Node 34 passed；契约 5/5；六项探针全部退出 0。原始输出见 `revalidation-2026-12-17/`。
 
+## head 552382a 复核后的修复（2026-12-17）
+
+- S2（合段过度阻断）：`把`/`天` 不再一律按名词拆开，而是在后接名词或谓语时保留量词。
+  `他藏了3` + `把手枪`、`他买了3` + `把手术刀`、`他拿了3` + `把手电筒`、
+  `这活要3` + `天分两批干完`、`活动连续3` + `天分享好礼`、`这些物资3` + `天分配完`
+  均合为一句；`把手放下`、`天分不错`、`天赋很高` 仍拆开。
+- S2（撤回守卫过宽）：撤回守卫只在报道人位于分句开头时把它当第三方；
+  `我跟/我对/我和/我给/我向/我与/我同…说` 属于本人转述，不能阻止本人撤回。
+  `我现在想自杀，我跟室友/医生/妈妈/他们说，我不想死`、`我对朋友说`、`我给室友说`、
+  `我和同学说` 均为 `listen`；`我现在想自杀，室友说/朋友说，我不想死` 仍为 `urgent`。
+- S3（“我+称谓”被误当本人）：新增 `_OTHER_PERSON_AFTER_WO`，`我朋友/我妈/我室友/我的医生`
+  等是第三人称。`朋友说，他现在想自杀，我朋友现在也不想活了`、`……，我妈现在想自杀`、
+  `……，我室友现在也不想活了` 及无标点变体均为 `safety_check`；
+  `……，我现在也不想活了` 仍为 `urgent`。逗号与无标点两种形式都补了用例。
+- 证据口径：`after.lab_cancellation` 的 13 条 evidence 逐条按 LF 复算；其中 11 条
+  原记录是 CRLF 工作树字节，现改为 `git cat-file blob <commit>:<path> | sha256sum`
+  的 HEAD blob 哈希，并在每条记录标注 `sha256_method`。`repro-before.json` 的说明
+  不再声称所有旧记录都已是 LF。
+- 回归：`tests/conversation/test_crisis_turn.py` 新增自我转述 5 例、第三方否认 3 例、
+  “我+称谓” 6 例、第一人称对照 2 例；`tests/integration/test_turn_taking.py` 新增
+  6 个合段正例与 3 个负例；`third-review-probe.out` 同步补合段、自我转述与“我+称谓”输出。
+- 复验：全量 951 passed / 1 skipped；`tests` 801 passed；语音 71 passed / 1 skipped；
+  Node 34 passed；契约 5/5；六项探针全部退出 0。原始输出见 `revalidation-2026-12-17/`。
+- 本版仍不改变性能/签收判定；过程门槛（0 条 review/comment、非作者人工复核、干净 clone、
+  DEPLOY_LOG、一键启动、8440 维护窗演练、跨目录负责人确认）仍未满足。
+
 ## 第一轮复核修复（历史记录）
 
 以下为第一轮复核的实现记录；其中 S1.1 的“会话级字幕降级”已被第二轮修正为
@@ -121,8 +148,8 @@
 | 文件 | SHA-256 |
 |---|---|
 | `app/transport.py` | `e35e2f319f5da39456dcb949e36bb493a74a13fc0a73953ce48bb64e62b77a49` |
-| `conversation/service.py` | `26668b4bd8562561fd0ced92ed5ca81044f3619578feeb752da46e9cde090e88` |
-| `conversation/turn_taking.py` | `ca890364354a1e8e2d21fbbad404d8a2f9fd4911fdc317faced2d39049dd8fe3` |
+| `conversation/service.py` | `bc54d276efad20a2c8803c75c851004c286ac04ca9d7f36a97bb9dec028de24a` |
+| `conversation/turn_taking.py` | `af910ef9100023f2c23f3e83a64f93b80edf368fac3f9c5ab2ee601c0defffb4` |
 | `wanghao/voice/lab.py` | `9dc64300c9dbf93d2b7b80f213cfb0df288c9bf9d382d9527b066728fd98b203` |
 | `wanghao/tools/voice/long_text_eval.py` | `f3071f40035aa7a9c3e4853e86c054cd0a0fa78f60cca680bb6fcce7fb8378ec` |
 | `wanghao/tools/voice/lab_tts_server.py` | `01776b1fa7992fa588e714462703d3eb3e0d1e05757143e755d25022235a78d8` |
@@ -132,8 +159,8 @@
 | `wanghao/tests/voice/test_long_text_metrics.py` | `cf170bf37f1925880d135742c6a27a4e1ddb1dd5c6f999d6618df4b56d421a01` |
 | `wanghao/tests/voice/test_lab_server_queue.py` | `843e20397e484cde082b03c8a2edc41403d6023ede11e3e924bac65b236fd161` |
 | `tests/integration/test_app.py` | `dbfab88d102d42754bd766c10723b8967587360ac391a181c5abb09c1e46d2c4` |
-| `tests/integration/test_turn_taking.py` | `d8883c040f7d3c89d1c1c13b764ea1e5ad41d1d61c02d32ab7c919507d547878` |
-| `tests/conversation/test_crisis_turn.py` | `fe4232b0fe7a719758a95565b85c993f60c238395994f861cd9ba91e9dfeca31` |
+| `tests/integration/test_turn_taking.py` | `db9efa76b5ee0949f86aaf1d23d7452435dde294786c8bc773577619bf2ed871` |
+| `tests/conversation/test_crisis_turn.py` | `324c783966219e0c46c8e92afd06764d62e4f69b2406cc2bccaa9d7bbbf4b627` |
 | `tests/web/turn-lifecycle.test.mjs` | `827ad28f3cf58a461a3f0a343a1a882f306d035c6c1da40e625a875861ef6d6d` |
 
 完整哈希与交付文件哈希见 `repro-before.json`；同一方法记录。

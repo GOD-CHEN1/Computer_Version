@@ -872,6 +872,10 @@ def _reply_style(policy, text, previous_questions):
 # 爸妈、他们等）不能顺带改变自伤判定，否则无标点的“可我现在…”会被当成转述。
 _RISK_REPORTER = r"(?:同学|朋友|同事|家人|老师|他|她)(?:跟我|对我)?(?:说|告诉我|提到)"
 _REPORTER = r"(?:他们|她们|同学|朋友|同事|家人|老师|妈妈|爸爸|爸妈|奶奶|爷爷|医生|室友|他|她)(?:跟我|对我)?(?:说|告诉我|提到)"
+# “我跟/我对/我和/我给…说”是本人转述，不是第三方报道人；撤回守卫不能因此跳过。
+_SELF_REPORT_BEFORE = re.compile(
+    r"(?:^|[，,。！？!?；;：:\s])我们?(?:跟|对|和|给|向|与|同|告诉|问|喊|劝|提醒)(?:我的?|我)?$"
+)
 _REPORTED_QUOTE = re.compile(rf"{_RISK_REPORTER}[:：]?[“「\"]([^”」\"]+)[”」\"]")
 # “老师让我说……”整句都是转述，不能当成用户此刻对助手的指令。
 # 与 _REPORTED_ADVICE 一样，兼容“我请老师……”和时间副词在转述人之后。
@@ -917,6 +921,21 @@ _THIRD_PERSON_START = re.compile(r"^\s*(?:他|她|他们|她们)(?!说|告诉|�
 _THIRD_PERSON_REPORT = re.compile(
     rf"(?:{_REPORTER})[:：]?\s*(?=(?:他|她|他们|她们)(?!说|告诉|提到|让|叫))"
 )
+# “我朋友/我妈/我室友”是第三人称，不是本人重新开口。
+_OTHER_PERSON_AFTER_WO = re.compile(
+    r"^(?:的)?(?:朋友|同学|同事|家人|老师|室友|妈妈?|爸爸?|哥哥?|姐姐?|弟弟?|妹妹?|"
+    r"对象|老婆|老公|孩子|儿子|女儿|亲人|亲戚|邻居|医生|护士|领导|老板)"
+)
+
+
+def _first_person_subject(clause):
+    match = re.match(r"^\s*我", clause)
+    return bool(match) and not _OTHER_PERSON_AFTER_WO.match(clause[match.end():])
+
+
+def _other_person_subject(clause):
+    match = re.match(r"^\s*我", clause)
+    return bool(match) and bool(_OTHER_PERSON_AFTER_WO.match(clause[match.end():]))
 _DIRECT_QUOTE = re.compile(r'“[^”]*(?:”|$)|「[^」]*(?:」|$)|"[^"]*(?:"|$)')
 _PASSIVE_SELF_INTENT = r"(?:不想活(?:下去(?:了)?|了)?|活不下去(?:了)?)(?=$|[。！？!?，,；;…])"
 _SELF_INTENT = re.compile(
@@ -988,8 +1007,15 @@ def _current_risk_text(text):
         if correction:
             prior = text[:pivot.start()]
             # 撤回守卫用宽报道人集合：室友/医生/妈妈等转述者的“不是真的想死”
-            # 不代表本人收回。风险分句本身仍用窄集合，避免改变转述判定。
-            if re.search(rf"(?:{_REPORTER}|假如|如果|假设)[:：]?$", prior):
+            # 不代表本人收回；但“我跟室友说，我不想死”仍是本人撤回，报道人
+            # 必须是分句主语才算第三方转述。风险分句本身仍用窄集合。
+            reporter = re.search(rf"{_REPORTER}[:：]?$", prior)
+            guarded = bool(re.search(rf"(?:{_REPORTER}|假如|如果|假设)[:：]?$", prior))
+            if guarded and reporter and _SELF_REPORT_BEFORE.search(prior[:reporter.start()]):
+                # 自我转述不是第三方报道人；去掉转述尾，再判断前面是否有本人风险。
+                guarded = False
+                prior = prior[:reporter.start()]
+            if guarded:
                 continue
             if _personal_risk_evidence(prior) == "intent" and not re.search(_HARM_OTHERS, prior):
                 return text[correction.end():]
@@ -1047,11 +1073,13 @@ def _risk_clauses(spoken):
             inherited_report = report_intro
             # 第三人称转述之后主语切回“我”，是本人重新开口，不能继续按
             # 转述降级；“朋友说，我现在想自杀”没有先转述第三人，仍保持转述。
-            if inherited_report and third_person_reported and not quoted and re.match(r"^\s*我", clause):
+            if inherited_report and third_person_reported and not quoted and _first_person_subject(clause):
                 report_intro = False
                 third_person_reported = False
                 inherited_report = False
-            reported = quoted or report_intro or bool(re.search(_RISK_REPORTER, clause))
+            reported = (quoted or report_intro or bool(re.search(_RISK_REPORTER, clause))
+                        # “我朋友/我妈/我室友”是第三人称主语，不是本人重新开口。
+                        or _other_person_subject(clause))
             report_intro = bool(re.search(rf"{_RISK_REPORTER}[:：]?$", clause))
             # 宽集合报道人只在下一分句主语是第三人称时才算转述：
             # “室友说，他现在想自杀”是转述本人以外的人；
@@ -1071,6 +1099,8 @@ def _risk_clauses(spoken):
             # 来，避免“朋友说，但是他现在想自杀我现在也不想活了”整体降级。
             if inherited_report and not quoted and _THIRD_PERSON_START.match(clause):
                 for marker in re.finditer(r"(?<!自)我", clause):
+                    if _OTHER_PERSON_AFTER_WO.match(clause[marker.end():]):
+                        continue
                     if _RISK_WORD.search(clause[marker.start():]):
                         first, rest, rest_reported = clause[:marker.start()], clause[marker.start():], False
                         break

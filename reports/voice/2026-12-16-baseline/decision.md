@@ -126,3 +126,20 @@
 - 复验：`pytest -q` 934 passed / 1 skipped；`pytest tests` 784 passed；语音 71 passed /
   1 skipped；Node 34 passed；契约 5/5；六项离线回归均退出 0。
   证据见 `revalidation-2026-12-17.md` 与 `revalidation-2026-12-17/`。
+
+## head 552382a 复核后的修复（2026-12-17）
+
+- 合段过度阻断：`把/天` 改为按后接名词或谓语判断量词；“3把手枪/3把手术刀/3把手电筒/
+  3天分两批/3天分享/3天分配”恢复合段，“把手放下/天分不错/天赋很高”仍拆开。
+- 撤回守卫过宽：`我跟/我对/我和/我给…说` 视为本人转述，不当第三方报道人；
+  “我现在想自杀，我跟室友/医生/妈妈/他们说，我不想死”等恢复 `listen`，
+  “室友说/朋友说，我不想死”仍为 `urgent`。
+- “我+称谓”：`我朋友/我妈/我室友` 按第三人称处理；
+  “朋友说，他现在想自杀，我朋友/我妈/我室友现在也不想活了”及无标点变体为
+  `safety_check`，“……我现在也不想活了”仍为 `urgent`。
+- 证据口径：`after.lab_cancellation` 13 条逐条按 LF 复算，11 条 CRLF 工作树字节
+  改为 HEAD blob 哈希，并补齐 `sha256_method`。
+- 复验：`pytest -q` 951 passed / 1 skipped；`pytest tests` 801 passed；语音 71 passed /
+  1 skipped；Node 34 passed；契约 5/5；六项离线回归均退出 0。
+- 本版不改变性能与签收判定，也不满足合并过程门槛：0 条 review/comment、无非作者人工复核、
+  干净 clone/DEPLOY_LOG/一键启动/8440 维护窗演练与跨目录负责人确认仍未完成。
