@@ -19,13 +19,15 @@
 <body>
 <h2>视觉标注（本地，不上传）</h2>
 <p class="hint">
-  1) 选择录屏 mp4；2) 每 2 秒一个窗，暂停后填 0/1；拿不准选“未标”；<br>
-  3) 只填你能从画面确认的项；视线看屏幕与人脸朝向要分开；4) 完成后点“导出 JSONL”，交给合并工具。
+  1) 选录屏 mp4，填“偏移秒”（录屏比摄像头早开始的秒数）；2) 每 2 秒一个窗，暂停后填 0/1；<br>
+  3) 拿不准选“未标”，只填能从画面确认的项；4) 完成后“导出 JSONL”，交给合并工具。
 </p>
 
 <div class="toolbar">
   <input type="file" id="videoFile" accept="video/mp4,video/*">
+  <label>偏移(秒) <input id="offsetSec" type="number" value="0" min="0" step="0.1" style="width:70px"></label>
   <label>窗长(ms) <input id="windowMs" type="number" value="2000" min="500" step="500" style="width:80px"></label>
+  <button id="build">按偏移重建</button>
   <button id="jump">跳到当前窗</button>
   <label><input type="checkbox" id="autoPause" checked> 到窗尾自动暂停</label>
   <button id="export">导出 JSONL</button>
@@ -41,7 +43,7 @@
     <table id="table">
       <thead>
         <tr>
-          <th>窗口</th><th>presence</th><th>gaze_on</th><th>head_turn</th>
+          <th>窗口(JSONL 时间)</th><th>presence</th><th>gaze_on</th><th>head_turn</th>
           <th>mouth_active</th><th>smile</th><th>brow</th><th>label</th>
         </tr>
       </thead>
@@ -61,6 +63,13 @@ let rows = [];
 let activeIndex = -1;
 let storageKey = "";
 
+function offsetSec() {
+  return Number(document.getElementById("offsetSec").value) || 0;
+}
+function windowMs() {
+  return Number(document.getElementById("windowMs").value) || 2000;
+}
+
 function triSelect(value) {
   const select = document.createElement("select");
   for (const [text, val] of [["未标", ""], ["0", "0"], ["1", "1"]]) {
@@ -73,11 +82,14 @@ function triSelect(value) {
   return select;
 }
 
-function buildRows(durationSec, windowMs) {
-  const windows = Math.ceil((durationSec * 1000) / windowMs);
+function buildRows(durationSec) {
+  const offset = offsetSec();
+  const step = windowMs();
+  const usableMs = Math.max(0, Math.round(durationSec * 1000) - Math.round(offset * 1000));
+  const windows = Math.ceil(usableMs / step);
   rows = Array.from({ length: windows }, (_, index) => ({
-    t_start_ms: index * windowMs,
-    t_end_ms: Math.min((index + 1) * windowMs, Math.round(durationSec * 1000)),
+    t_start_ms: index * step,
+    t_end_ms: Math.min((index + 1) * step, usableMs),
     presence: null, gaze_on: null, head_turn: null, mouth_active: null,
     smile: null, brow: null, label: null,
   }));
@@ -85,9 +97,13 @@ function buildRows(durationSec, windowMs) {
   rows.forEach((row, index) => {
     const tr = document.createElement("tr");
     const time = document.createElement("td");
-    time.textContent = `${(row.t_start_ms / 1000).toFixed(0)}–${(row.t_end_ms / 1000).toFixed(0)}s`;
+    const videoStart = (offset + row.t_start_ms / 1000).toFixed(0);
+    time.textContent = `${(row.t_start_ms / 1000).toFixed(0)}–${(row.t_end_ms / 1000).toFixed(0)}s（视频 ${videoStart}s）`;
     time.style.cursor = "pointer";
-    time.addEventListener("click", () => { video.currentTime = row.t_start_ms / 1000; video.play(); });
+    time.addEventListener("click", () => {
+      video.currentTime = offset + row.t_start_ms / 1000;
+      video.play();
+    });
     tr.appendChild(time);
     for (const field of FIELDS) {
       const td = document.createElement("td");
@@ -114,12 +130,15 @@ function buildRows(durationSec, windowMs) {
     tr.dataset.index = String(index);
     tbody.appendChild(tr);
   });
+  metaEl.textContent = `视频 ${durationSec.toFixed(1)} s，偏移 ${offset.toFixed(1)} s，共 ${rows.length} 个窗`;
+  activeIndex = -1;
 }
 
 function highlight(timeSec) {
-  const windowMs = Number(document.getElementById("windowMs").value) || 2000;
-  const index = Math.floor((timeSec * 1000) / windowMs);
-  if (index === activeIndex) return;
+  const offset = offsetSec();
+  const relativeMs = timeSec * 1000 - offset * 1000;
+  const index = Math.floor(relativeMs / windowMs());
+  if (index < 0 || index === activeIndex) return;
   activeIndex = index;
   [...tbody.children].forEach((tr) => tr.classList.toggle("active", Number(tr.dataset.index) === index));
   const active = tbody.children[index];
@@ -137,12 +156,17 @@ function load() {
     const raw = localStorage.getItem(storageKey);
     if (!raw) return false;
     const saved = JSON.parse(raw);
-    if (Array.isArray(saved) && saved.length === rows.length) {
-      rows = saved;
-      return true;
-    }
+    if (Array.isArray(saved) && saved.length === rows.length) { rows = saved; return true; }
   } catch {}
   return false;
+}
+
+function restoreSelects() {
+  [...tbody.children].forEach((tr, index) => {
+    const selects = tr.querySelectorAll("select");
+    FIELDS.forEach((field, i) => { selects[i].value = String(rows[index][field] ?? ""); });
+    selects[FIELDS.length].value = String(rows[index].label ?? "");
+  });
 }
 
 document.getElementById("videoFile").addEventListener("change", (event) => {
@@ -151,26 +175,24 @@ document.getElementById("videoFile").addEventListener("change", (event) => {
   video.src = URL.createObjectURL(file);
   storageKey = `vision-annotation:${file.name}`;
   video.addEventListener("loadedmetadata", () => {
-    const windowMs = Number(document.getElementById("windowMs").value) || 2000;
-    buildRows(video.duration, windowMs);
-    const restored = load();
-    if (restored) {
-      // 回填已保存的值
-      [...tbody.children].forEach((tr, index) => {
-        const selects = tr.querySelectorAll("select");
-        FIELDS.forEach((field, i) => { selects[i].value = String(rows[index][field] ?? ""); });
-        selects[FIELDS.length].value = String(rows[index].label ?? "");
-      });
-    }
-    metaEl.textContent = `时长 ${video.duration.toFixed(1)} s，共 ${rows.length} 个窗${restored ? "（已恢复本地标注）" : ""}`;
+    buildRows(video.duration);
+    if (load()) { restoreSelects(); metaEl.textContent += "（已恢复本地标注）"; }
   }, { once: true });
+});
+
+document.getElementById("build").addEventListener("click", () => {
+  if (!video.duration) return;
+  buildRows(video.duration);
+  statusEl.textContent = "已按新偏移重建窗口（未填的会丢失）";
 });
 
 video.addEventListener("timeupdate", () => {
   highlight(video.currentTime);
   if (!document.getElementById("autoPause").checked) return;
-  const windowMs = Number(document.getElementById("windowMs").value) || 2000;
-  const end = (Math.floor((video.currentTime * 1000) / windowMs) + 1) * windowMs / 1000;
+  const offset = offsetSec();
+  const relative = video.currentTime - offset;
+  if (relative < 0) return;
+  const end = (Math.floor((relative * 1000) / windowMs()) + 1) * windowMs() / 1000 + offset;
   if (video.currentTime >= end - 0.05) {
     video.pause();
     video.currentTime = Math.min(end, video.duration);
@@ -178,16 +200,15 @@ video.addEventListener("timeupdate", () => {
 });
 
 video.addEventListener("pause", () => {
-  const windowMs = Number(document.getElementById("windowMs").value) || 2000;
-  const index = Math.floor((video.currentTime * 1000) / windowMs);
+  const offset = offsetSec();
+  const index = Math.floor(((video.currentTime - offset) * 1000) / windowMs());
   const tr = tbody.children[index];
   if (tr) tr.scrollIntoView({ block: "nearest" });
 });
 
 document.getElementById("jump").addEventListener("click", () => {
-  const windowMs = Number(document.getElementById("windowMs").value) || 2000;
   const index = activeIndex >= 0 ? activeIndex : 0;
-  video.currentTime = (index * windowMs) / 1000;
+  video.currentTime = offsetSec() + (index * windowMs()) / 1000;
   video.play();
 });
 
