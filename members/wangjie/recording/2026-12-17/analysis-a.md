@@ -63,3 +63,16 @@ node vision/tools/replay_vision.mjs --input members/wangjie/recording/2026-12-17
 修复内容：row_flash 阈值 0.34→0.45 + 冷却 800 ms；gaze_aversion 仅接受 iris 来源；
 所有事件类型加最小冷却。Worker 已重建（worker.version.js 自动换版本）。
 
+## 7. 静息 36 s 复测（rec-still-1609）
+
+| 指标 | 修复前 | 修复后 |
+| --- | --- | --- |
+| mouth_motion start | 58 | **0** |
+| row_flash | 1 | 1 |
+| 其它事件 | — | 无 |
+
+根因：mouthActivity 把 pucker/stretch/upper/lower 等**静息也有 0.1–0.6 噪声**的唇形通道相加；
+36 s 静息能到 0.625。改为“只认 jawOpen + mouthFunnel”，静息回落到 p99 0.131 以下。
+说话段 mouth 事件从 427 → 156（仍随说话发生，属预期）。
+
+model_result 每秒 +1 是服务端 1.5 s 有效期的**心跳**，不是误报。

@@ -76,7 +76,7 @@ const DEFAULT_THRESHOLDS = {
   gazeCenter: 0.3,
   gazeVertical: 0.4,
   /** 自适应基线：起判点 = 静息基线 + mouthRise；释放点比起判低 mouthHysteresis */
-  mouthRise: 0.10,
+  mouthRise: 0.12,
   mouthHysteresis: 0.035,
   /** 基线最多把起判点抬高多少（防止抬到永远触发不了） */
   mouthFloorMax: 0.25,
@@ -118,16 +118,10 @@ function sumScores(map, keys) {
  * 它只作为"停声"的证据（见 mouthClosed）。
  */
 function mouthActivity(map) {
-  const open = (map.jawOpen ?? 0) + (map.mouthFunnel ?? 0) * 0.5;
-  const shape =
-    (map.mouthPucker ?? 0) +
-    (map.mouthStretchLeft ?? 0) * 0.5 +
-    (map.mouthStretchRight ?? 0) * 0.5 +
-    (map.mouthUpperUpLeft ?? 0) * 0.25 +
-    (map.mouthUpperUpRight ?? 0) * 0.25 +
-    (map.mouthLowerDownLeft ?? 0) * 0.25 +
-    (map.mouthLowerDownRight ?? 0) * 0.25;
-  return clamp01(open + shape * 0.8);
+  // 真机静息数据：jawOpen p50=0.042、p99=0.131；但 pucker/stretch/upper/lower
+  // 这些唇形通道在静息时也有 0.1–0.6 的噪声峰值，全部相加会把“没动”算成 0.3+ 活动
+  // （36 s 静息曾刷出 58 次 mouth_motion）。嘴部活动只认“张口 + 漏斗”，唇形只做嘴型描述。
+  return clamp01((map.jawOpen ?? 0) + (map.mouthFunnel ?? 0) * 0.5);
 }
 
 /** 唇闭合程度 0..1，用于"停声/说完"的佐证。 */
