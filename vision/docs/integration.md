@@ -299,3 +299,15 @@ startVision({ lk: true }) 会强制主线程，每帧把 640×480 缩到 160×12
 - demo：勾选「LK 光流（强制主线程）」后看 LK 嘴 x / 颊 y / 点 n；
 - 合成测试：已知平移、前后向、相似变换、整脸平移残差≈0、嘴角局部上移残差为正；
 - 边界：不处理大幅三维转头/遮挡；这些情况 alid=false，不硬给结果。
+
+
+### LK → 时序证据（已接，可替换）
+
+startVision({ lk: true, emotionTemporal: true }) 时：
+
+- 主线程每帧算 rame.lk（{valid, mouth, cheek, ...}）；
+- emotion.update 把 lk 放进 extras，内部 createTemporalEvidence 的 update(map, t, speaking, lk) 使用；
+- 状态里多出 	emporal（逐类证据：phase/start/peak/lag/area/boost）与 	emporal_events（完成的动作）；
+- 默认 emotionTemporal:false；demo 勾选 LK 时自动打开，方便联调。
+
+替换约定：extras.lk 的形状固定为 {t_ms, mouth, cheek, mode}；郭的新方法只要产出这三个量（或改这一处适配），不需要动上层。

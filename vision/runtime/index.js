@@ -182,6 +182,7 @@ export function createEmotionFromConfig(config = {}) {
     stateIntervalMs: config.emotionStateIntervalMs,
     minScore: config.emotionMinScore,
     temporal: config.emotionTemporal,
+    temporalEvidence: config.emotionTemporal === true,
     speechPolicy: config.emotionSpeechPolicy,
     classifier: normalizeClassifier(config.emotionClassifier),
     onClassifierError: config.onClassifierError ?? config.onError ?? null,
@@ -369,7 +370,7 @@ async function startOnMainThread(videoElement, onObservation, config, clock) {
         const snapshot = pipeline.debug();
         // 真实模型需要原图与脸框；规则版会忽略这两个字段。gaze/head 供 FR1 事件与过程量使用。
         const extras = face
-          ? { source: videoElement, box: faceBox(face), gaze: eyeGaze(face), head: headPose(face), plan }
+          ? { source: videoElement, box: faceBox(face), gaze: eyeGaze(face), head: headPose(face), plan, lk: frame.lk ?? null }
           : {};
         const model = emotion.update(frame.blendshapes, frame.t_ms, snapshot.quality, extras);
         // 契约第 2 版允许 unknown 带空 labels。运行时只在有候选时推送分类，

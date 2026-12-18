@@ -39,6 +39,7 @@ const parts = [
   toClassic("aggregate-sample.js"),
   "",
   toClassic("emotion/gestures.js"),
+  toClassic("emotion/temporal.js"),
   "",
   toClassic("emotion/rest.js"),
   "",

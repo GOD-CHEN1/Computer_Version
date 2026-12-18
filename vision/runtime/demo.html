@@ -699,6 +699,7 @@
           const baseOptions = {
             useWorker,
             lk: lkEnabled,
+            emotionTemporal: lkEnabled,
             delegate,
             onFrame: useWorker ? null : (frame) => drawLandmarks(frame),
             onLk: (result) => {

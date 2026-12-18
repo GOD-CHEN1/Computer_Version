@@ -19,6 +19,7 @@ import { rollingRestReference } from "./emotion/rest.js";
 import { AFFECT_SOURCE, checkConsistency, estimateAffect } from "./emotion/affect.js";
 import { createEventDetector } from "./emotion/events.js";
 import { createGestureDetector } from "./emotion/gestures.js";
+import { createTemporalEvidence } from "./emotion/temporal.js";
 
 export const EMOTION_MODEL_VERSION = "blendshape-au-v1";
 export const EMOTION_LABEL_IDS = [
@@ -41,7 +42,7 @@ function roundMap(map) {
  * 单帧 blendshape → 八类概率（已归一化，按分数降序）。
  * 纯函数，方便用固定动作单元做回归测试。
  */
-export function scoreEmotions(faceBlendshapes) {
+export function scoreEmotions(faceBlendshapes, temporalEvidence = null) {
   const map = blendshapeMap(faceBlendshapes);
   if (Object.keys(map).length === 0) return [];
 
@@ -75,6 +76,10 @@ export function scoreEmotions(faceBlendshapes) {
     contempt: 0.8 * Math.abs(smileLeft - smileRight) + 0.1 * dimple,
   };
   // 静息脸不是“七类都很低、概率全零”，要有明确的中性先验。
+  // 时序证据只给“已确认的候选”加分；boost 由 temporal.js 按面积/协同/持续计算
+  for (const [id, signal] of Object.entries(temporalEvidence ?? {})) {
+    if (Object.hasOwn(raw, id) && Number.isFinite(signal?.boost)) raw[id] += signal.boost;
+  }
   const peak = Math.max(...Object.values(raw));
   raw.neutral = clamp01(1 - 1.7 * peak);
 
@@ -143,6 +148,8 @@ export function createEmotionTracker({
   labelHeartbeatMs = 1000,
   /** 时序模块（郭子毅的 analyze）：每帧调用，返回 {scores?, events?}，主线程专用 */
   temporal = null,
+  /** 内部时序证据（PR43）：与 external temporal 适配器不同，传 true 启用 */
+  temporalEvidence = false,
   /** 讲话时的口部策略：off（默认）/ mask（屏蔽 jawOpen）/ downweight（降权） */
   speechPolicy = "off",
 } = {}) {
@@ -152,6 +159,7 @@ export function createEmotionTracker({
     labelIds: EMOTION_LABEL_IDS,
     predict: ({ blendshapes }) => scoreEmotions(blendshapes),
   };
+  const dynamics = !classifier && temporalEvidence ? createTemporalEvidence(baseline) : null;
   const labelIds = active.labelIds ?? EMOTION_LABEL_IDS;
   const detector = events ? createEventDetector() : null;
   // 姿态手势（点头/摇头/歪头）与表情事件互不影响，各自维护生命周期
@@ -212,6 +220,7 @@ export function createEmotionTracker({
   }
 
   function reset() {
+    dynamics?.reset();
     smoothed = null;
     lastEmit = -Infinity;
     lastStateEmit = -Infinity;
@@ -253,6 +262,7 @@ export function createEmotionTracker({
     // 质量变差（low/unavailable）时，不能把进行中的事件挂在 ACTIVE 状态：
     // 强制按 phase=end + reason=quality_lost 收尾，并复位手势。
     if (quality !== "good") {
+      dynamics?.reset();
       const flushed = detector ? detector.flush(t_ms, "quality_lost") : [];
       gestures?.reset();
       for (const event of flushed) pendingEvents.push({ ...event, _queuedAt: t_ms });
@@ -294,6 +304,8 @@ export function createEmotionTracker({
     // 讲话时按策略调整口部输入（只影响分类，不影响事件/嘴部活动）
     const speaking = extras.speaking === true;
     const scoringInput = speaking ? applySpeechPolicy(faceBlendshapes, speechPolicy) : faceBlendshapes;
+    // 内部时序证据：接 PR43 的 onset/apex/offset + 协同；LK 残差从 extras.lk 传入
+    const motion = dynamics ? dynamics.update(map, t_ms, speaking, extras.lk ?? null) : null;
 
     // 调度器说这一帧丢手势（降级），就跳过手势分析；脸与表情不受影响
     const runGestures = gestures && extras.plan?.gesture !== false;
@@ -343,7 +355,13 @@ export function createEmotionTracker({
       lateLabels = null;
     } else if (labelDue) {
       // 已有异步请求在途：不要每帧再发一次（否则慢推理会堆积请求）
-      const scores = pendingRequest ? null : (temporalScores ?? active.predict({ blendshapes: scoringInput, t_ms, quality, ...extras }));
+      const scores = pendingRequest ? null : (temporalScores ?? active.predict({
+      blendshapes: scoringInput,
+      t_ms,
+      quality,
+      ...extras,
+      ...(motion ? { temporalEvidence: motion.evidence } : {}),
+    }));
       if (scores && typeof scores.then === "function") {
         // 真实 ONNX 的 run() 是异步的：记下请求时间，结果回来后存进 lateLabels，
         // 由下一次 update 落库（帧循环不阻塞，过程量照常 12 Hz 输出）。
@@ -506,6 +524,7 @@ export function createEmotionTracker({
       head,
       mouth,
       quality_heartbeat: qualityHeartbeat,
+      ...(motion ? { temporal: motion.evidence, temporal_events: motion.completed } : {}),
     };
   }
 

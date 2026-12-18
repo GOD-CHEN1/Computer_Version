@@ -1629,6 +1629,110 @@ function createGestureDetector({ thresholds = {} } = {}) {
 function round3(value) {
   return Math.round(value * 1000) / 1000;
 }
+// 仅对默认规则打分。参数是工程初值，不是心理学诊断阈值。
+// 每个模板要求主动作和另一组动作共同偏离静息值，避免单独张嘴/眨眼触发增强。
+function actionPairs(m) {
+  const pair = key => ((m[key + "Left"] ?? 0) + (m[key + "Right"] ?? 0)) / 2;
+  const inner = m.browInnerUp ?? 0;
+  const wide = pair("eyeWide");
+  return {
+    happiness: [pair("mouthSmile"), Math.max(pair("cheekSquint"), pair("eyeBlink") < 0.3 ? pair("eyeSquint") : 0)],
+    sadness: [pair("mouthFrown"), Math.max(inner, pair("browDown"))],
+    anger: [pair("browDown"), pair("mouthPress")],
+    surprise: [pair("browOuterUp"), wide],
+    fear: [wide, pair("mouthStretch")],
+    disgust: [pair("noseSneer"), pair("mouthUpperUp")],
+  };
+}
+
+function createTemporalEvidence(baseline) {
+  let reference;
+  const history = [];
+  const states = new Map();
+  function reset() {
+    history.length = 0;
+    states.clear();
+  }
+  function calibrate(b) {
+    reset();
+    reference = b?.values ? actionPairs(b.values) : null;
+  }
+  calibrate(baseline);
+
+  function update(map, t, speaking = false, lk = null) {
+    const last = history.at(-1);
+    const discontinuity = !!last && (t <= last.t || t - last.t > 450);
+    if (discontinuity) reset();
+    while (history.length && t - history[0].t > 20000) history.shift();
+    const pairs = actionPairs(map);
+    // Optional synchronized displacement / outer eye distance, positive upward.
+    if (lk && lk.t_ms === t && [lk.mouth, lk.cheek].every(Number.isFinite)) {
+      const w = lk.mode === "fusion" ? 0.35 : lk.mode === "flow" ? 1 : 0;
+      pairs.happiness = [lk.mouth, lk.cheek].map((x, i) =>
+        (1 - w) * pairs.happiness[i] + w * Math.max(0, Math.min(1, 5 * x)));
+    }
+    const evidence = {};
+    const completed = [];
+    // 未校准时取历史低分位，排除最近 200ms。事件期间冻结参考值。
+    const past = reference ? [] : history.filter(x => t - x.t >= 200);
+    for (const [id, values] of Object.entries(pairs)) {
+      let s = states.get(id);
+      // 短片可能从动作中段开始，冷启动使用保守参考，仍要求连续协同。
+      const base = s?.base ?? reference?.[id] ?? values.map((_, i) => {
+        const sorted = past.map(x => x.pairs[id][i]).sort((a,b) => a-b);
+        return Math.min(0.10, sorted[Math.floor(sorted.length * 0.2)] ?? 0.08);
+      });
+      const a = values[0] - base[0], b = values[1] - base[1];
+      if (speaking && id !== "surprise") {
+        states.delete(id);
+        continue;
+      }
+      if (!s) {
+        if (a < 0.08) continue;
+        s = { base, start: t, peak: a, peakAt: t, points: [], confirmed: false };
+        states.set(id, s);
+      }
+      if (a < 0.04) {
+        if (s.confirmed) completed.push({ label_id: id, start_ms: s.start, peak_ms: s.peakAt,
+          peak: s.peak, end_ms: t, duration_ms: t - s.start, area: s.area });
+        states.delete(id);
+        continue;
+      }
+      if (a > s.peak) { s.peak = a; s.peakAt = t; }
+      const points = s.points;
+      if (b >= 0.025 && s.secondaryAt == null) s.secondaryAt = t;
+      const previous = points.at(-1);
+      s.area = previous ? s.area + (previous.a + a) * (t - previous.t) / 2000 : 0;
+      points.push({ t, a, joint: b >= 0.025 && a >= 0.08 });
+      while (t - points[0].t > 2000) points.shift();
+      let area = 0, overlap = 0;
+      for (let i = 1; i < points.length; i++) {
+        const p = points[i-1], q = points[i];
+        const dt = q.t - p.t;
+        area += (p.a + q.a) * dt / 2000;
+        if (p.joint && q.joint) overlap += dt;
+      }
+      const recent = points.find(p => t - p.t <= 500);
+      const velocity = t === recent.t ? 0 : 1000 * (a - recent.a) / (t - recent.t);
+      if (points.length >= 3 && overlap >= 120 && area >= 0.025 && a >= 0.10 && b >= 0.025) {
+        s.confirmed = true;
+        s.lastJoint = t;
+      }
+      const fading = a < s.peak * 0.75;
+      const phase = fading ? "offset" : t - s.start < 120 || velocity > 0.15 && a > points.at(-2)?.a
+        ? "onset" : "apex";
+      const hold = s.confirmed ? Math.max(0, 1 - (t - s.lastJoint) / 350) : 0;
+      const boost = hold * Math.min(0.36, 0.24 + area * 1.5 + Math.min(a,b) * 0.7)
+        * (fading ? a / s.peak : 1);
+      evidence[id] = { phase, start_ms: s.start, peak: s.peak, peak_ms: s.peakAt,
+        lag_ms: s.secondaryAt == null ? null : s.secondaryAt - s.start,
+        duration_ms: t - s.start, velocity, area, overlap_ms: overlap, boost };
+    }
+    history.push({ t, pairs });
+    return { evidence, completed, discontinuity };
+  }
+  return { reset, calibrate, update };
+}
 
 /**
  * 滚动静息参考：从最近一段时间的区域峰值里取低分位，作为"这个人此刻的静息水平"。
@@ -1943,6 +2047,7 @@ function round3(value) {
 
 
 
+
 const EMOTION_MODEL_VERSION = "blendshape-au-v1";
 const EMOTION_LABEL_IDS = [
   "neutral", "happiness", "surprise", "sadness",
@@ -1964,7 +2069,7 @@ function roundMap(map) {
  * 单帧 blendshape → 八类概率（已归一化，按分数降序）。
  * 纯函数，方便用固定动作单元做回归测试。
  */
-function scoreEmotions(faceBlendshapes) {
+function scoreEmotions(faceBlendshapes, temporalEvidence = null) {
   const map = blendshapeMap(faceBlendshapes);
   if (Object.keys(map).length === 0) return [];
 
@@ -1998,6 +2103,10 @@ function scoreEmotions(faceBlendshapes) {
     contempt: 0.8 * Math.abs(smileLeft - smileRight) + 0.1 * dimple,
   };
   // 静息脸不是“七类都很低、概率全零”，要有明确的中性先验。
+  // 时序证据只给“已确认的候选”加分；boost 由 temporal.js 按面积/协同/持续计算
+  for (const [id, signal] of Object.entries(temporalEvidence ?? {})) {
+    if (Object.hasOwn(raw, id) && Number.isFinite(signal?.boost)) raw[id] += signal.boost;
+  }
   const peak = Math.max(...Object.values(raw));
   raw.neutral = clamp01(1 - 1.7 * peak);
 
@@ -2066,6 +2175,8 @@ function createEmotionTracker({
   labelHeartbeatMs = 1000,
   /** 时序模块（郭子毅的 analyze）：每帧调用，返回 {scores?, events?}，主线程专用 */
   temporal = null,
+  /** 内部时序证据（PR43）：与 external temporal 适配器不同，传 true 启用 */
+  temporalEvidence = false,
   /** 讲话时的口部策略：off（默认）/ mask（屏蔽 jawOpen）/ downweight（降权） */
   speechPolicy = "off",
 } = {}) {
@@ -2075,6 +2186,7 @@ function createEmotionTracker({
     labelIds: EMOTION_LABEL_IDS,
     predict: ({ blendshapes }) => scoreEmotions(blendshapes),
   };
+  const dynamics = !classifier && temporalEvidence ? createTemporalEvidence(baseline) : null;
   const labelIds = active.labelIds ?? EMOTION_LABEL_IDS;
   const detector = events ? createEventDetector() : null;
   // 姿态手势（点头/摇头/歪头）与表情事件互不影响，各自维护生命周期
@@ -2135,6 +2247,7 @@ function createEmotionTracker({
   }
 
   function reset() {
+    dynamics?.reset();
     smoothed = null;
     lastEmit = -Infinity;
     lastStateEmit = -Infinity;
@@ -2176,6 +2289,7 @@ function createEmotionTracker({
     // 质量变差（low/unavailable）时，不能把进行中的事件挂在 ACTIVE 状态：
     // 强制按 phase=end + reason=quality_lost 收尾，并复位手势。
     if (quality !== "good") {
+      dynamics?.reset();
       const flushed = detector ? detector.flush(t_ms, "quality_lost") : [];
       gestures?.reset();
       for (const event of flushed) pendingEvents.push({ ...event, _queuedAt: t_ms });
@@ -2217,6 +2331,8 @@ function createEmotionTracker({
     // 讲话时按策略调整口部输入（只影响分类，不影响事件/嘴部活动）
     const speaking = extras.speaking === true;
     const scoringInput = speaking ? applySpeechPolicy(faceBlendshapes, speechPolicy) : faceBlendshapes;
+    // 内部时序证据：接 PR43 的 onset/apex/offset + 协同；LK 残差从 extras.lk 传入
+    const motion = dynamics ? dynamics.update(map, t_ms, speaking, extras.lk ?? null) : null;
 
     // 调度器说这一帧丢手势（降级），就跳过手势分析；脸与表情不受影响
     const runGestures = gestures && extras.plan?.gesture !== false;
@@ -2266,7 +2382,13 @@ function createEmotionTracker({
       lateLabels = null;
     } else if (labelDue) {
       // 已有异步请求在途：不要每帧再发一次（否则慢推理会堆积请求）
-      const scores = pendingRequest ? null : (temporalScores ?? active.predict({ blendshapes: scoringInput, t_ms, quality, ...extras }));
+      const scores = pendingRequest ? null : (temporalScores ?? active.predict({
+      blendshapes: scoringInput,
+      t_ms,
+      quality,
+      ...extras,
+      ...(motion ? { temporalEvidence: motion.evidence } : {}),
+    }));
       if (scores && typeof scores.then === "function") {
         // 真实 ONNX 的 run() 是异步的：记下请求时间，结果回来后存进 lateLabels，
         // 由下一次 update 落库（帧循环不阻塞，过程量照常 12 Hz 输出）。
@@ -2429,6 +2551,7 @@ function createEmotionTracker({
       head,
       mouth,
       quality_heartbeat: qualityHeartbeat,
+      ...(motion ? { temporal: motion.evidence, temporal_events: motion.completed } : {}),
     };
   }
 
