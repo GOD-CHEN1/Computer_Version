@@ -93,6 +93,15 @@ _SENTENCE_END = frozenset("。！？!?.")
 _CONNECTING_END = frozenset("，,、；;：:—–-…")
 _CONNECTING_START = frozenset("，,、；;：:。！？!?—–-….)]）】」』》”’\"'")
 _QUOTE_PAIRS = {"“": "”", "‘": "’", "「": "」", "『": "』", '"': '"'}
+_PUNCT_STRIP_CHARS = " \t\r\n，,。.！!？?、；;：:"
+# 引号未闭合时，只有下列明显开启新分句的片段才补逗号，不能把转述/引语
+# 内本人的风险表述粘进同一分句。
+_QUOTE_CLAUSE_START = (
+    "其实", "但是", "不过", "然后", "后来", "所以", "因为", "而且",
+    "可是", "然而", "并且", "另外", "但", "可",
+)
+_QUOTE_SUBJECT_START = ("我们", "你们", "他们", "咱们", "我", "你", "他", "她")
+_QUOTE_COMPLETE_END = frozenset("死活了吧啊呢吗的走去来好行是有想要")
 # 数字后面直接跟单位/日期/量词时，ASR 断句不能补逗号。
 # “第/对”不在此列：它们常是序数或介词（“3第一次”“3对我来说”），
 # 并进去会把两句粘坏。
@@ -153,14 +162,25 @@ _UNIT_BLOCKED = {
 _CHINESE_NUMERALS = frozenset("零一二三四五六七八九十百千万亿两")
 _NUMBER_PREFIX_END = re.compile(r"(?:约|大约|大概|近|将近|超过|不到|不足|共|第|剩|差|负|零下)$")
 # “把手”后接名词时仍是量词“3把”+名词（手枪/手术刀/手电筒）；
-# 只有后接谓词或没有后文时，才按名词“把手”拆开（把手放下）。
-_HAND_OBJECT_START = frozenset("枪术电机套榴表链镯帕纸巾刀剪伞梳刷扇壶琴鼓锯钳锤杖提工风")
+# 只有后接谓词或没有后文时，才按名词“把手”拆开（把手放下/把手提包）。
+# 不收入“提/工/风”这类动词或地名开头，避免把“把手提包/把手风琴”误合。
+_HAND_OBJECT_START = frozenset("枪术电机套榴表链镯帕纸巾刀剪伞梳刷扇壶琴鼓锯钳锤杖")
 # “天分”后接动词/数量词时仍是“3天”+谓语（分两批/分3组/分头行动/分享/分配）；
 # 只有后接程度词或没有后文时，才按名词“天分”拆开（天分不错/天分很高）。
-_DAY_PREDICATE_START = frozenset("两享配开析工类批组到给出发完做干离分头别")
+_DAY_PREDICATE_START = frozenset("两享配开析工类批组到给出发完做干离分头别阶期第项")
 _DAY_NUMERAL_START = frozenset("零一二三四五六七八九十百千万亿两")
 # “天分”后的数词必须跟量词/谓语宾语，不能把“天分一般/一流/十分”误当数量。
-_DAY_MEASURE_START = frozenset("组批类项人次轮场份段波台套张个名位天周月年")
+_DAY_MEASURE_START = frozenset(
+    "组批类项人次轮场份段波台套张个名位天周月年"
+    "块" "条" "件" "本" "页" "层" "楼" "秒" "号" "点"
+    "米" "元" "碗" "杯" "首" "朵" "双" "包" "盒" "瓶" "箱" "斤" "级"
+)
+_DAY_MEASURE_LONG = ("分钟", "小时", "公里", "公斤", "厘米", "毫米", "千米", "秒钟")
+# “天分”后接这些名词性续接时不是“3天+分…”（天分别人/天分发挥/天分头等）。
+_DAY_NOUN_CONTINUATIONS = (
+    "发挥", "开始", "配合", "头等", "完了",
+    "别人", "别的", "别处", "别家", "别提", "别管", "别想",
+)
 _DAY_APPROX = frozenset("多余来几")
 _DAY_RANGE = frozenset("到至-−–—~～、")
 
@@ -178,18 +198,34 @@ def _consume_day_numeral(text: str, start: int) -> int | None:
     return index
 
 
-def _day_numeral_before_measure(text: str) -> bool:
-    """``text`` 以“天分+数词(+范围/约数)+量词”开头时才算数量表达。"""
-    index = _consume_day_numeral(text, 2)
-    if index is None:
-        return False
-    if text[index:index + 1] in _DAY_RANGE:
-        following = _consume_day_numeral(text, index + 1)
-        if following is not None:
-            index = following
-    while text[index:index + 1] in _DAY_APPROX:
-        index += 1
-    return text[index:index + 1] in _DAY_MEASURE_START
+def _starts_day_measure(text: str) -> bool:
+    return text.startswith(_DAY_MEASURE_LONG) or text[:1] in _DAY_MEASURE_START
+
+
+def _day_numeral_before_measure(text: str, start: int = 2) -> bool:
+    """``text[start:]`` 以“数词(+范围/约数)+量词”开头时才算数量表达。"""
+    index = start
+    tail = text[index:]
+    for approx in ("若干", "多少", "数十"):
+        if tail.startswith(approx):
+            index += len(approx)
+            break
+    else:
+        if text[index:index + 1] == "几":
+            index += 1
+            while text[index:index + 1] in _DAY_NUMERAL_START:
+                index += 1
+        else:
+            index = _consume_day_numeral(text, index)
+            if index is None:
+                return False
+            if text[index:index + 1] in _DAY_RANGE:
+                following = _consume_day_numeral(text, index + 1)
+                if following is not None:
+                    index = following
+            while text[index:index + 1] in _DAY_APPROX:
+                index += 1
+    return _starts_day_measure(text[index:])
 
 
 def _starts_with_unit(text: str, *, at_end: bool = False) -> bool:
@@ -210,23 +246,45 @@ def _starts_with_unit(text: str, *, at_end: bool = False) -> bool:
         if text[2:3] in _HAND_OBJECT_START:
             return True
         # 最后一段的“把手。”仍是裸“把手”，后面只有句末标点。
-        return at_end and not text[2:].strip(" \t\r\n，,。.！!？?、；;：:")
+        return at_end and not text[2:].strip(_PUNCT_STRIP_CHARS)
     if first == "天" and text[1:2] == "分":
+        if text[2:].startswith(_DAY_NOUN_CONTINUATIONS):
+            return False
         third = text[2:3]
-        return third in _DAY_PREDICATE_START or _day_numeral_before_measure(text)
+        if third in _DAY_PREDICATE_START or _day_numeral_before_measure(text):
+            return True
+        # “天分成3组/天分为3组”是数量读法；“天分成为负担”仍是名词。
+        return third in "成为" and _day_numeral_before_measure(text, 3)
     blocked = _UNIT_BLOCKED.get(first)
     return not (blocked and text[1:2] in blocked)
 
 
-def _has_open_quote(text: str) -> bool:
+def _open_quote_index(text: str) -> int | None:
     opening = None
-    for char in text:
+    start = -1
+    for index, char in enumerate(text):
         if opening is None:
             if char in _QUOTE_PAIRS:
                 opening = char
+                start = index
         elif char == _QUOTE_PAIRS[opening]:
             opening = None
-    return opening is not None
+            start = -1
+    return start if opening is not None else None
+
+
+def _has_open_quote(text: str) -> bool:
+    return _open_quote_index(text) is not None
+
+
+def _quote_clause_break(quoted_tail: str, current: str) -> bool:
+    """引号未闭合时，current 是否明显是另一个分句的开头。"""
+    if current.startswith(_QUOTE_CLAUSE_START):
+        return True
+    if current.startswith(_QUOTE_SUBJECT_START):
+        tail = quoted_tail.rstrip()
+        return bool(tail) and tail[-1] in _QUOTE_COMPLETE_END
+    return False
 
 
 def _needs_separator(previous: str, current: str, *, current_is_last: bool = False) -> bool:
@@ -239,7 +297,10 @@ def _needs_separator(previous: str, current: str, *, current_is_last: bool = Fal
         return False
     if previous[-1] in _SENTENCE_END or previous[-1] in _CONNECTING_END:
         return False
-    if current[0] in _CONNECTING_START or _has_open_quote(previous):
+    if current[0] in _CONNECTING_START:
+        return False
+    open_quote = _open_quote_index(previous)
+    if open_quote is not None and not _quote_clause_break(previous[open_quote + 1:], current):
         return False
     if previous[-1].isdigit():
         if (current[0].isdigit() or current[0] in "-−~～"
@@ -249,6 +310,9 @@ def _needs_separator(previous: str, current: str, *, current_is_last: bool = Fal
     if previous[-1] in _CHINESE_NUMERALS and _starts_with_unit(current, at_end=current_is_last):
         return False
     if previous[-1] in "-−" and current[0].isdigit():
+        return False
+    # 范围连接符在片段末尾时（下午3到 + 5点），下一段以数字开头仍属同一范围。
+    if previous[-1] in "到至~～" and (current[0].isdigit() or current[0] in _CHINESE_NUMERALS):
         return False
     if _NUMBER_PREFIX_END.search(previous) and current[0].isdigit():
         return False
@@ -286,9 +350,15 @@ def merge_segments(segments: list[str]) -> str:
 
     if not kept:
         return ""
+    # 句末纯标点片段（['门上有3','把手','。']）不算“后面还有内容”，
+    # 否则裸“把手”会被误判成中间片段的名词。
+    last_content = max(
+        (index for index, segment in enumerate(kept) if segment.strip(_PUNCT_STRIP_CHARS)),
+        default=len(kept) - 1,
+    )
     out = kept[0]
     for position, current in enumerate(kept[1:], start=1):
-        is_last = position == len(kept) - 1
+        is_last = position == last_content
         out += ("，" if _needs_separator(out, current, current_is_last=is_last) else "") + current
     return _strip_dup_punct(out)
 

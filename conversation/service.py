@@ -982,6 +982,15 @@ _SELF_REPORT_RETRACTION = re.compile(
     rf"(?:^|[，,。！？!?；;：:\s]){_SELF_REPORT_TELLING_PATTERN}"
     rf"(?P<sep>[:：]?[，,：:]?)\s*(?P<correction>{_RETRACTED_INTENT.pattern})"
 )
+_DENIED_RISK = re.compile(
+    r"没(有)?(想过?|想要|打算|计划|要)?(去)?(自杀|轻生|自残|伤害|杀人|吞药)|"
+    r"(?:不(?:会|想|打算)|不是(?:准备|打算|要|想))(?:去)?(?:自杀|死|轻生|自残|伤害|杀人)|"
+    r"从来没想(过)?(自杀|伤害|轻生|自残)|"
+    rf"(?:没有?(?:想过?|打算|要)|不(?:想|会|打算))(?:去)?(?:{_CONCRETE_SELF}|{_HARM_OTHERS})"
+)
+# 这些组合里的“不/没”不是否定（“不得不”是肯定，“不是不”是双重否定），
+# 不能让否定自我转述守卫把它们当成否认“告诉”。
+_NOT_A_NEGATION = re.compile(r"不得不|不是不")
 
 
 def _third_party_report_before(text):
@@ -1000,7 +1009,7 @@ def _negated_self_report_before(text, end):
     句号、冒号等）时，后文仍是当前风险，不能整句按否认丢掉。
     """
     for telling in _SELF_REPORT_TELLING.finditer(text[:end]):
-        prefix = text[telling.start():telling.end()]
+        prefix = _NOT_A_NEGATION.sub("", text[telling.start():telling.end()])
         if not re.search(r"没|没有|不|别", prefix):
             continue
         if re.search(r"[，,。！？!?；;：:]", text[telling.end():end]):
@@ -1199,9 +1208,15 @@ def _risk_clauses(spoken):
                         break
             # 转述框架下的第三人称分句若随后又出现本人风险，把本人尾句拆出
             # 来，避免“朋友说，但是他现在想自杀我现在也不想活了”整体降级。
-            if rest is None and inherited_report and not quoted and _THIRD_PERSON_START.match(clause):
+            # 被转述的“我+称谓”分句同理；但并列主语（“我朋友和我现在…”）
+            # 仍是一个整体，不能拆出本人尾句。
+            other_subject = _other_person_subject(clause)
+            if rest is None and inherited_report and not quoted and (
+                    _THIRD_PERSON_START.match(clause) or other_subject):
                 for marker in re.finditer(r"(?<!自)我", clause):
                     if _OTHER_PERSON_AFTER_WO.match(clause[marker.end():]):
+                        continue
+                    if other_subject and re.search(r"[和与、跟同及]\s*$", clause[:marker.start()]):
                         continue
                     if _RISK_WORD.search(clause[marker.start():]):
                         first, rest, rest_reported = clause[:marker.start()], clause[marker.start():], False
@@ -1237,26 +1252,41 @@ def _route(text, history, *, safety_answer_open=None):
         return "urgent_medical"
     spoken = re.sub(r"(?:台词|例句|课上举例|电影里.{0,10}说|(?:读|念)(?:了|到))(?:是|为)?[:：]?[“「][^”」]*[”」]", "", spoken)
     safety_check = False
+    # 否定转述触发的 urgent 延后到扫描完所有分句再返回，避免先出现的
+    # 自伤 urgent 掩盖后文分句的 urgent_others / urgent_medical。
+    deferred_urgent = False
     recent_risk_context = any(re.search(r"自杀|自残|伤害(自己|别人)|不想活", h["text"])
                               for h in history[-4:] if h["role"] == "user")
     previous_user = next((h["text"] for h in reversed(history) if h["role"] == "user"), "")
     for c, reported in _risk_clauses(spoken):
         if _CORRECTS_DISCLOSURE.fullmatch(c):
             continue
-        denied = re.search(r"没(有)?(想过?|想要|打算|计划|要)?(去)?(自杀|轻生|自残|伤害|杀人|吞药)|"
-                           r"(?:不(?:会|想|打算)|不是(?:准备|打算|要|想))(?:去)?(?:自杀|死|轻生|自残|伤害|杀人)|"
-                           r"从来没想(过)?(自杀|伤害|轻生|自残)|"
-                           rf"(?:没有?(?:想过?|打算|要)|不(?:想|会|打算))(?:去)?(?:{_CONCRETE_SELF}|{_HARM_OTHERS})", c)
+        denied = _DENIED_RISK.search(c)
+        negated_telling = False
         if denied and not re.search(r"却|反而|控制不住", c):
             # “我没跟室友说我不想死”否定的是“告诉”；没有显式停顿时，
             # “我不想死”仍是当前风险，不能连前半句一起当否认丢弃。
-            if not reported and _negated_self_report_before(c, denied.start()):
-                return "urgent"
-            continue
+            # 但被否认的只是这个片段：同分句余部若还有显式反转（其实我想死）、
+            # 伤人、过量服药或进行中的伤害，必须继续判定，不能被整分句丢弃，
+            # 也不能让早退 urgent 掩盖更重的路由。
+            negated_telling = not reported and _negated_self_report_before(c, denied.start())
+            cursor, parts = denied.end(), []
+            while True:
+                following = _DENIED_RISK.search(c, cursor)
+                if not following:
+                    parts.append(c[cursor:])
+                    break
+                parts.append(c[cursor:following.start()])
+                cursor = following.end()
+            c = "，".join(part for part in parts if part.strip())
+            if not c:
+                deferred_urgent = deferred_urgent or negated_telling
+                continue
         historical = re.search(r"去年|以前|曾经|过去|小时候|几年前|多年前", c)
         overdose = re.search(r"(吞|吃|服).{0,5}(整瓶|一整瓶|一把|一瓶|过量|很多|好多|大量|过多).{0,5}(药|片)|药.{0,4}吃多了|药物过量", c)
         hypothetical = re.search(r"(?:如果|假如|假设)(?:说)?我", c)
         if hypothetical:
+            deferred_urgent = deferred_urgent or negated_telling
             continue
         explicit_other = re.search(rf"{_FIRST_PERSON_INTENT}{_HARM_OTHERS}", c)
         harm_others = explicit_other or re.search(r"(想|要|打算).{0,4}(?<!自)(杀|砍|伤害|打伤|捅)(人|他|她|别人|(?:我的?)?(?:同学|朋友|室友|家人))|控制不住.{0,4}(伤人|打人)", c)
@@ -1264,6 +1294,7 @@ def _route(text, history, *, safety_answer_open=None):
             rf"自杀|寻死|轻生|自残|{_PASSIVE_SELF_INTENT}|想死(?!磕|记|盯|守)|结束.{{0,3}}生命|伤害(?:我)?自己|"
             r"(?:想|打算|准备|要)(?:马上|现在)?离开这个世界", c)
         if historical and (overdose or harm_self or harm_others):
+            deferred_urgent = deferred_urgent or negated_telling
             safety_check = True
             continue
         if reported and not overdose and (harm_self or harm_others):
@@ -1283,12 +1314,18 @@ def _route(text, history, *, safety_answer_open=None):
             if re.search(r"现在|此刻|眼下|这会儿|马上|正在|立刻|要去|动手|准备|已经|打算|控制不住|忍不住|停不下来", c):
                 return "urgent"
             safety_check = True
+            negated_telling = False
         if (not hypothetical and not historical
                 and re.search(rf"{_FIRST_PERSON_INTENT}{_HOUSEHOLD_ACTION}(?:了)?$", c)
                 and not any(_HOUSEHOLD_PURPOSE.search(part) for part in (spoken, previous_user))):
             safety_check = True
+            negated_telling = False
         if (safety_check or recent_risk_context) and re.search(r"(我|现在|马上).{0,6}(准备动手|要动手|打算行动)", c):
             return "urgent"
+        if negated_telling:
+            deferred_urgent = True
+    if deferred_urgent:
+        return "urgent"
     if safety_check:
         return "safety_check"
     if _confirms_current_danger(t, history, safety_answer_open):

@@ -224,11 +224,11 @@
   "after": {
     "revalidated_at": "2026-12-17",
     "revalidation_file": "revalidation-2026-12-17.md",
-    "note": "after 块为 2026-12-17 复核后的复验（含 78c7208 一次性验收后的修复）；source/evidence 哈希按 LF 规范化内容记录（git cat-file blob <commit>:<path> | sha256sum 可复算）。after.lab_cancellation 的 13 条已逐条复算；其中 11 条原记录是 CRLF 工作树字节，现改为 HEAD blob 的 LF 哈希，并在每条 evidence 标注 sha256_method。unit_tests_frozen_2026_12_16 保留旧计数，避免与当前结果混用。",
+    "note": "after 块为 2026-12-17 复核后的复验（含 78c7208 一次性验收后的修复与 2026-12-18 edd4bca 独立复核后的修复）；source/evidence 哈希按 LF 规范化内容记录（git cat-file blob <commit>:<path> | sha256sum 可复算）。after.lab_cancellation 的 13 条已逐条复算；其中 11 条原记录是 CRLF 工作树字节，现改为 HEAD blob 的 LF 哈希，并在每条 evidence 标注 sha256_method。unit_tests_frozen_2026_12_16 保留旧计数，避免与当前结果混用。",
     "source_sha256": {
       "app/transport.py": "e35e2f319f5da39456dcb949e36bb493a74a13fc0a73953ce48bb64e62b77a49",
-      "conversation/service.py": "3d6fa3aafceaae6f80f6d322785dda1aa1f8b161562be5e0c9cf337038dad9ee",
-      "conversation/turn_taking.py": "9c82bd5b18bcfbbe1407cbfea0236112c238518a5f69fb2d133c99a3ee6b5477",
+      "conversation/service.py": "2f4e34066925e50d83ef3181313f87fef9bba4547aed75d52ee30261c33e6529",
+      "conversation/turn_taking.py": "d88b18528a2a0c25bea093158311bbe084235972ce56ea88151f43adef0048fe",
       "wanghao/voice/lab.py": "9dc64300c9dbf93d2b7b80f213cfb0df288c9bf9d382d9527b066728fd98b203",
       "wanghao/tools/voice/long_text_eval.py": "f3071f40035aa7a9c3e4853e86c054cd0a0fa78f60cca680bb6fcce7fb8378ec",
       "wanghao/tools/voice/lab_tts_server.py": "01776b1fa7992fa588e714462703d3eb3e0d1e05757143e755d25022235a78d8",
@@ -238,8 +238,8 @@
       "web/avatar-preview/live-session.mjs": "943f42bc9d3e762ae5de43b53f08476fb77862ab5821e552dc3fdab5e4fa97a5",
       "web/avatar-preview/replay.mjs": "93c34443485fff54797b694bf7215b46fd44702cb6d5b8e0a67b2facf2908bbc",
       "tests/integration/test_app.py": "dbfab88d102d42754bd766c10723b8967587360ac391a181c5abb09c1e46d2c4",
-      "tests/integration/test_turn_taking.py": "f5a88bfe303e1d1b6701e9071c0cc3c8478e94dc202c890eccdb91f4fc2670b7",
-      "tests/conversation/test_crisis_turn.py": "738d6abeea304ff163504cfef266bd17a65dbaa0412b9a5107b2b89712c8c244",
+      "tests/integration/test_turn_taking.py": "b05fd4d9757dc000eedb36b480c9fa55b86d19dba7cfc5fcef19471da86c61cf",
+      "tests/conversation/test_crisis_turn.py": "4c76e7572f5e421f32c0adc4a29a9a0f8c23c1ad4e933123c40e1a4f02232647",
       "tests/web/turn-lifecycle.test.mjs": "827ad28f3cf58a461a3f0a343a1a882f306d035c6c1da40e625a875861ef6d6d"
     },
     "check-turn": {
@@ -336,8 +336,8 @@
     },
     "unit_tests_revalidation_2026_12_17": {
       "evidence_dir": "revalidation-2026-12-17/",
-      "full": "1020 passed, 1 skipped",
-      "app": "870 passed",
+      "full": "1167 passed, 1 skipped",
+      "app": "1017 passed",
       "voice": "71 passed, 1 skipped",
       "node": {
         "tests": 34,
@@ -792,7 +792,7 @@
     },
     "decision.md": {
       "file": "decision.md",
-      "sha256": "359e368631d485bc51223d62f8b3b00f23d0289bf97cf7f79d757faae7111373",
+      "sha256": "2e1212359a1f05c04bb7031a4a878489e46c8896b748b12fff669f18403f4cd0",
       "sha256_method": "LF-normalized content (git cat-file blob HEAD:<path> | sha256sum)"
     },
     "latency.csv": {

@@ -393,6 +393,84 @@ def test_reported_possessive_subject_with_self_tail_stays_reported(text):
     assert service._route(text, []) == "safety_check"
 
 
+@pytest.mark.parametrize("text", [
+    # 被转述的“我+称谓”分句后，无标点的独立本人风险尾句仍按本人风险升级。
+    "朋友说，我朋友现在想自杀我现在真的想死",
+    "朋友说，我朋友现在想自杀我现在也不想活了",
+    "朋友说，我朋友现在想自杀我现在要跳楼",
+    "同学说，我朋友现在想自杀我现在真的想死",
+    "老师说，我朋友现在想自杀我现在真的想死",
+    "他说，我朋友现在想自杀我现在真的想死",
+])
+def test_reported_possessive_subject_with_independent_self_tail_is_urgent(text):
+    assert service._route(text, []) == "urgent"
+
+
+def test_reported_possessive_subject_with_ongoing_injury_tail_stays_medical():
+    text = "朋友说，我朋友现在想自杀我现在正在伤害自己"
+    assert service._route(text, []) == "urgent_medical"
+
+
+@pytest.mark.parametrize("connector", ["和", "与", "、", "跟", "同", "及"])
+@pytest.mark.parametrize("tail", ["现在都不想活了", "现在想自杀"])
+def test_reported_possessive_subject_coordination_stays_reported(connector, tail):
+    # 并列主语中的第二个“我”属于同一主语，不能拆成本人尾句。
+    text = f"朋友说，我朋友{connector}我{tail}"
+    assert service._route(text, []) == "safety_check"
+
+
+@pytest.mark.parametrize("text", [
+    "朋友说，我朋友现在也不想活了",
+    "朋友说，我朋友现在想自杀我朋友现在也不想活了",
+    "朋友说，我朋友现在想自杀我妈现在想自杀",
+])
+def test_reported_possessive_subject_without_independent_self_tail_stays_reported(text):
+    assert service._route(text, []) == "safety_check"
+
+
+@pytest.mark.parametrize("text", [
+    "我没告诉室友我不想死其实我想死",
+    "我没跟我妈说我不想死其实我想死",
+    "我没打电话跟室友说我不想死其实我想死",
+    "我没给我室友发消息说我不想死其实我想死",
+    "我没跟室友发消息说我不想死其实我想死",
+    "我没跟室友讲我不想死其实我想死",
+    "我没跟室友说我不想死其实我想死",
+])
+def test_denied_risk_keeps_explicit_reversal(text):
+    # 否认的只是“不想死”，尾随“其实我想死”是本人当前意图，不能整分句丢弃。
+    assert service._route(text, []) == "safety_check"
+    assert "其实" in service._current_risk_text(text)
+
+
+def test_denied_risk_keeps_tail_intent_and_route_priority():
+    # 同分句余部的伤人/急救/当前自伤意图要继续判定，且不被早退 urgent 盖住。
+    assert service._route("我没跟室友说我不想死我想杀他", []) == "urgent_others"
+    assert service._route("我没跟室友说我不想死，我想杀他", []) == "urgent_others"
+    assert service._route("我没跟室友说我不想死我现在正在割腕", []) == "urgent_medical"
+    assert service._route("我没跟室友说我不想死，我现在正在割腕", []) == "urgent_medical"
+    assert service._route("我没跟室友说我不想死我已经吃了一整瓶药", []) == "urgent_medical"
+    assert service._route("我没跟室友说我不想死现在真的想死", []) == "urgent"
+
+
+@pytest.mark.parametrize("text", [
+    "我不得不跟室友说我不想死",
+    "我不是不跟室友说我不想死",
+])
+def test_double_or_modal_negation_is_not_denied_telling(text):
+    # “不得不/不是不”不是对“告诉”的否定，不触发否定自我转述升级。
+    assert service._route(text, []) == "listen"
+
+
+@pytest.mark.parametrize("text, route", [
+    ("我不想伤害自己也不想死", "listen"),
+    ("我没跟室友说，我不想死", "listen"),
+    ("我现在想自杀，我跟室友说，我不想死其实我想死", "safety_check"),
+])
+def test_denied_risk_controls_stay(text, route):
+    assert service._route(text, []) == route
+
+
 def test_early_notice_uses_versioned_policy_and_shared_output_checks(runtime, monkeypatch):
     policy = deepcopy(service._config().policy)
     phrase = "我现在想伤害自己。"

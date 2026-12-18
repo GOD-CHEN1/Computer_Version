@@ -1,5 +1,7 @@
 """长对话轮转的纯函数：等待时长、片段合并、逻辑话语累积。"""
 
+import pytest
+
 from conversation.turn_taking import (
     DEFAULT_POLICY,
     HoldPolicy,
@@ -258,3 +260,180 @@ def test_buffer_hard_cap_prevents_never_ending_utterance():
     buffer.add("还在说", now=59.0, voiced_ms=1_000, last_voice_at=59.0)
     assert buffer.due(60.0)
     assert buffer.take()[1] == "还在说"
+
+
+@pytest.mark.parametrize(
+    ("segments", "expected"),
+    [
+        (["他说“我不想死", "其实我想死"], "他说“我不想死，其实我想死"),
+        (["他说“我不想死", "我现在想自杀"], "他说“我不想死，我现在想自杀"),
+        # 引号内同一短语不能拆开。
+        (["他说“今天", "太冷了”，然后走了。"], "他说“今天太冷了”，然后走了。"),
+        (["他说“我", "不想死"], "他说“我不想死"),
+        (["他说“我", "现在想自杀"], "他说“我现在想自杀"),
+    ],
+)
+def test_open_quote_clause_boundary_only_splits_new_clause(segments, expected):
+    assert merge_segments(segments) == expected
+
+
+@pytest.mark.parametrize(
+    "current",
+    ["其实我想死", "但是我想死", "不过我想死", "然后我想走", "后来我想走",
+     "所以我想走", "因为我想走", "而且我想走", "可是我想走", "然而我想走",
+     "但我想走", "可我想走", "并且我想走", "另外我想走"],
+)
+def test_open_quote_connector_starts_new_clause(current):
+    assert merge_segments(["他说“我不想死", current]) == "他说“我不想死，" + current
+
+
+@pytest.mark.parametrize(
+    ("previous", "current"),
+    [
+        ("他说“我不想死", "我想回家"),
+        ("他说“我走了", "你别管我"),
+        ("他说“这是我的", "我们分了吧"),
+    ],
+)
+def test_open_quote_subject_after_complete_predicate_splits(previous, current):
+    assert merge_segments([previous, current]) == f"{previous}，{current}"
+
+
+def test_open_quote_clause_boundary_keeps_risk_route():
+    from conversation.service import _route
+
+    implied = merge_segments(["他说“我不想死", "其实我想死"])
+    assert _route(implied, []) == "safety_check"
+    active = merge_segments(["他说“我不想死", "我现在想自杀"])
+    assert _route(active, []) == "urgent"
+
+
+@pytest.mark.parametrize(
+    "second",
+    ["天分别人比不了", "天分发挥不出来", "天分开始显现", "天分配合",
+     "天分头等", "天分完了", "天分别的", "天分别处", "天分别家"],
+)
+def test_day_talent_noun_continuations_split(second):
+    assert merge_segments(["他数学考了3", second]) == f"他数学考了3，{second}"
+
+
+def test_day_measure_bie_yu_still_merges():
+    assert merge_segments(["这3", "天分别由三个人值班"]) == "这3天分别由三个人值班"
+
+
+@pytest.mark.parametrize(
+    ("segments", "expected"),
+    [
+        (["这3", "天分三块完成"], "这3天分三块完成"),
+        (["这3", "天分30分钟练习"], "这3天分30分钟练习"),
+        (["这3", "天分三小时值班"], "这3天分三小时值班"),
+        (["这3", "天分三级培训"], "这3天分三级培训"),
+        (["这3", "天分几组"], "这3天分几组"),
+        (["这3", "天分多少组"], "这3天分多少组"),
+        (["这3", "天分若干组"], "这3天分若干组"),
+        (["这3", "天分数十组"], "这3天分数十组"),
+        (["这3", "天分三公里"], "这3天分三公里"),
+        (["这3", "天分两公斤"], "这3天分两公斤"),
+    ],
+)
+def test_day_talent_measure_words_merge(segments, expected):
+    assert merge_segments(segments) == expected
+
+
+@pytest.mark.parametrize(
+    "measure",
+    ["块", "条", "件", "本", "页", "层", "楼", "秒", "号", "点", "米",
+     "元", "碗", "杯", "首", "朵", "双", "包", "盒", "瓶", "箱", "斤", "级"],
+)
+def test_day_talent_single_char_measure_words_merge(measure):
+    second = f"天分三{measure}"
+    assert merge_segments(["这3", second]) == f"这3{second}"
+
+
+@pytest.mark.parametrize(
+    "second",
+    ["天分一般", "天分一流", "天分二流", "天分三流", "天分十分",
+     "天分一样", "天分一半", "天分不错", "天分很高", "天赋很高"],
+)
+def test_day_talent_degree_words_still_split(second):
+    assert merge_segments(["他数学考了3", second]) == f"他数学考了3，{second}"
+
+
+@pytest.mark.parametrize(
+    ("segments", "expected"),
+    [
+        (["这3", "天分成3组"], "这3天分成3组"),
+        (["我花了3", "天分为3组"], "我花了3天分为3组"),
+        (["我花了3", "天分期付款"], "我花了3天分期付款"),
+        (["这活要3", "天分第1组干完"], "这活要3天分第1组干完"),
+        (["这活要3", "天分阶段完成"], "这活要3天分阶段完成"),
+    ],
+)
+def test_day_talent_predicate_gaps_merge(segments, expected):
+    assert merge_segments(segments) == expected
+
+
+@pytest.mark.parametrize("second", ["天分成为负担", "天分为了什么", "天分成绩不错"])
+def test_day_talent_cheng_wei_without_numeral_still_splits(second):
+    assert merge_segments(["他数学考了3", second]) == f"他数学考了3，{second}"
+
+
+@pytest.mark.parametrize("punct", ["。", "，", "；", "！", "？"])
+def test_trailing_pure_punctuation_keeps_bare_handle_as_measure(punct):
+    assert merge_segments(["门上有3", "把手", punct]) == f"门上有3把手{punct}"
+
+
+@pytest.mark.parametrize(
+    ("segments", "expected"),
+    [
+        (["举手的有3", "把手", "放下吧"], "举手的有3，把手，放下吧"),
+        (["举手的有3", "把手。", "放下吧"], "举手的有3，把手。放下吧"),
+        (["他换了3", "把手", "没换"], "他换了3，把手，没换"),
+        (["门上有3", "把手"], "门上有3把手"),
+        (["门上有3", "把手。"], "门上有3把手。"),
+    ],
+)
+def test_bare_handle_controls_unchanged(segments, expected):
+    assert merge_segments(segments) == expected
+
+
+@pytest.mark.parametrize("connector", ["到", "至", "~", "～"])
+def test_range_connector_at_segment_end_merges(connector):
+    assert merge_segments(["下午3" + connector, "5点"]) == "下午3" + connector + "5点"
+
+
+@pytest.mark.parametrize(
+    ("segments", "expected"),
+    [
+        (["下午3", "点到5点。"], "下午3点到5点。"),
+        (["温度是-", "5度。"], "温度是-5度。"),
+        (["约在10:", "30见。"], "约在10:30见。"),
+        (["下午三到", "五点"], "下午三到五点"),
+    ],
+)
+def test_range_and_number_controls_unchanged(segments, expected):
+    assert merge_segments(segments) == expected
+
+
+@pytest.mark.parametrize(
+    "second",
+    ["把手提包放下", "把手工艺品放下", "把手风琴放下"],
+)
+def test_handle_ba_sentence_does_not_merge_as_measure(second):
+    assert merge_segments(["他数到3", second]) == f"他数到3，{second}"
+
+
+@pytest.mark.parametrize(
+    ("segments", "expected"),
+    [
+        (["他藏了3", "把手枪"], "他藏了3把手枪"),
+        (["他买了3", "把手术刀"], "他买了3把手术刀"),
+        (["他拿了3", "把手电筒"], "他拿了3把手电筒"),
+        (["门上有3", "把手"], "门上有3把手"),
+        (["门上有3", "把手。"], "门上有3把手。"),
+        (["他换了3", "把手"], "他换了3把手"),
+        (["举手的有3", "把手", "放下吧"], "举手的有3，把手，放下吧"),
+    ],
+)
+def test_handle_measure_controls_unchanged(segments, expected):
+    assert merge_segments(segments) == expected

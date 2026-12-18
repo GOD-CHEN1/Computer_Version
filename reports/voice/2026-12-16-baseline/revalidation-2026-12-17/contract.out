@@ -1,5 +1,5 @@
-OK  opening-interrupt  (18)  有声开场被打断，模拟静音 PCM 块，取消后有迟到数据
-OK  text-and-memory  (10)  摄像头不可用、文字开场、明确要求保存偏好
-OK  visual-practice  (13)  文字开场、视觉事件、练习场景和待确认记忆
-OK  tts-fallback  (10)  TTS 超时改字幕，同一会话再次 ready 后继续文字交流
-OK  voice-switch  (2)  会话中换音色：重发 ready 携带可选 voice 字段
+OK  opening-interrupt  (18)  ������������ϣ�ģ�⾲�� PCM �飬ȡ�����гٵ�����
+OK  text-and-memory  (10)  ����ͷ�����á����ֿ�������ȷҪ�󱣴�ƫ��
+OK  visual-practice  (13)  ���ֿ������Ӿ��¼�����ϰ�����ʹ�ȷ�ϼ���
+OK  tts-fallback  (10)  TTS ��ʱ����Ļ��ͬһ�Ự�ٴ� ready ��������ֽ���
+OK  voice-switch  (2)  �Ự�л���ɫ���ط� ready Я����ѡ voice �ֶ�
