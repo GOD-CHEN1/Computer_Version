@@ -6,6 +6,11 @@
 *.command text eol=lf
 *.sh text eol=lf
 
+# Normalize Worker sources and generated code before checkout on Windows.
+vision/runtime/worker.classic.js text eol=lf
+vision/tools/build_worker.mjs text eol=lf
+.github/workflows/*.yml text eol=lf
+
 # 图片和二进制文档不做行尾转换
 *.png binary
 *.jpg binary

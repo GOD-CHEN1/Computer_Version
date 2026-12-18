@@ -17,6 +17,7 @@ const runtime = join(here, "..", "runtime");
 /** 去掉 ESM 的 export 关键字与相对 import，其余原样保留。 */
 function toClassic(file) {
   return readFileSync(join(runtime, file), "utf8")
+    .replace(/\r\n?/g, "\n")
     .replace(/^import\s[^;]*;\s*$/gm, "")
     .replace(/^export\s+(?=(async\s+)?function|const|let|class)/gm, "")
     .replace(/^export\s*\{[^}]*\};?\s*$/gm, "")
