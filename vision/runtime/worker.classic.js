@@ -2516,6 +2516,10 @@ function createEmotionTracker({
       t_ms,
       // 不给标签时保持空数组；调用方只在 emit_model_result 为 true 时才发 model_result
       labels,
+      // 顶层候选即使低于阈值也报出来，界面可以显示“低于阈值”而不是空白
+      top_label: sorted?.[0]?.label_id ?? null,
+      top_score: sorted?.[0]?.score ?? null,
+      weak: Boolean(weak),
       emit_model_result: emitModelResult,
       model_version: active.modelVersion,
       label_version: active.labelVersion ?? undefined,

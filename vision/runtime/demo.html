@@ -770,10 +770,12 @@
               if (!state || !state.affect) return;
               const region = state.intensity?.perRegion ?? {};
               const lines = [
-                // 标签：系统此刻判成什么（不是心理结论）；无候选写“未确定”
+                // 标签：系统此刻判成什么（不是心理结论）；低于阈值也显示，标注“低于阈值”
                 state.labels?.length
                   ? "标签 " + state.labels.map((item) => item.label_id + " " + item.score.toFixed(2)).join(" · ")
-                  : "标签 未确定（无候选）",
+                  : state.top_label
+                    ? "标签 " + state.top_label + " " + Number(state.top_score ?? 0).toFixed(2) + "（低于阈值）"
+                    : "标签 未确定（无候选）",
                 `效价 ${state.affect.valence.toFixed(2)} · 唤醒 ${state.affect.arousal.toFixed(2)} · 置信 ${state.affect.confidence.toFixed(2)}`
                   + (state.affect.consistency ? ` · 一致性 ${state.affect.consistency.status}` : ""),
                 `强度 ${state.intensity?.overall ?? "?"}（眉 ${region.brow ?? "?"} / 眼 ${region.eye ?? "?"} / 口 ${region.mouth ?? "?"}）`,
