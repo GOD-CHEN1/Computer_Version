@@ -125,6 +125,54 @@ export function trackPointFB(prevPyr, nextPyr, point, options = {}) {
   return { ok: fbError <= maxFb, point: forward, fbError };
 }
 
+/**
+ * RANSAC 稳健相似变换：少量参考点跑偏（镜框、反光、眼睑）时排除外点。
+ * 每次随机取 2 个点解相似变换，按重投影误差 < threshold 计内点，最后用内点重拟合。
+ */
+export function ransacSimilarity(src, dst, { threshold = 1.5, iterations = 80, minInliers = 4 } = {}) {
+  const n = Math.min(src.length, dst.length);
+  if (n < 2) return null;
+  let best = null;
+  let bestInliers = [];
+  for (let iter = 0; iter < iterations; iter += 1) {
+    const i = Math.floor(Math.random() * n);
+    let j = Math.floor(Math.random() * n);
+    if (i === j) j = (j + 1) % n;
+    const transform = similarityFromPair(src[i], src[j], dst[i], dst[j]);
+    if (!transform) continue;
+    const inliers = [];
+    for (let k = 0; k < n; k += 1) {
+      const predicted = applySimilarity(transform, src[k]);
+      if (Math.hypot(predicted.x - dst[k].x, predicted.y - dst[k].y) <= threshold) inliers.push(k);
+    }
+    if (inliers.length > bestInliers.length) {
+      best = transform;
+      bestInliers = inliers;
+    }
+  }
+  if (!best || bestInliers.length < Math.min(minInliers, n)) {
+    return estimateSimilarity(src, dst);
+  }
+  const refined = estimateSimilarity(
+    bestInliers.map((index) => src[index]),
+    bestInliers.map((index) => dst[index]),
+  );
+  return refined ? { ...refined, inliers: bestInliers.length } : best;
+}
+
+/** 两个点对解相似变换：src 向量旋转/缩放后对齐 dst 向量 */
+export function similarityFromPair(p0, p1, q0, q1) {
+  const sx = p1.x - p0.x;
+  const sy = p1.y - p0.y;
+  const qx = q1.x - q0.x;
+  const qy = q1.y - q0.y;
+  const den = sx * sx + sy * sy;
+  if (den < 1e-6) return null;
+  const a = (sx * qx + sy * qy) / den;
+  const b = (sx * qy - sy * qx) / den;
+  return { a, b, tx: q0.x - (a * p0.x - b * p0.y), ty: q0.y - (b * p0.x + a * p0.y) };
+}
+
 /** 2D 相似变换最小二乘：dst ≈ [a -b; b a] src + [tx,ty] */
 export function estimateSimilarity(src, dst) {
   const n = Math.min(src.length, dst.length);
@@ -166,7 +214,10 @@ const REFERENCE = [168, 6, 197, 33, 263];
  * @param {{gray:Float32Array,width:number,height:number,landmarks:Array}} input
  * @returns {{valid:boolean, mouth:number|null, cheek:number|null, refCount:number, tracked:number, reason:string|null}}
  */
-export function computeFrameResiduals({ prevGray, prevWidth, prevHeight, gray, width, height, landmarks, levels = 3 }) {
+export function computeFrameResiduals({
+  prevGray, prevWidth, prevHeight, gray, width, height, landmarks,
+  levels = 3, ransac = true, ransacThreshold = 1.5,
+}) {
   if (!prevGray || !gray || !Array.isArray(landmarks) || landmarks.length === 0) {
     return { valid: false, mouth: null, cheek: null, refCount: 0, tracked: 0, reason: "no_input" };
   }
@@ -191,10 +242,11 @@ export function computeFrameResiduals({ prevGray, prevWidth, prevHeight, gray, w
   if (refValid.length < 4) {
     return { valid: false, mouth: null, cheek: null, refCount: refValid.length, tracked: 0, reason: "ref_points" };
   }
-  const transform = estimateSimilarity(
-    refValid.map((p) => ({ x: p.x, y: p.y })),
-    refValid.map((p) => p.result.point),
-  );
+  const refSrc = refValid.map((p) => ({ x: p.x, y: p.y }));
+  const refDst = refValid.map((p) => p.result.point);
+  const transform = ransac
+    ? ransacSimilarity(refSrc, refDst, { threshold: ransacThreshold })
+    : estimateSimilarity(refSrc, refDst);
   if (!transform) {
     return { valid: false, mouth: null, cheek: null, refCount: refValid.length, tracked: 0, reason: "similarity" };
   }
