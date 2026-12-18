@@ -2,7 +2,10 @@
 logs/
 !members/*/logs/
 members/*/logs/*
+# 目录名恰好以 .md 结尾时不能把整个目录放行
+members/*/logs/*.md/
 !members/*/logs/*.md
+members/*/logs/*.md/*
 
 # macOS
 .DS_Store
@@ -86,3 +89,5 @@ assets/voice/analysis/
 
 # ASR sandbox interpreter
 .venv-asr/
+# 日志目录只放行直属 Markdown；.env.example 也不入库
+members/*/logs/.env.example
