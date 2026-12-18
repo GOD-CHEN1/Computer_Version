@@ -19,8 +19,8 @@ test("scoreEmotions：时序 boost 能把弱微笑抬成 happiness", () => {
   assert.ok(pick(boosted) > pick(base));
 });
 
-test("tracker：temporalEvidence=true 时输出 temporal 证据；无 LK 也能跑", () => {
-  const tracker = createEmotionTracker({ temporalEvidence: true, intervalMs: 0, stateIntervalMs: 0, onlyOnChange: false });
+test("tracker：temporal=true 时输出 temporal 证据；无 LK 也能跑", () => {
+  const tracker = createEmotionTracker({ temporal: true, intervalMs: 0, stateIntervalMs: 0, onlyOnChange: false });
   let state = null;
   for (let t = 0; t <= 800; t += 100) {
     state = tracker.update(face(0.2), t, "good", {});
@@ -31,7 +31,7 @@ test("tracker：temporalEvidence=true 时输出 temporal 证据；无 LK 也能�
 
 test("tracker：LK 残差进入时序（mouth/cheek 越高，happiness 证据越强）", () => {
   const run = (mouth, cheek) => {
-    const tracker = createEmotionTracker({ temporalEvidence: true, intervalMs: 0, stateIntervalMs: 0, onlyOnChange: false });
+    const tracker = createEmotionTracker({ temporal: true, intervalMs: 0, stateIntervalMs: 0, onlyOnChange: false });
     let last = null;
     for (let t = 0; t <= 900; t += 100) {
       last = tracker.update(face(0.1), t, "good", {
@@ -44,4 +44,22 @@ test("tracker：LK 残差进入时序（mouth/cheek 越高，happiness 证据越
   const low = run(0.01, 0.01);
   const high = run(0.08, 0.06);
   assert.ok(high >= low, `high=${high} low=${low}`);
+});
+
+test("tracker：speaking=true 时暂停口部时序增强（speechPolicy 仍可独立工作）", () => {
+  const run = (speaking) => {
+    const tracker = createEmotionTracker({ temporal: true, intervalMs: 0, stateIntervalMs: 0, onlyOnChange: false });
+    let last = null;
+    for (let t = 0; t <= 900; t += 100) {
+      last = tracker.update(face(0.1), t, "good", {
+        speaking,
+        lk: { t_ms: t, mouth: 0.08, cheek: 0.06, mode: "flow" },
+      });
+    }
+    return last?.temporal?.happiness?.boost ?? 0;
+  };
+  const quiet = run(false);
+  const speaking = run(true);
+  assert.ok(quiet > 0, "quiet=" + quiet);
+  assert.equal(speaking, 0, "speaking=" + speaking);
 });

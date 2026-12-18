@@ -197,6 +197,7 @@ self.onmessage = async function (event) {
           gaze: gaze,
           head: head,
           plan: plan,
+          speaking: message.speaking === true,
         });
         // 会话聚合：每帧喂一次摘要所需的原始计数（不保留帧）
         if (visionWindow) {

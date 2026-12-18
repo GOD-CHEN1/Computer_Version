@@ -90,8 +90,9 @@ $$
 | 相似（平移+旋转+缩放） | 4 | 平面内转头、远近变化 | 不能解释透视/三维转头 |
 | 仿射 | 6 | 平面倾斜、轻微透视 | 参数多，参考点少时容易过拟合局部动作 |
 
-本项目默认 **相似变换**：参考点只有 5 个时，4 参数比 6 参数稳；仿射作为可选项，
-等参考点更多、标定更充分再启用。
+本项目默认 **相似变换**：参考点只有 5 个时，4 参数比 6 参数稳；仿射作为可选项。
+**部署边界**：按 PR43 的结论，LK/A1 只做离线探索，不部署到浏览器；本章的运行时实现保留在
+`exp/lk-runtime` 实验分支，合入主线的只有离线 DTW 与文档。
 
 相似变换写成：
 
@@ -207,10 +208,10 @@ video 帧
 
 | 模块 | 状态 |
 | --- | --- |
-| 金字塔 LK + FB | ✅ `vision/runtime/emotion/lk.js` |
+| 金字塔 LK + FB | ✅ 实现曾在 `exp/lk-runtime` 实验分支（不随 PR 部署） |
 | 相似变换最小二乘 | ✅ `estimateSimilarity` |
-| RANSAC | ✅ `ransacSimilarity` |
-| 局部残差 + 门控 | ✅ `computeFrameResiduals` |
+| RANSAC | ✅ 实验分支 `ransacSimilarity` |
+| 局部残差 + 门控 | ✅ 实验分支 `computeFrameResiduals` |
 | 仿射模型 | ⬜ 预留（参考点多时再启用） |
 | DTW | ✅ 离线 `vision/tools/dtw.mjs` |
 | 接 PR43 时序 | ⬜ 下一步 |

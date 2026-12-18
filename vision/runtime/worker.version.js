@@ -1,2 +1,2 @@
 // 由 vision/tools/build_worker.mjs 自动生成，请勿手改
-export const WORKER_VERSION = "84ed09c172";
+export const WORKER_VERSION = "63c830fdde";

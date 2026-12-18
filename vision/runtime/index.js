@@ -16,7 +16,6 @@
  */
 
 import { createPipeline } from "./pipeline.js";
-import { computeFrameResiduals, toGray } from "./emotion/lk.js";
 import { eyeGaze, faceBox, headPose } from "./signals.js";
 import { createBudgetGovernor, createFrameScheduler } from "./scheduler.js";
 import { createEmotionTracker } from "./emotion.js";
@@ -181,9 +180,8 @@ export function createEmotionFromConfig(config = {}) {
     intervalMs: config.emotionIntervalMs,
     stateIntervalMs: config.emotionStateIntervalMs,
     minScore: config.emotionMinScore,
-    // emotionTemporal 可以是外部适配器对象，也可以只是布尔开关；布尔时走内部时序
-    temporal: typeof config.emotionTemporal === "object" ? config.emotionTemporal : null,
-    temporalEvidence: config.emotionTemporal === true,
+    // 只认布尔 true；默认 false，避免改变默认 metrics 回放
+    temporal: config.emotionTemporal === true,
     speechPolicy: config.emotionSpeechPolicy,
     classifier: normalizeClassifier(config.emotionClassifier),
     onClassifierError: config.onClassifierError ?? config.onError ?? null,
@@ -213,8 +211,7 @@ export async function startVision(videoElement, onObservation, options = {}) {
   const t0 = config.relativeTime ? config.now() : 0;
   const clock = () => config.now() - t0;
 
-  const useWorker = config.useWorker && !config.lk;
-  return useWorker
+  return config.useWorker
     ? startWithWorker(videoElement, onObservation, config, clock)
     : startOnMainThread(videoElement, onObservation, config, clock);
 }
@@ -223,6 +220,11 @@ export async function startVision(videoElement, onObservation, options = {}) {
  * 实测帧率统计：processed 是"真正跑完推理的帧数"，不是 rAF 次数。
  * 基线要求记录 10–15 FPS 的实测值，以及 GPU/CPU delegate 的对比。
  */
+function readSpeaking(config) {
+  if (typeof config.speaking === "function") return config.speaking() === true;
+  return config.speaking === true;
+}
+
 function createStats(config, clock, levelOf = null) {
   const state = { processed: 0, errors: 0, last: clock(), startedAt: clock() };
   const timer = setInterval(() => {
@@ -295,11 +297,6 @@ async function startOnMainThread(videoElement, onObservation, config, clock) {
   probe.width = config.probeSize;
   probe.height = config.probeSize;
   const probeCtx = probe.getContext("2d", { willReadFrequently: true });
-  // LK 只用 160×120 灰度图，够追踪嘴角/面颊；不保留整帧
-  const lkCanvas = config.lk && typeof document !== "undefined" ? document.createElement("canvas") : null;
-  if (lkCanvas) { lkCanvas.width = 160; lkCanvas.height = 120; }
-  const lkCtx = lkCanvas ? lkCanvas.getContext("2d", { willReadFrequently: true }) : null;
-  let lkPrev = null;
 
   let landmarker = null;
   let stopped = false;
@@ -339,39 +336,21 @@ async function startOnMainThread(videoElement, onObservation, config, clock) {
       lastInferMs = now;
       stats.countFrame();
       const face = result?.faceLandmarks?.[0] ?? null;
-      let lk = null;
-      if (config.lk && face && lkCtx) {
-        try {
-          lkCtx.drawImage(videoElement, 0, 0, 160, 120);
-          const gray = toGray(lkCtx.getImageData(0, 0, 160, 120));
-          if (lkPrev) {
-            lk = computeFrameResiduals({
-              prevGray: lkPrev.gray, prevWidth: 160, prevHeight: 120,
-              gray, width: 160, height: 120, landmarks: face, levels: 2,
-            });
-          }
-          lkPrev = { gray };
-        } catch {
-          lk = { valid: false, mouth: null, cheek: null, refCount: 0, tracked: 0, reason: "lk_error" };
-        }
-      }
       const frame = {
         t_ms: now,
         landmarks: face,
         blendshapes: result?.faceBlendshapes ?? null,
         brightness: face ? estimateBrightness() : null,
         plan,
-        lk,
       };
       if (config.onFrame) config.onFrame(frame, result);
-      if (config.onLk) config.onLk(lk, frame);
       pipeline.feed(frame);
       if (emotion && frame.blendshapes) {
         // 质量门槛用同一帧的判据：低光/人脸太小/偏头时不发表情标签。
         const snapshot = pipeline.debug();
         // 真实模型需要原图与脸框；规则版会忽略这两个字段。gaze/head 供 FR1 事件与过程量使用。
         const extras = face
-          ? { source: videoElement, box: faceBox(face), gaze: eyeGaze(face), head: headPose(face), plan, lk: frame.lk ?? null }
+          ? { source: videoElement, box: faceBox(face), gaze: eyeGaze(face), head: headPose(face), plan, speaking: readSpeaking(config) }
           : {};
         const model = emotion.update(frame.blendshapes, frame.t_ms, snapshot.quality, extras);
         // 契约第 2 版允许 unknown 带空 labels。运行时只在有候选时推送分类，

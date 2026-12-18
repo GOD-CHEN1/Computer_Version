@@ -114,8 +114,6 @@
               <option value="CPU">CPU</option>
             </select>
           </label>
-          <label><input type="checkbox" id="lk"> LK 光流（强制主线程）</label>
-          <span id="lkOut" class="hint"></span>
         </div>
 
         <div class="panel" style="margin-top:10px">
@@ -662,8 +660,7 @@
       startBtn.addEventListener("click", async () => {
         startBtn.disabled = true;
         cameraAborted = false;
-        const lkEnabled = document.getElementById("lk")?.checked === true;
-        const useWorker = modeEl.value === "worker" && !lkEnabled;
+        const useWorker = modeEl.value === "worker";
         const delegate = delegateEl.value;
         statusEl.textContent = `正在加载模型（${useWorker ? "Worker" : "主线程"} / ${delegate}）…`;
         try {
@@ -695,19 +692,11 @@
             paint(observation);
             statusEl.textContent = `运行中 · 最新 ${observation.event}/${observation.quality}`;
           };
-          const lkOut = document.getElementById("lkOut");
           const baseOptions = {
             useWorker,
-            lk: lkEnabled,
-            emotionTemporal: lkEnabled,
             delegate,
             onFrame: useWorker ? null : (frame) => drawLandmarks(frame),
-            onLk: (result) => {
-              if (!lkOut) return;
-              lkOut.textContent = result?.valid
-                ? "LK 嘴 " + result.mouth.toFixed(3) + " / 颊 " + (result.cheek == null ? "-" : result.cheek.toFixed(3)) + " / 点 " + result.tracked
-                : (lkEnabled ? "LK " + (result?.reason ?? "等待中") : "");
-            },
+
             onStats: (stats) => {
               statsEl.textContent =
                 `实测 ${stats.fps} FPS（累计 ${stats.processed} 帧 / 错误 ${stats.errors}）` +

@@ -146,20 +146,18 @@ export function createEmotionTracker({
   qualityHeartbeatMs = 1000,
   /** 标签心跳：即使标签没变，也至少每这么久重报一次（服务端 1.5 s 有效期需要续报） */
   labelHeartbeatMs = 1000,
-  /** 时序模块（郭子毅的 analyze）：每帧调用，返回 {scores?, events?}，主线程专用 */
-  temporal = null,
-  /** 内部时序证据（PR43）：与 external temporal 适配器不同，传 true 启用 */
-  temporalEvidence = false,
+  /** 时序证据（郭子毅）：只认布尔 true；默认 false */
+  temporal = false,
   /** 讲话时的口部策略：off（默认）/ mask（屏蔽 jawOpen）/ downweight（降权） */
   speechPolicy = "off",
 } = {}) {
+  const dynamics = !classifier && temporal === true ? createTemporalEvidence(baseline) : null;
   const active = classifier ?? {
-    modelVersion: EMOTION_MODEL_VERSION,
+    modelVersion: dynamics ? "blendshape-temporal-v2" : EMOTION_MODEL_VERSION,
     labelVersion: "blendshape-au",
     labelIds: EMOTION_LABEL_IDS,
     predict: ({ blendshapes }) => scoreEmotions(blendshapes),
   };
-  const dynamics = !classifier && temporalEvidence ? createTemporalEvidence(baseline) : null;
   const labelIds = active.labelIds ?? EMOTION_LABEL_IDS;
   const detector = events ? createEventDetector() : null;
   // 姿态手势（点头/摇头/歪头）与表情事件互不影响，各自维护生命周期
@@ -311,27 +309,6 @@ export function createEmotionTracker({
     const runGestures = gestures && extras.plan?.gesture !== false;
     const gestured = runGestures ? gestures.update({ head: extras.head ?? null, t_ms }) : [];
 
-    // 时序模块：接在逐帧更新位置，显式传入参考/说话状态/采样时钟；
-    // 它返回的 scores 用于"共用一次单帧打分"，events 并入本帧事件。
-    let temporalScores = null;
-    if (temporal && typeof temporal.analyze === "function") {
-      const out = temporal.analyze({
-        map,
-        blendshapes: faceBlendshapes,
-        t_ms,
-        // 首帧还没有滚动静息参考时，用当前帧区域兜底（不传 null）
-        reference: restReference ?? { regions: regionsNow },
-        speaking: extras.speaking ?? null,
-        quality,
-      });
-      if (Array.isArray(out)) {
-        fired.push(...out);
-      } else if (out) {
-        if (out.scores) temporalScores = out.scores;
-        if (Array.isArray(out.events)) fired.push(...out.events);
-      }
-    }
-
     // 异步标签已到达时，这一帧必须输出，否则会把结果压到下一个 83 ms 之外
     const stateDue = lateLabels !== null || t_ms - lastStateEmit >= stateIntervalMs;
     // 标签只在 good 质量下发（低光/偏头时不编情绪）
@@ -355,13 +332,13 @@ export function createEmotionTracker({
       lateLabels = null;
     } else if (labelDue) {
       // 已有异步请求在途：不要每帧再发一次（否则慢推理会堆积请求）
-      const scores = pendingRequest ? null : (temporalScores ?? active.predict({
+      const scores = pendingRequest ? null : active.predict({
       blendshapes: scoringInput,
       t_ms,
       quality,
       ...extras,
       ...(motion ? { temporalEvidence: motion.evidence } : {}),
-    }));
+    });
       if (scores && typeof scores.then === "function") {
         // 真实 ONNX 的 run() 是异步的：记下请求时间，结果回来后存进 lateLabels，
         // 由下一次 update 落库（帧循环不阻塞，过程量照常 12 Hz 输出）。
