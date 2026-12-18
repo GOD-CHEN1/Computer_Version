@@ -28,7 +28,8 @@ export const EVENT_KINDS = [
 export const DEFAULT_EVENT_THRESHOLDS = {
   // 真机基线：browInnerUp 中位数 0.314、p90 0.556；0.34 会让“静息抬眉”一直过线。
   // 提高起判 + 冷却，避免朗读时每几秒一次 brow_flash。
-  brow_flash: { on: 0.45, off: 0.25, minMs: 120, cooldownMs: 800 },
+  // 相对个人基线：clip 里 browInnerUp 中位数可到 0.5，绝对阈值 0.45 会一直误报。
+  brow_flash: { on: 0.55, off: 0.28, minMs: 120, cooldownMs: 1000 },
   smile_onset: { on: 0.3, off: 0.15, minMs: 120, cooldownMs: 600 },
   lip_press: { on: 0.28, off: 0.14, minMs: 120, cooldownMs: 600 },
   // 视线代理当前不可用（|gazeX| 饱和在 1，见 open-issues/gaze-unusable.md）；
@@ -76,14 +77,16 @@ export function createEventDetector({ thresholds = {} } = {}) {
     lastEnd.clear();
   }
 
-  function update({ map, gaze = null, head = null, t_ms, gazeSource = null } = {}) {
+  function update({ map, gaze = null, head = null, t_ms, gazeSource = null, browBaseline = 0 } = {}) {
     const events = [];
     for (const kind of EVENT_KINDS) {
       const limit = limits[kind];
       if (!limit) continue;
       // 视线代理不可靠时（blendshape 回退）不产生 gaze_aversion，避免“一直移开”
       if (kind === "gaze_aversion" && gazeSource === "blendshape") continue;
-      const value = round3(valueOf(kind, { map, gaze, head }));
+      let value = round3(valueOf(kind, { map, gaze, head }));
+      // 抬眉相对于这个人的静息基线，而不是全组固定值
+      if (kind === "brow_flash") value = Math.max(0, round3(value - (Number.isFinite(browBaseline) ? browBaseline : 0)));
       const current = active.get(kind);
 
       if (!current) {

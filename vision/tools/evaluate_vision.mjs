@@ -40,6 +40,9 @@ export function predictFrames(frames) {
   const calibration = createCalibration({ durationMs: 1500 });
   const predictions = [];
   let lastLabel = null;
+  // 录制里的 t_ms 是页面时钟（可能是 1.8e6 这种绝对值）；标注是 0 起的相对时间。
+  // 统一归零后再比较，否则窗口匹配全空。
+  const t0 = frames.find((frame) => typeof frame.t_ms === "number")?.t_ms ?? 0;
   const active = new Set(); // 事件区间：head_turn / brow_flash
   for (const frame of frames) {
     if (frame.type === "stop") break;
@@ -48,7 +51,7 @@ export function predictFrames(frames) {
     const quality = frame.quality ?? "good";
     if (!calibration.done()) {
       calibration.add({
-        t_ms: frame.t_ms, face: true, quality,
+        t_ms: frame.t_ms - t0, face: true, quality,
         faceRatio: frame.faceRatio ?? 0.1, brightness: frame.brightness ?? 130,
         yaw: frame.head?.yaw ?? 0, centerX: 0.5,
         gazeX: frame.gaze?.gazeX ?? null, values: frame.values,
@@ -59,7 +62,7 @@ export function predictFrames(frames) {
       }
       continue;
     }
-    const state = tracker.update(blendshapes, frame.t_ms, quality, {
+    const state = tracker.update(blendshapes, frame.t_ms - t0, quality, {
       gaze: frame.gaze ?? null, head: frame.head ?? null,
     });
     if (!state) continue;
@@ -74,10 +77,11 @@ export function predictFrames(frames) {
     const label = lastLabel;
     // 没有对应传感器数据时给 null，评估时跳过，而不是当成"否"
     predictions.push({
-      t_ms: frame.t_ms,
+      t_ms: frame.t_ms - t0,
       presence: frame.facePresent === false ? 0 : (quality === "unavailable" ? 0 : 1),
       gaze_on: state.gaze ? (state.gaze.on_screen === true ? 1 : 0) : null,
-      head_turn: active.has("head_turn") ? 1 : 0,
+      // head_turn 来自 signals 检测器，不在 emotion state.events 里；这里用同一阈值 2
+      head_turn: state.head ? (Math.abs(state.head.yaw ?? 0) >= 2 ? 1 : 0) : null,
       mouth_active: state.mouth ? (state.mouth.active === true ? 1 : 0) : null,
       smile: label === null ? null : (label === "happiness" ? 1 : 0),
       brow: active.has("brow_flash") ? 1 : (label === null ? null : 0),

@@ -1262,7 +1262,8 @@ const EVENT_KINDS = [
 const DEFAULT_EVENT_THRESHOLDS = {
   // 真机基线：browInnerUp 中位数 0.314、p90 0.556；0.34 会让“静息抬眉”一直过线。
   // 提高起判 + 冷却，避免朗读时每几秒一次 brow_flash。
-  brow_flash: { on: 0.45, off: 0.25, minMs: 120, cooldownMs: 800 },
+  // 相对个人基线：clip 里 browInnerUp 中位数可到 0.5，绝对阈值 0.45 会一直误报。
+  brow_flash: { on: 0.55, off: 0.28, minMs: 120, cooldownMs: 1000 },
   smile_onset: { on: 0.3, off: 0.15, minMs: 120, cooldownMs: 600 },
   lip_press: { on: 0.28, off: 0.14, minMs: 120, cooldownMs: 600 },
   // 视线代理当前不可用（|gazeX| 饱和在 1，见 open-issues/gaze-unusable.md）；
@@ -1310,14 +1311,16 @@ function createEventDetector({ thresholds = {} } = {}) {
     lastEnd.clear();
   }
 
-  function update({ map, gaze = null, head = null, t_ms, gazeSource = null } = {}) {
+  function update({ map, gaze = null, head = null, t_ms, gazeSource = null, browBaseline = 0 } = {}) {
     const events = [];
     for (const kind of EVENT_KINDS) {
       const limit = limits[kind];
       if (!limit) continue;
       // 视线代理不可靠时（blendshape 回退）不产生 gaze_aversion，避免“一直移开”
       if (kind === "gaze_aversion" && gazeSource === "blendshape") continue;
-      const value = round3(valueOf(kind, { map, gaze, head }));
+      let value = round3(valueOf(kind, { map, gaze, head }));
+      // 抬眉相对于这个人的静息基线，而不是全组固定值
+      if (kind === "brow_flash") value = Math.max(0, round3(value - (Number.isFinite(browBaseline) ? browBaseline : 0)));
       const current = active.get(kind);
 
       if (!current) {
@@ -2189,6 +2192,14 @@ function createEmotionTracker({
     const hasMap = Object.keys(map).length > 0;
     // 规则版没有 blendshape 就等于没脸，直接不产出；注入的真实模型用像素推理，不依赖 map
     if (!classifier && !hasMap) return null;
+
+    // 静息参考要先算：事件检测（抬眉相对基线）与时序模块都要用
+    const regionsNow = regionStats(map);
+    restHistory.push({ t: t_ms, regions: regionsNow });
+    const restReference = restReferenceProvider
+      ? restReferenceProvider({ history: restHistory, regions: regionsNow, now: t_ms })
+      : rollingRestReference(restHistory, { windowMs: 20000, quantile: 0.2, now: t_ms });
+
     // 事件每帧都跑（事件需要连续帧才能定起止），输出按 stateIntervalMs 节流
     // 用“计算后的 gaze”（含 on_screen/source），而不是原始 extras.gaze：
     // 原始虹膜值可能饱和，直接喂给事件检测会一直报 gaze_aversion。
@@ -2200,6 +2211,7 @@ function createEmotionTracker({
           head: extras.head ?? null,
           t_ms,
           gazeSource: extras.gaze?.source ?? null,
+          browBaseline: 0,
         })
       : [];
     // 讲话时按策略调整口部输入（只影响分类，不影响事件/嘴部活动）
@@ -2209,13 +2221,6 @@ function createEmotionTracker({
     // 调度器说这一帧丢手势（降级），就跳过手势分析；脸与表情不受影响
     const runGestures = gestures && extras.plan?.gesture !== false;
     const gestured = runGestures ? gestures.update({ head: extras.head ?? null, t_ms }) : [];
-
-    // 静息参考每帧都更新（时序模块与强度计算共用）
-    const regionsNow = regionStats(map);
-    restHistory.push({ t: t_ms, regions: regionsNow });
-    const restReference = restReferenceProvider
-      ? restReferenceProvider({ history: restHistory, regions: regionsNow, now: t_ms })
-      : rollingRestReference(restHistory, { windowMs: 20000, quantile: 0.2, now: t_ms });
 
     // 时序模块：接在逐帧更新位置，显式传入参考/说话状态/采样时钟；
     // 它返回的 scores 用于"共用一次单帧打分"，events 并入本帧事件。
