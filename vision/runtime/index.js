@@ -16,6 +16,7 @@
  */
 
 import { createPipeline } from "./pipeline.js";
+import { computeFrameResiduals, toGray } from "./emotion/lk.js";
 import { eyeGaze, faceBox, headPose } from "./signals.js";
 import { createBudgetGovernor, createFrameScheduler } from "./scheduler.js";
 import { createEmotionTracker } from "./emotion.js";
@@ -210,7 +211,8 @@ export async function startVision(videoElement, onObservation, options = {}) {
   const t0 = config.relativeTime ? config.now() : 0;
   const clock = () => config.now() - t0;
 
-  return config.useWorker
+  const useWorker = config.useWorker && !config.lk;
+  return useWorker
     ? startWithWorker(videoElement, onObservation, config, clock)
     : startOnMainThread(videoElement, onObservation, config, clock);
 }
@@ -291,6 +293,11 @@ async function startOnMainThread(videoElement, onObservation, config, clock) {
   probe.width = config.probeSize;
   probe.height = config.probeSize;
   const probeCtx = probe.getContext("2d", { willReadFrequently: true });
+  // LK 只用 160×120 灰度图，够追踪嘴角/面颊；不保留整帧
+  const lkCanvas = config.lk && typeof document !== "undefined" ? document.createElement("canvas") : null;
+  if (lkCanvas) { lkCanvas.width = 160; lkCanvas.height = 120; }
+  const lkCtx = lkCanvas ? lkCanvas.getContext("2d", { willReadFrequently: true }) : null;
+  let lkPrev = null;
 
   let landmarker = null;
   let stopped = false;
@@ -330,14 +337,32 @@ async function startOnMainThread(videoElement, onObservation, config, clock) {
       lastInferMs = now;
       stats.countFrame();
       const face = result?.faceLandmarks?.[0] ?? null;
+      let lk = null;
+      if (config.lk && face && lkCtx) {
+        try {
+          lkCtx.drawImage(videoElement, 0, 0, 160, 120);
+          const gray = toGray(lkCtx.getImageData(0, 0, 160, 120));
+          if (lkPrev) {
+            lk = computeFrameResiduals({
+              prevGray: lkPrev.gray, prevWidth: 160, prevHeight: 120,
+              gray, width: 160, height: 120, landmarks: face, levels: 2,
+            });
+          }
+          lkPrev = { gray };
+        } catch {
+          lk = { valid: false, mouth: null, cheek: null, refCount: 0, tracked: 0, reason: "lk_error" };
+        }
+      }
       const frame = {
         t_ms: now,
         landmarks: face,
         blendshapes: result?.faceBlendshapes ?? null,
         brightness: face ? estimateBrightness() : null,
         plan,
+        lk,
       };
       if (config.onFrame) config.onFrame(frame, result);
+      if (config.onLk) config.onLk(lk, frame);
       pipeline.feed(frame);
       if (emotion && frame.blendshapes) {
         // 质量门槛用同一帧的判据：低光/人脸太小/偏头时不发表情标签。

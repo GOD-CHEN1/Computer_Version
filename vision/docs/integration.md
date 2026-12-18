@@ -288,3 +288,14 @@ const vector = buildSegmentVector(statsByChannel, spec); // Float32Array(224)
 - `SEGMENT_SPEC_VERSION = "v2-224"`，字段顺序变化必须升版本；
 - 现有 `createOnnxClassifier` 是单图/测试替身，**不能**只换文件名当成 v2 接通；
   郭子毅的片段包到位后，再在适配器上接 session 与四个输出头。
+
+## LK 光流（主线程，默认关闭）
+
+startVision({ lk: true }) 会强制主线程，每帧把 640×480 缩到 160×120 灰度，
+用稀疏 LK + 前后向误差追嘴角/面颊，再用参考点拟合相似变换扣掉头动，
+输出 {valid, mouth, cheek, tracked, reason}（经 onLk 或 rame.lk）。
+
+- 模块：ision/runtime/emotion/lk.js（纯 JS，无 OpenCV）；
+- demo：勾选「LK 光流（强制主线程）」后看 LK 嘴 x / 颊 y / 点 n；
+- 合成测试：已知平移、前后向、相似变换、整脸平移残差≈0、嘴角局部上移残差为正；
+- 边界：不处理大幅三维转头/遮挡；这些情况 alid=false，不硬给结果。
