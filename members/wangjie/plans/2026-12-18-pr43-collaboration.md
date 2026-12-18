@@ -131,3 +131,10 @@ PR：<https://github.com/XiaoBaner/Computer_Version/pull/43>
 
 8. 运行时 LK 是否由我实现、你只提供离线 A0–A3 与事件算法？还是你希望运行时也复用你的 Python 逻辑（浏览器不可用）？
 9. A0–A3 与 E0–E4 怎么统一命名？验收表用哪套？能否把你已有的逐片结果按 A0–A3 重排一版？
+
+## 8. 2026-12-19 更新（PR43 文档提交 75eba4e）
+
+- 郭新增 members/guoziyi/logs/pr43-session-checklist.csv 与 handoff；**只改文档，代码与 7e3213 相同**；
+- 75eba4e 的远程 contract、ision-node 均 success；我的 APPROVED review 仍有效；
+- 唯一 review 阻塞：XiaoBaner 2026-12-17 的 CHANGES_REQUESTED，需 owner 在 75eba4e 上 dismiss/approve；
+- 合并后验收清单：members/wangjie/plans/2026-12-19-pr43-postmerge-checklist.md（默认关闭/丢脸/低质/讲话/双路径/协议/构建/回归/真机）。
