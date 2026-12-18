@@ -1,8 +1,8 @@
-# 成员目录：只放行 logs/ 直属的 Markdown 报告（避免 .env / *.pem / *.sqlite / *.csv / *.log 被一起放行）
+# 成员日志：只放行 members/*/logs/ 直属的 Markdown 报告；
+# 目录名以 .md 结尾时也不能把整个目录放行。
 logs/
 !members/*/logs/
 members/*/logs/*
-# 目录名恰好以 .md 结尾时不能把整个目录放行
 members/*/logs/*.md/
 !members/*/logs/*.md
 members/*/logs/*.md/*
@@ -89,5 +89,5 @@ assets/voice/analysis/
 
 # ASR sandbox interpreter
 .venv-asr/
-# 日志目录只放行直属 Markdown；.env.example 也不入库
+# 日志目录下也不放行 .env.example
 members/*/logs/.env.example
