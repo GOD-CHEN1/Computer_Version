@@ -2341,7 +2341,7 @@ function createEmotionTracker({
     // 时序模块：接在逐帧更新位置，显式传入参考/说话状态/采样时钟；
     // 它返回的 scores 用于"共用一次单帧打分"，events 并入本帧事件。
     let temporalScores = null;
-    if (temporal) {
+    if (temporal && typeof temporal.analyze === "function") {
       const out = temporal.analyze({
         map,
         blendshapes: faceBlendshapes,

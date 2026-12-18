@@ -181,7 +181,8 @@ export function createEmotionFromConfig(config = {}) {
     intervalMs: config.emotionIntervalMs,
     stateIntervalMs: config.emotionStateIntervalMs,
     minScore: config.emotionMinScore,
-    temporal: config.emotionTemporal,
+    // emotionTemporal 可以是外部适配器对象，也可以只是布尔开关；布尔时走内部时序
+    temporal: typeof config.emotionTemporal === "object" ? config.emotionTemporal : null,
     temporalEvidence: config.emotionTemporal === true,
     speechPolicy: config.emotionSpeechPolicy,
     classifier: normalizeClassifier(config.emotionClassifier),

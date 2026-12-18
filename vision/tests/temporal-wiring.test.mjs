@@ -74,5 +74,7 @@ test("tracker.reset() 会复位 temporal 状态", () => {
 test("startVision 配置把 emotionTemporal 传给 tracker（主线程）", () => {
   const source = readFileSync(join(here, "..", "runtime", "index.js"), "utf8");
   assert.match(source, /emotionTemporal:/);
-  assert.match(source, /temporal: config\.emotionTemporal/);
+  // 布尔开关走内部时序证据；对象才当外部适配器
+  assert.match(source, /temporalEvidence: config\.emotionTemporal === true/);
+  assert.match(source, /typeof config\.emotionTemporal === "object"/);
 });
