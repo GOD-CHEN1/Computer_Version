@@ -12,7 +12,6 @@ import re
 from threading import BoundedSemaphore, Event, Lock
 import time
 from time import monotonic
-from unicodedata import normalize
 
 from conversation.deadline import (
     DELIVERY_MARGIN_SECONDS,
@@ -25,7 +24,6 @@ from simple_websocket import ConnectionClosed
 
 from conversation import service
 from conversation.memory import DomainError
-from conversation.summary import HARD_DENY
 from conversation.turn_taking import (
     DEFAULT_POLICY,
     UtteranceBuffer,
@@ -33,6 +31,7 @@ from conversation.turn_taking import (
 )
 from tools.replay_contract import declared_fields, validate_message
 
+from .archive_privacy import excluded_from_archive
 from .chat_memory import memory_event
 from .media import enqueue_audio, synthesize_reply
 
@@ -256,7 +255,7 @@ def serve(ws, user_id, registry, catalog, logger, media, vision_enabled):
             return False
         # Use the summary policy for the entire archived turn, including the
         # approved sentences that may later be acknowledged as delivered.
-        return not any(HARD_DENY.search(re.sub(r"\s+", "", normalize("NFKC", text)))
+        return not any(excluded_from_archive(text)
                        for text in [turn.text, *reply["sentences"]])
 
     def publish(turn, reply):
