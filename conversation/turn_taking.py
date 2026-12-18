@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 
@@ -427,7 +428,8 @@ class Utterance:
             policy=policy,
         )
         elapsed_ms = max(0.0, (now - self.last_voice_at) * 1000.0)
-        return max(0, int(hold - elapsed_ms))
+        # Do not truncate a positive fraction of a millisecond to zero.
+        return max(0, math.ceil(hold - elapsed_ms - 1e-6))
 
 
 @dataclass
