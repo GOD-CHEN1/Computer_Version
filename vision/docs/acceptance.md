@@ -179,3 +179,13 @@ node vision/tools/replay_metrics.mjs --input vision/recordings/synthetic-10min.j
 | §09 文献记录 | ✅（2 篇可核来源；三组对照未测） | `members/wangjie/research/2026-12-16-...` |
 | §07 消融/24 段真人试点 | ⬜ 需真人素材与双人标注 | 未测，不补造 |
 | 配对四列互斥 | 陈尧武主责；王杰待验对照 | — |
+
+### 12-18 真机补充
+
+| 项 | 结果 | 证据 |
+| --- | --- | --- |
+| 12 分钟录制（无视频） | 场景级通过：静息不误报、说话/微笑/转头/抬眉可检出 | `evidence/2026-12-17-scene-level.md` |
+| 2 分钟录制（有视频）+ 59 窗单人标注 | head_turn F1 0.80、mouth F1 0.82、smile F1 0.76；brow 28 次误报；gaze 不可用 | `evidence/2026-12-17-window-metrics.md` |
+| 配对四列工具 | 提前/按时/超时/未接互斥；抢话率/未接率分分母 | `vision/tools/pairing_metrics.mjs` |
+
+**不能写**：八类准确率（label 未标）、κ（单人）、presence 能力（59 窗全为 1）。
