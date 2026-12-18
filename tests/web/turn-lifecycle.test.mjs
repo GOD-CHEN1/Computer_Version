@@ -60,6 +60,28 @@ test("waiting and ready do not cancel either", (t) => {
   assert.deepEqual(stopCalls, []);
 });
 
+test("ready for another turn does not steal the caption from a playing reply", async (t) => {
+  // 另一轮 ready 只是空闲回执；旧回复还有句子在队列里时不能切走视图，
+  // 否则 s2 started 会被当作非当前轮丢弃，字幕停在 s1。
+  const { session, event, player, view } = setup({ tts: true });
+  t.after(() => session.dispose());
+  await session.setVoice(true);
+  event("turn.state", { turn_id: "T1", state: "preparing", reason: "input" });
+  event("reply.text", { turn_id: "T1", sentence_id: "s1", text: "第一句。", voice_style: "neutral" });
+  event("reply.text", { turn_id: "T1", sentence_id: "s2", text: "第二句。", voice_style: "neutral" });
+  player().onPlayback("T1", "s1", "started", 1000);
+  event("turn.state", { turn_id: "T2", state: "ready", reason: "noop" });
+  assert.equal(view().turn, "T1");
+  assert.equal(view().state, "speaking");
+  assert.equal(view().playback, JSON.stringify(["T1", "s1"]));
+  player().onPlayback("T1", "s1", "ended", 3000);
+  player().onPlayback("T1", "s2", "started", 4000);
+  assert.equal(view().turn, "T1");
+  assert.equal(view().state, "speaking");
+  assert.equal(view().playback, JSON.stringify(["T1", "s2"]));
+  assert.equal(view().caption, "第二句。");
+});
+
 test("only a new preparing turn supersedes old audio", async (t) => {
   // features.tts 只是能力声明；要真正启用语音输出，旧句才会留在播放队列里。
   const { session, event, startReply, stopCalls, view } = setup({ tts: true });

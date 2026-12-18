@@ -281,3 +281,24 @@
   `我现在想自杀室友说我跟他说我不想死` 仍为 `listen`（R3 无标点变体，四版一致）。
 - 本版不改变性能/签收判定；过程门槛仍未满足：0 条 review/comment、无非作者人工复核、
   干净 clone/DEPLOY_LOG/一键启动/8440 维护窗演练/跨目录负责人确认均未完成。
+
+## #49 集成与跨轮 ready 修复（2026-12-18）
+
+- #49（陈尧武）已合并，merge commit `1feab30`。`app/transport.py` 用 `speech_epoch` 与
+  `seen_segments` / `inputs` 去重 segment/final 重复回调，过期 VAD 不再提交，
+  兜底 final 只在 epoch 匹配时释放停说；`conversation/turn_taking.py` 的剩余 hold
+  改用 `math.ceil`。针对性测试 28 项通过。
+- 陈跃权在 `8dbdd64` 的 CHANGES_REQUESTED：跨轮 `ready` 会切走 T1 视图，导致 s2
+  `started` 被丢弃、字幕停在 s1。`web/avatar-preview/replay.mjs` 在有其他轮播放或待播时
+  把另一轮 `ready`（及 listening/waiting/closing）当作空闲回执；新一轮 `preparing`
+  和显式取消仍打断。新增 Node 双句回归，Node 35/35 通过。
+- 对话与安全规则（施孔烨复核范围）：`conversation/service.py` 本轮未改；S0 四例
+  （有标点与 ASR 连写）在 `service.respond` 层 18/18 通过，非 `listen` 时普通生成器
+  调用 0 次；真实更正、第三人引语、后续医疗/伤人风险由同文件与验收脚本覆盖；
+  差分未见非预期 active → `listen`。施孔烨尚未在 GitHub 正式复核，代测不替代其签核。
+- 复验：全量 1245 passed / 1 skipped，`tests/` 1095 passed，语音 71 passed / 1 skipped，
+  Node 35 passed，契约 5/5；六项探针退出 0；验收脚本（含证据）按 HEAD 复算
+  64/64 项哈希，P0/P1 路由与合段断言通过。
+- 未做/不能宣称：8440 维护窗与重启、真机麦克风/摄像头/扬声器、真人听测、T1 18 组、
+  双卡 G1–G4 均未执行；陈跃权复验、施孔烨正式复核、跨目录确认与团队话术签核
+  仍未完成。本版不改变性能与签收判定。

@@ -14,6 +14,13 @@
 - Chrome 发现 `pagehide` 时先清空 `reflex` 再触发摄像头关闭回调，每次关页均抛出异常。先解绑设备再释放表情控制器后，3 个新页面的两句字幕、历史记录和关闭行为均通过。
 - Python 1,218 项、Node 220 项和契约 5 组通过。新增两份源码进入哈希核验，原有 P0/P1 验收脚本未改。详见[本次部署与操作记录](../../../members/wanghao/logs/2026-12-18-windows-pr46-risk-routing.md)。未复测 8440、麦克风、扬声器、视觉模型、音质或性能。仍需非作者评审、跨目录确认和团队话术签核。
 
+## 2026-12-18 · #49 集成与跨轮 ready 修复
+
+- #49（`fix/asr-callback-order`，陈尧武）已合入本分支，merge commit `1feab30`。`app/transport.py` 为 pending finals 记录 `speech_epoch`，按 `logical.seen_segments` / `logical.inputs` 去重 segment/final 双入口，过期 VAD 不再触发提交，兜底 final 只在 epoch 匹配时释放 `speech_active`；`conversation/turn_taking.py` 的剩余 hold 改用 `math.ceil`，避免正的小数毫秒被截断。针对性 28 项通过。
+- 陈跃权在 `8dbdd64` 指出跨轮 `ready` 抢走播放中字幕：T1 的 s1 播放后插入 T2 `turn.state=ready`，s2 `started` 被当作非当前轮丢弃，字幕停在 s1、playback 为 null。`web/avatar-preview/replay.mjs` 现在把“另一轮 ready/listening/waiting/closing”视为空闲回执，只在新一轮 `preparing` 或显式取消时切走；新增 Node 双句回归，断言 s2 `started` 后仍为 T1、playback 指向 s2、字幕为第二句。Node 35/35 通过；隔离复现脚本修复前为 `turn=T2 / playback=null / caption=T1 第一句。`，修复后为 `turn=T1 / playback=["T1","s2"] / caption=T1 第二句。`。修复保留显式取消和新一轮 `preparing` 的打断行为。
+- 施孔烨的复核范围（对话与安全规则）：明确的当下风险不被过去或失实转述覆盖；真实更正；第三人引语；后续医疗或伤人风险。当前 `conversation/service.py` 未再改动，S0 四例（含标点与 ASR 连写）在 `service.respond` 层 18/18 通过，非 `listen` 时普通生成器调用为 0；标准用例 8/8、无标点 4/4 与上一轮一致；差分未见非预期 active → `listen`。**施孔烨尚未在 GitHub 正式复核**，以上为代其复测，不替代他的签核。
+- 复验：全量 1245 passed / 1 skipped，`tests/` 1095 passed，语音 71 passed / 1 skipped，Node 35 passed，契约 5/5；六项探针退出 0；验收脚本（含证据）按 HEAD 复算 64/64 项哈希。未复测 8440、麦克风、扬声器、视觉模型、音质或性能；仍需陈跃权复验、施孔烨正式复核、跨目录确认和团队话术签核。
+
 ## 环境与提交
 
 - 日期：2026-12-17
@@ -22,7 +29,8 @@
   第四轮为 `552382a`，第五轮为 `e4f80c7`，第六轮为 `7bdd356`，第七轮为 `78c7208`，
   第八轮为 `edd4bca`（`78c7208` 一次性验收后的修复）；针对 `edd4bca` 独立复核的修复
   为 PR 分支 `feat/voice-supervision-20261216` 上 2026-12-18 的后续提交
-  （见文末“edd4bca 独立复核后的修复”一节），源码哈希见下表。
+  （见文末“edd4bca 独立复核后的修复”一节）；最终轮合入 #49（merge `1feab30`），
+  并在其上修复跨轮 ready 字幕（见新增小节），源码哈希见下表。
 - 操作系统：Windows 11 Pro 10.0.28000
 - Python：CPython 3.11.8（仓库 `.venv`）
 - Node：v20.20.2（`.audit-tools/node20/node-v20.20.2-win-x64`，仅用于前端单测与 replay-gap）
@@ -32,10 +40,10 @@
 
 | 检查 | 命令 | 结果 |
 |---|---|---|
-| 全量 Python | `python -m pytest -q` | 1167 passed, 1 skipped |
-| 应用单测 | `python -m pytest tests -q` | 1017 passed |
+| 全量 Python | `python -m pytest -q` | 1245 passed, 1 skipped |
+| 应用单测 | `python -m pytest tests -q` | 1095 passed |
 | 语音单测 | `python -m pytest wanghao/tests/voice -q` | 71 passed, 1 skipped |
-| 前端单测 | `node --test tests/web/*.test.mjs`（v20.20.2） | 34 passed |
+| 前端单测 | `node --test tests/web/*.test.mjs`（v20.20.2） | 35 passed |
 | 契约回放 | `python tools/replay_contract.py` | 5/5 OK，退出 0 |
 | 话轮回归 | `python -B check-turn.py <repo>` | 退出 0；`matched=true`、`failed_indices=[]` |
 | 句间音频回归 | `python -B check-late.py <repo>` | 退出 0；`matched=true`、`failed_indices=[]` |
@@ -342,26 +350,30 @@
 
 本表为 LF 规范化内容哈希：`git cat-file blob <commit>:<path> | sha256sum`，干净 LF clone
 可按同一命令复算；2026-12-16 冻结块仍保留原始工作树字节哈希。
+例外：`tests/integration/test_turn_acceptance.py`（#49 原样）的已提交 blob 含 1 个 CRLF 行，
+表中记录的是该 blob 的原始 SHA-256；其余文件均为纯 LF，两种口径等价。
 
 | 文件 | SHA-256 |
 |---|---|
-| `app/transport.py` | `e35e2f319f5da39456dcb949e36bb493a74a13fc0a73953ce48bb64e62b77a49` |
+| `app/transport.py` | `2da09c43409736d62793792c7385e4102d976ca3329cbbe92b0a0843b97373b5` |
 | `conversation/service.py` | `11d1bf38437bed705586d5ace846731f62b6fee43dfef15c1f9fe4dbbb238227` |
-| `conversation/turn_taking.py` | `d88b18528a2a0c25bea093158311bbe084235972ce56ea88151f43adef0048fe` |
+| `conversation/turn_taking.py` | `7c1c0431a20cd7985cfc4019b2d00a79af5d6e63517d85ec5c8423075e5eead9` |
 | `wanghao/voice/lab.py` | `9dc64300c9dbf93d2b7b80f213cfb0df288c9bf9d382d9527b066728fd98b203` |
 | `wanghao/tools/voice/long_text_eval.py` | `f3071f40035aa7a9c3e4853e86c054cd0a0fa78f60cca680bb6fcce7fb8378ec` |
 | `wanghao/tools/voice/lab_tts_server.py` | `01776b1fa7992fa588e714462703d3eb3e0d1e05757143e755d25022235a78d8` |
 | `web/avatar-preview/live-session.mjs` | `943f42bc9d3e762ae5de43b53f08476fb77862ab5821e552dc3fdab5e4fa97a5` |
 | `web/avatar-preview/preview.mjs` | `f586852f1f853d7cecd9daf9a5d33f87563387c8d84cd1bb9ccc77829dd3bd54` |
-| `web/avatar-preview/replay.mjs` | `93c34443485fff54797b694bf7215b46fd44702cb6d5b8e0a67b2facf2908bbc` |
+| `web/avatar-preview/replay.mjs` | `dfdc395471b63a68a61e497f8d8b41b2b70350a881f392a51c63f25693333f7d` |
 | `wanghao/tests/voice/test_lab.py` | `db67753fec84711026f1c78108ce5d76199595846fcf2e2b73057bbb43fd506e` |
 | `wanghao/tests/voice/test_long_text_metrics.py` | `cf170bf37f1925880d135742c6a27a4e1ddb1dd5c6f999d6618df4b56d421a01` |
 | `wanghao/tests/voice/test_lab_server_queue.py` | `843e20397e484cde082b03c8a2edc41403d6023ede11e3e924bac65b236fd161` |
 | `tests/integration/test_app.py` | `936046e38873f954aeae4f51f17b32352a069331463e30f61814226bd29e4ceb` |
 | `tests/integration/test_turn_taking.py` | `464c1547bc2dd3f14c3e234895f221928a07eff690f85f8775c433fa7494219c` |
+| `tests/integration/test_asr_safety_delivery.py` | `7b2a1ec42f00befc37604dddd9d4579fff6d47e4105228b18d50f50ce3139b32` |
+| `tests/integration/test_turn_acceptance.py` | `7dcc1888b7f1bad1a1faff394fae0891780bb7de9901128f12e55aa68718c76e` |
 | `tests/conversation/test_crisis_turn.py` | `515ef9a53c97498d23dfaa940ff36369e4a98be9e8b9723aba272b31cce06403` |
 | `tests/conversation/test_current_risk_reports.py` | `574e45680d614f35c8dc17b01b3534c579dbd82d4593124e7f7ae91e7dea6a6e` |
-| `tests/web/turn-lifecycle.test.mjs` | `827ad28f3cf58a461a3f0a343a1a882f306d035c6c1da40e625a875861ef6d6d` |
+| `tests/web/turn-lifecycle.test.mjs` | `14118d19025521b60d142f2616bba88d8e86b6506206441fb936df76f361d93a` |
 
 完整哈希与交付文件哈希见 `repro-before.json`；同一方法记录。
 
@@ -373,4 +385,6 @@
 - 更早 review 登记的其余 S3（`_repeat_requested`、`_NO_HELP`、`_NO_QUESTION`/
   `_LISTEN_ONLY`、`_recent_turn_pairs`、`lab.py` 的流结束/超时语义、`_model_label`
   的边缘路径、双重否定死分支与对比循环偏移）未在本轮改动，保留为已知问题。
+- 陈跃权对 `8dbdd64` 的 CHANGES_REQUESTED 已按建议修复（跨轮 ready），待其复验；
+  施孔烨尚未在 GitHub 正式复核对话与安全规则，代测结果不替代其签核。
 - PR 仍缺非作者复核；干净 clone、DEPLOY_LOG 与一键启动检查未完成。

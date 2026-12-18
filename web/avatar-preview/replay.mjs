@@ -89,12 +89,12 @@ export function applyFrame(view, frame) {
 
   switch (message.type) {
     case "turn.state": {
-      // 旧回复还在播时，另一条 listening/waiting 不能把界面切走：它可能是
-      // 用户刚开口、回声或前端还没收到 turn.cancel。preparing 才代表新一轮。
+      // 旧回复还在播时，另一条 listening/waiting/ready 不能把界面切走：它可能是
+      // 用户刚开口、回声、空闲回执或前端还没收到 turn.cancel。preparing 才代表新一轮。
       const otherPlayback = view.playback && view.turn !== turn;
       const otherPending = hasUnfinishedOtherTurn(view, turn);
       if ((otherPlayback || otherPending)
-          && ["listening", "waiting", "closing"].includes(message.state)) break;
+          && ["listening", "waiting", "ready", "closing"].includes(message.state)) break;
       if (message.state !== "speaking" || (view.turn === turn && view.playback)) {
         view.turn = turn;
         // 服务端在 started 回执后会补发一条不带 expression 的 speaking

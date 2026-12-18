@@ -225,11 +225,11 @@
   "after": {
     "revalidated_at": "2026-12-18",
     "revalidation_file": "revalidation-2026-12-17.md",
-    "note": "2026-12-18 在 b755eaa 后复测了风险转述和页面退出，更新源码哈希并纳入 test_current_risk_reports.py 和 preview.mjs，详见复验文档首节。下列历史探针、交付与实验室数据保留原测量日期。原 after 块为 2026-12-17 复核后的复验（含 78c7208 一次性验收后的修复与 2026-12-18 edd4bca 独立复核后的修复）；source/evidence 哈希按 LF 规范化内容记录（git cat-file blob <commit>:<path> | sha256sum 可复算）。after.lab_cancellation 的 13 条已逐条复算；其中 11 条原记录是 CRLF 工作树字节，现改为 HEAD blob 的 LF 哈希，并在每条 evidence 标注 sha256_method。unit_tests_frozen_2026_12_16 保留旧计数，避免与当前结果混用。",
+    "note": "2026-12-18 最终轮（1feab30 + 跨轮 ready 修复）：合入 #49（ASR 回调去重、speech_epoch 与虚拟时钟修正），修复另一轮 ready 抢走播放中字幕；在最终候选上重跑全量、分套、Node、契约与六项探针，并纳入 #49 新增的两份集成测试哈希。下列历史探针、交付与实验室数据保留原测量日期。source/evidence 哈希按 LF 规范化内容记录（提交后可用 git cat-file blob <commit>:<path> | sha256sum 复算）。after.lab_cancellation 的 13 条已逐条复算；其中 11 条原记录是 CRLF 工作树字节，现改为 HEAD blob 的 LF 哈希，并在每条 evidence 标注 sha256_method。unit_tests_frozen_2026_12_16 保留旧计数，避免与当前结果混用。",
     "source_sha256": {
-      "app/transport.py": "e35e2f319f5da39456dcb949e36bb493a74a13fc0a73953ce48bb64e62b77a49",
+      "app/transport.py": "2da09c43409736d62793792c7385e4102d976ca3329cbbe92b0a0843b97373b5",
       "conversation/service.py": "11d1bf38437bed705586d5ace846731f62b6fee43dfef15c1f9fe4dbbb238227",
-      "conversation/turn_taking.py": "d88b18528a2a0c25bea093158311bbe084235972ce56ea88151f43adef0048fe",
+      "conversation/turn_taking.py": "7c1c0431a20cd7985cfc4019b2d00a79af5d6e63517d85ec5c8423075e5eead9",
       "wanghao/voice/lab.py": "9dc64300c9dbf93d2b7b80f213cfb0df288c9bf9d382d9527b066728fd98b203",
       "wanghao/tools/voice/long_text_eval.py": "f3071f40035aa7a9c3e4853e86c054cd0a0fa78f60cca680bb6fcce7fb8378ec",
       "wanghao/tools/voice/lab_tts_server.py": "01776b1fa7992fa588e714462703d3eb3e0d1e05757143e755d25022235a78d8",
@@ -238,12 +238,14 @@
       "wanghao/tests/voice/test_lab_server_queue.py": "843e20397e484cde082b03c8a2edc41403d6023ede11e3e924bac65b236fd161",
       "web/avatar-preview/live-session.mjs": "943f42bc9d3e762ae5de43b53f08476fb77862ab5821e552dc3fdab5e4fa97a5",
       "web/avatar-preview/preview.mjs": "f586852f1f853d7cecd9daf9a5d33f87563387c8d84cd1bb9ccc77829dd3bd54",
-      "web/avatar-preview/replay.mjs": "93c34443485fff54797b694bf7215b46fd44702cb6d5b8e0a67b2facf2908bbc",
+      "web/avatar-preview/replay.mjs": "dfdc395471b63a68a61e497f8d8b41b2b70350a881f392a51c63f25693333f7d",
       "tests/integration/test_app.py": "936046e38873f954aeae4f51f17b32352a069331463e30f61814226bd29e4ceb",
       "tests/integration/test_turn_taking.py": "464c1547bc2dd3f14c3e234895f221928a07eff690f85f8775c433fa7494219c",
       "tests/conversation/test_crisis_turn.py": "515ef9a53c97498d23dfaa940ff36369e4a98be9e8b9723aba272b31cce06403",
       "tests/conversation/test_current_risk_reports.py": "574e45680d614f35c8dc17b01b3534c579dbd82d4593124e7f7ae91e7dea6a6e",
-      "tests/web/turn-lifecycle.test.mjs": "827ad28f3cf58a461a3f0a343a1a882f306d035c6c1da40e625a875861ef6d6d"
+      "tests/web/turn-lifecycle.test.mjs": "14118d19025521b60d142f2616bba88d8e86b6506206441fb936df76f361d93a",
+      "tests/integration/test_asr_safety_delivery.py": "7b2a1ec42f00befc37604dddd9d4579fff6d47e4105228b18d50f50ce3139b32",
+      "tests/integration/test_turn_acceptance.py": "7dcc1888b7f1bad1a1faff394fae0891780bb7de9901128f12e55aa68718c76e"
     },
     "check-turn": {
       "command": "python -B check-turn.py .",
@@ -256,7 +258,7 @@
       ],
       "evidence": {
         "file": "revalidation-2026-12-17/check-turn.json",
-        "sha256": "decd5a19e7e6a161e98bb2bc33b0afe1c46038db56a631d7e1a699d6d2d26c73",
+        "sha256": "e2c5ccdbb0af506b7d1ee00f6541a66f4c91cf4896d52079c24ec95ab36973e2",
         "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
       }
     },
@@ -288,7 +290,7 @@
       ],
       "evidence": {
         "file": "revalidation-2026-12-17/check-late.json",
-        "sha256": "9bb8355f5401b07c2d7cc2d3503e148fcae6f3deb4c01e3d0db2a1606573ab90",
+        "sha256": "0407b8efacbb5b0c4c4a562df9c89909f1ec522a3e565f929f6d903530a03303",
         "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
       }
     },
@@ -339,12 +341,12 @@
     },
     "unit_tests_revalidation_2026_12_17": {
       "evidence_dir": "revalidation-2026-12-17/",
-      "full": "1167 passed, 1 skipped",
-      "app": "1017 passed",
+      "full": "1245 passed, 1 skipped",
+      "app": "1095 passed",
       "voice": "71 passed, 1 skipped",
       "node": {
-        "tests": 34,
-        "pass": 34,
+        "tests": 35,
+        "pass": 35,
         "fail": 0,
         "skipped": 0
       },
@@ -358,9 +360,13 @@
         "probe": "probe-selftest.out",
         "gate": "gate-selftest.out",
         "contract": "contract.out",
-        "third_review_probe": "third-review-probe.out"
+        "third_review_probe": "third-review-probe.out",
+        "pytest_current_risk": "pytest-current-risk.out",
+        "pytest_49_targeted": "pytest-49-targeted.out"
       },
-      "contract": "5/5 OK, exit 0"
+      "contract": "5/5 OK, exit 0",
+      "current_risk": "18 passed",
+      "targeted_49": "28 passed"
     },
     "lab_cancellation": {
       "pre_first_packet_20_rounds_pre_patch": {
@@ -699,7 +705,7 @@
         "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
       }
     },
-    "source_sha256_method": "SHA-256 of LF-normalized content; reproducible in a clean LF clone with `git cat-file blob <commit>:<path> | sha256sum`. Frozen 2026-12-16 blocks keep raw worktree bytes.",
+    "source_sha256_method": "SHA-256 of the committed blob; for files stored fully LF this equals LF-normalized content and is reproducible with `git cat-file blob <commit>:<path> | sha256sum`. Exception: `tests/integration/test_turn_acceptance.py` (from #49) keeps one CRLF line in its committed blob, so its recorded value is the raw blob hash; stripping CRLF would give a different value.",
     "third_review_probe": {
       "command": "python -B .audit-tmp/repro_third_probe.py over conversation.service._route and merge_segments (含 7×4 转折矩阵、合段、自我转述、否定撤回、无标点撤回、独立句/ASR 连写否定转述、撤回循环尾随反悔、7 条第三方转述、转述内持续伤害与“我+称谓”尾句用例); output in revalidation-2026-12-17/third-review-probe.out",
       "evidence": {
@@ -795,7 +801,7 @@
     },
     "decision.md": {
       "file": "decision.md",
-      "sha256": "2e1212359a1f05c04bb7031a4a878489e46c8896b748b12fff669f18403f4cd0",
+      "sha256": "2754f8e082c395e2bd5c3c479f3f83bdc3767bc136c116e59f44327fd20fe1c6",
       "sha256_method": "LF-normalized content (git cat-file blob HEAD:<path> | sha256sum)"
     },
     "latency.csv": {
