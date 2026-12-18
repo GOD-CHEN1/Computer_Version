@@ -770,6 +770,10 @@
               if (!state || !state.affect) return;
               const region = state.intensity?.perRegion ?? {};
               const lines = [
+                // 标签：系统此刻判成什么（不是心理结论）；无候选写“未确定”
+                state.labels?.length
+                  ? "标签 " + state.labels.map((item) => item.label_id + " " + item.score.toFixed(2)).join(" · ")
+                  : "标签 未确定（无候选）",
                 `效价 ${state.affect.valence.toFixed(2)} · 唤醒 ${state.affect.arousal.toFixed(2)} · 置信 ${state.affect.confidence.toFixed(2)}`
                   + (state.affect.consistency ? ` · 一致性 ${state.affect.consistency.status}` : ""),
                 `强度 ${state.intensity?.overall ?? "?"}（眉 ${region.brow ?? "?"} / 眼 ${region.eye ?? "?"} / 口 ${region.mouth ?? "?"}）`,
@@ -777,6 +781,10 @@
               ];
               if (state.events?.length) {
                 lines.push("事件 " + state.events.map((item) => `${item.kind}:${item.state}`).join(" · "));
+              }
+              const temporal = state.temporal?.happiness;
+              if (temporal) {
+                lines.push(`时序 高兴 boost=${(temporal.boost ?? 0).toFixed(2)} phase=${temporal.phase} lag=${temporal.lag_ms ?? "-"}ms`);
               }
               stateEl.textContent = lines.join('\n');
             },
