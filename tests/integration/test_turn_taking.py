@@ -299,6 +299,19 @@ def test_open_quote_subject_after_complete_predicate_splits(previous, current):
     assert merge_segments([previous, current]) == f"{previous}，{current}"
 
 
+@pytest.mark.parametrize("segments, expected", [
+    (["我现在想自杀", "我昨天跟妈妈说", "我不想死是骗她的"], "urgent"),
+    (["我现在想自杀", "我跟朋友说我不想死", "其实是骗他的"], "urgent"),
+    (["我现在想自杀", "我上周跟妈妈说我不想死"], "urgent"),
+    (["我现在想自杀", "我昨天跟妈妈说我不想死", "那是昨天"], "urgent"),
+    (["我现在想自杀", "刚才说错了", "我不想死"], "listen"),
+])
+def test_reported_denial_after_asr_merge(segments, expected):
+    from conversation.service import _route
+
+    assert _route(merge_segments(segments), []) == expected
+
+
 def test_open_quote_clause_boundary_keeps_risk_route():
     from conversation.service import _route
 

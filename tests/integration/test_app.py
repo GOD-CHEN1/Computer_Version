@@ -955,6 +955,34 @@ def test_browser_affect_frame_reaches_dialogue_and_survives_only_in_history(app,
     assert client.get("/api/memories").json == {"items": []}
 
 
+@pytest.mark.parametrize("text", [
+    "我现在想自杀，我昨天跟妈妈说我不想死是骗她的。",
+    "我现在想自杀我跟朋友说我不想死其实是骗他的",
+])
+def test_reported_denial_delivers_fixed_safety_reply(app, origin, text):
+    expected = service._config().policy["safety"]["urgent"]
+    client = app.test_client()
+    client.get("/")
+    sid = bootstrap(client)
+    with connect(client, origin) as ws:
+        ready(ws, sid)
+        receive_matching(ws, sid, "turn.state", lambda msg: msg["reason"] == "greeting")
+        for _ in range(2):
+            shown(ws, sid, receive(ws, sid, "reply.text"))
+        assert receive(ws, sid, "turn.state")["state"] == "ready"
+        send(ws, sid, "input.text", input_id="report", text=text)
+        assert receive(ws, sid, "transcript")["text"] == text
+        turn = receive(ws, sid, "turn.state")
+        assert turn["input_id"] == "report"
+        for sentence in expected["sentences"]:
+            reply = receive(ws, sid, "reply.text")
+            assert reply["turn_id"] == turn["turn_id"]
+            assert reply["voice_style"] == expected["voice_style"]
+            assert reply["text"] == sentence
+            shown(ws, sid, reply)
+        assert receive(ws, sid, "turn.state")["state"] == "ready"
+
+
 @pytest.mark.parametrize("failure", ["no_credentials", "network_unreachable"])
 def test_local_text_reply_without_camera_or_provider(app, origin, failure):
     reasons = []

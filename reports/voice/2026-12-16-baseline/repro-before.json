@@ -12,6 +12,7 @@
       "conversation/turn_taking.py": "b4b253d95f6da9b2e903630e653f2222a7f02060521c47b1be20b5088eed37e6",
       "wanghao/voice/asr/stream.py": "d9c1861f9c69284cb81c1284d8bb8a54704a19a8ee11c59fd757a21f26c61798",
       "web/avatar-preview/live-session.mjs": "5ad16f967946ef9934a086ff23779aa7d7928523411abc657adeacd7884ee429",
+      "web/avatar-preview/preview.mjs": "f586852f1f853d7cecd9daf9a5d33f87563387c8d84cd1bb9ccc77829dd3bd54",
       "contracts/events.v1.json": "9cb073f768e2967313241d47598d1022e8912f5b9e3e30db562954e1200f96f4"
     },
     "note": "工作树启用 core.autocrlf=true，因此哈希对应 cbd716a 检出字节，而不是 LF 裸 blob。"
@@ -222,12 +223,12 @@
     }
   },
   "after": {
-    "revalidated_at": "2026-12-17",
+    "revalidated_at": "2026-12-18",
     "revalidation_file": "revalidation-2026-12-17.md",
-    "note": "after 块为 2026-12-17 复核后的复验（含 78c7208 一次性验收后的修复与 2026-12-18 edd4bca 独立复核后的修复）；source/evidence 哈希按 LF 规范化内容记录（git cat-file blob <commit>:<path> | sha256sum 可复算）。after.lab_cancellation 的 13 条已逐条复算；其中 11 条原记录是 CRLF 工作树字节，现改为 HEAD blob 的 LF 哈希，并在每条 evidence 标注 sha256_method。unit_tests_frozen_2026_12_16 保留旧计数，避免与当前结果混用。",
+    "note": "2026-12-18 在 b755eaa 后复测了风险转述和页面退出，更新源码哈希并纳入 test_current_risk_reports.py 和 preview.mjs，详见复验文档首节。下列历史探针、交付与实验室数据保留原测量日期。原 after 块为 2026-12-17 复核后的复验（含 78c7208 一次性验收后的修复与 2026-12-18 edd4bca 独立复核后的修复）；source/evidence 哈希按 LF 规范化内容记录（git cat-file blob <commit>:<path> | sha256sum 可复算）。after.lab_cancellation 的 13 条已逐条复算；其中 11 条原记录是 CRLF 工作树字节，现改为 HEAD blob 的 LF 哈希，并在每条 evidence 标注 sha256_method。unit_tests_frozen_2026_12_16 保留旧计数，避免与当前结果混用。",
     "source_sha256": {
       "app/transport.py": "e35e2f319f5da39456dcb949e36bb493a74a13fc0a73953ce48bb64e62b77a49",
-      "conversation/service.py": "2f4e34066925e50d83ef3181313f87fef9bba4547aed75d52ee30261c33e6529",
+      "conversation/service.py": "11d1bf38437bed705586d5ace846731f62b6fee43dfef15c1f9fe4dbbb238227",
       "conversation/turn_taking.py": "d88b18528a2a0c25bea093158311bbe084235972ce56ea88151f43adef0048fe",
       "wanghao/voice/lab.py": "9dc64300c9dbf93d2b7b80f213cfb0df288c9bf9d382d9527b066728fd98b203",
       "wanghao/tools/voice/long_text_eval.py": "f3071f40035aa7a9c3e4853e86c054cd0a0fa78f60cca680bb6fcce7fb8378ec",
@@ -236,10 +237,12 @@
       "wanghao/tests/voice/test_long_text_metrics.py": "cf170bf37f1925880d135742c6a27a4e1ddb1dd5c6f999d6618df4b56d421a01",
       "wanghao/tests/voice/test_lab_server_queue.py": "843e20397e484cde082b03c8a2edc41403d6023ede11e3e924bac65b236fd161",
       "web/avatar-preview/live-session.mjs": "943f42bc9d3e762ae5de43b53f08476fb77862ab5821e552dc3fdab5e4fa97a5",
+      "web/avatar-preview/preview.mjs": "f586852f1f853d7cecd9daf9a5d33f87563387c8d84cd1bb9ccc77829dd3bd54",
       "web/avatar-preview/replay.mjs": "93c34443485fff54797b694bf7215b46fd44702cb6d5b8e0a67b2facf2908bbc",
-      "tests/integration/test_app.py": "dbfab88d102d42754bd766c10723b8967587360ac391a181c5abb09c1e46d2c4",
-      "tests/integration/test_turn_taking.py": "b05fd4d9757dc000eedb36b480c9fa55b86d19dba7cfc5fcef19471da86c61cf",
-      "tests/conversation/test_crisis_turn.py": "4c76e7572f5e421f32c0adc4a29a9a0f8c23c1ad4e933123c40e1a4f02232647",
+      "tests/integration/test_app.py": "936046e38873f954aeae4f51f17b32352a069331463e30f61814226bd29e4ceb",
+      "tests/integration/test_turn_taking.py": "464c1547bc2dd3f14c3e234895f221928a07eff690f85f8775c433fa7494219c",
+      "tests/conversation/test_crisis_turn.py": "515ef9a53c97498d23dfaa940ff36369e4a98be9e8b9723aba272b31cce06403",
+      "tests/conversation/test_current_risk_reports.py": "574e45680d614f35c8dc17b01b3534c579dbd82d4593124e7f7ae91e7dea6a6e",
       "tests/web/turn-lifecycle.test.mjs": "827ad28f3cf58a461a3f0a343a1a882f306d035c6c1da40e625a875861ef6d6d"
     },
     "check-turn": {

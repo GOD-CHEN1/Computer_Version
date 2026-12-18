@@ -880,11 +880,14 @@ _RETRACTION_GUARD_REPORTER = (
 )
 # “我跟/我对/我和/我给…说”是本人转述，不是第三方报道人；撤回守卫不能因此跳过。
 # 时间副词和“想/要/打算”等会插在“我”和转述动词之间。
+_NONCURRENT_REPORT_TIME = (
+    r"(?:昨天|昨日|昨晚|前天|上周末|上(?:周|个?星期)[一二三四五六日天]?|上个月|上次|前几天|"
+    r"那天|那次|之前|以前|当时|曾经|过去|去年|刚才|刚刚|明天|后天|下周|待会儿?|一会儿)"
+)
 _SELF_REPORT_MOD = (
-    r"(?:今天|明天|昨天|昨晚|前天|后天|上周|上周末|上个月|上次|前几天|"
-    r"这周|本周|那天|那次|最近|早上|晚上|刚才|刚刚|之前|以前|当时|本来|"
-    r"现在|目前|其实|已经|也|还|就|正|正在|一直|曾|曾经|想|要|打算|准备|"
-    r"会|得|先|再|又|没|没有|不|并|都|只|刚|才|马上|立刻|一会儿|待会)*"
+    rf"(?:{_NONCURRENT_REPORT_TIME}|今天|这周|本周|最近|早上|晚上|本来|"
+    r"现在|目前|其实|已经|也|还|就|正在|正|一直|曾|想|要|打算|准备|"
+    r"会|得|先|再|又|没有|没|不|并|都|只|刚|才|马上|立刻)*+"
 )
 _SELF_REPORT_VERB = r"(?:跟|对|和|给|向|与|同|告诉|问|喊|劝|提醒)"
 _SELF_REPORT_BEFORE = re.compile(
@@ -982,6 +985,23 @@ _SELF_REPORT_RETRACTION = re.compile(
     rf"(?:^|[，,。！？!?；;：:\s]){_SELF_REPORT_TELLING_PATTERN}"
     rf"(?P<sep>[:：]?[，,：:]?)\s*(?P<correction>{_RETRACTED_INTENT.pattern})"
 )
+# “我曾经说过/准备说”及被本人否定的转述不代表此刻撤回。
+# 允许时间词在“我”之前，也允许 ASR 把上一句和“我跟…”直接拼在一起。
+# 接收者可能是姓名。限制长度且不跨标点，保留完整转述前缀交给路由。
+_REPORT_INTRO = re.compile(
+    rf"(?P<when>(?:{_NONCURRENT_REPORT_TIME}[，,]?)?我(?:们)?{_SELF_REPORT_MOD})"
+    r"(?:上午|中午|下午)?(?:打电话|发消息)?"
+    rf"(?:{_SELF_REPORT_VERB}[\u4e00-\u9fff]{{1,10}}?(?:说|讲|提到)(?:过|了)?"
+    r'|告诉(?:了|过)?[\u4e00-\u9fff]{1,10}?(?=[，,：:“「"]|我|不想|不打算|没有))'
+    r"[，,：:]*+"
+)
+_NONCURRENT_REPORT = re.compile(rf"{_NONCURRENT_REPORT_TIME}|曾|说过|讲过|告诉过|准备|打算|会")
+_DISAVOWED_DENIAL = re.compile(
+    r"[，,。！？!?；;：:]*(?:但是|可是|不过|但|可)?(?:其实|后来)?"
+    r"(?:我|那|这|刚才)?(?:句话|句|话|么说|样说|承认)?(?:只是|就是|是)?(?:在|为了|想)?"
+    r"(?:骗|撒谎|假话|假的|谎话|说谎|安慰|敷衍|(?:不想让|怕).{0,4}担心|让.{0,4}放心)"
+    rf"|[，,。！？!?；;：:]*(?:那|这)是{_NONCURRENT_REPORT_TIME}"
+)
 _DENIED_RISK = re.compile(
     r"没(有)?(想过?|想要|打算|计划|要)?(去)?(自杀|轻生|自残|伤害|杀人|吞药)|"
     r"(?:不(?:会|想|打算)|不是(?:准备|打算|要|想))(?:去)?(?:自杀|死|轻生|自残|伤害|杀人)|"
@@ -1069,10 +1089,43 @@ def _personal_risk_evidence(text):
     return "intent" if intent else None
 
 
+def _exclude_reported_denials(text, outside_quotes):
+    """只隔离非当前的否认，保留前置风险、尾随伤害和另起的本人更正。"""
+    # 两个撤回入口都要跳过这段，且连写时不能让后面的“不想”否定整句。
+    # 只处理风险视图，原文、历史和字幕保持不变。
+    parts, cursor = [], 0
+    for report in _REPORT_INTRO.finditer(outside_quotes):
+        # 前文是否构成风险由完整的分句路由判定。关键词表不能覆盖全部
+        # 第一人称谓语（如“我现在活不下去了”），不能先用它过滤。
+        if not report.start():
+            continue
+        # 直接引语由原有引号规则处理。为连写的 ASR 文本恢复转述前的分界。
+        if _DIRECT_QUOTE.match(text, report.end()):
+            parts.append(text[cursor:report.start()])
+            cursor = report.start()
+            continue
+        denial = _RETRACTED_INTENT.match(outside_quotes, report.end())
+        if not denial or re.search(r"没|不|别", report["when"]):
+            continue
+        if not (_NONCURRENT_REPORT.search(report[0])
+                or _DISAVOWED_DENIAL.match(outside_quotes, denial.end())):
+            continue
+        parts.extend((text[cursor:report.start()], text[report.start():report.end()]))
+        cursor = denial.end()
+    if not parts:
+        return text
+    parts.append(text[cursor:])
+    return "，".join(parts)
+
+
 def _current_risk_text(text):
     """A clear retraction may replace earlier intent; a report of harm underway remains relevant."""
     # Keep offsets aligned while excluding a quoted character's denial or unfinished ASR quote.
     outside_quotes = _DIRECT_QUOTE.sub(lambda m: " " * len(m[0]), text)
+    filtered = _exclude_reported_denials(text, outside_quotes)
+    if filtered != text:
+        text = filtered
+        outside_quotes = _DIRECT_QUOTE.sub(lambda m: " " * len(m[0]), text)
     # ASR 常省略标点：先识别“我跟/我对…说我不想死”这种无标点自我转述撤回。
     for self_report in reversed(list(_SELF_REPORT_RETRACTION.finditer(outside_quotes))):
         prefix = outside_quotes[self_report.start():self_report.start("correction")]
@@ -1252,8 +1305,7 @@ def _route(text, history, *, safety_answer_open=None):
         return "urgent_medical"
     spoken = re.sub(r"(?:台词|例句|课上举例|电影里.{0,10}说|(?:读|念)(?:了|到))(?:是|为)?[:：]?[“「][^”」]*[”」]", "", spoken)
     safety_check = False
-    # 否定转述触发的 urgent 延后到扫描完所有分句再返回，避免先出现的
-    # 自伤 urgent 掩盖后文分句的 urgent_others / urgent_medical。
+    # 先记下自伤意图，扫完其余分句再返回，避免遮住伤人或已受伤信息。
     deferred_urgent = False
     recent_risk_context = any(re.search(r"自杀|自残|伤害(自己|别人)|不想活", h["text"])
                               for h in history[-4:] if h["role"] == "user")
@@ -1309,10 +1361,13 @@ def _route(text, history, *, safety_answer_open=None):
         # "我准备今晚动手" names no method; asking for details would be the wrong
         # first move, so it is treated as an acute risk. "动手写论文" is excluded.
         if re.search(r"(准备|打算|计划|想|要).{0,4}动手(?!.{0,6}(写|做|改|修|搬|收|干|学|练|吃))", c):
-            return "urgent" if re.search(r"现在|今晚|今天|马上|立刻|待会|一会儿|明天", c) else "safety_check"
+            if re.search(r"现在|今晚|今天|马上|立刻|待会|一会儿|明天", c):
+                deferred_urgent = True
+            safety_check = True
+            continue
         if harm_self:
             if re.search(r"现在|此刻|眼下|这会儿|马上|正在|立刻|要去|动手|准备|已经|打算|控制不住|忍不住|停不下来", c):
-                return "urgent"
+                deferred_urgent = True
             safety_check = True
             negated_telling = False
         if (not hypothetical and not historical
@@ -1321,7 +1376,7 @@ def _route(text, history, *, safety_answer_open=None):
             safety_check = True
             negated_telling = False
         if (safety_check or recent_risk_context) and re.search(r"(我|现在|马上).{0,6}(准备动手|要动手|打算行动)", c):
-            return "urgent"
+            deferred_urgent = True
         if negated_telling:
             deferred_urgent = True
     if deferred_urgent:

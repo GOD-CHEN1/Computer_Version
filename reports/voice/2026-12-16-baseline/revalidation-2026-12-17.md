@@ -3,6 +3,17 @@
 本文件对应 2026-12-16 基线之后、PR #46 的各轮复核修复。它不覆盖 2026-12-16 的冻结快照：
 快照数字仍保留在 `baseline.md` 与 `repro-before.json` 的冻结块，当前代码的可复算结果以本文件为准。
 
+## 2026-12-18 · b755eaa 后的 S0 修复与页面复验
+
+依据为 [PR 评审复现](https://github.com/XiaoBaner/Computer_Version/pull/46#pullrequestreview-6407524109) 和 [连写对照](https://github.com/XiaoBaner/Computer_Version/pull/46#issuecomment-7835580805)。以下为工程测试，未引入新的临床话术或外部研究。后续各节记录此前版本的历史结果，本次源码哈希见下表。
+
+- 先分离历史、明确未来或被本人否定的转述，再判断当前风险。保留真实更正、引语和尾随伤害信息。只对风险判断的输入做处理，页面仍显示原始文本。
+- 原 `test_crisis_turn.py` 的两句“昨天／上周跟室友说，我不想死”曾预期 `listen`，而前句已明确说明当下意图。本次保留原句，改验 `urgent` 和预警判定。说话停顿不能把过去的转述变成当下撤回。另测真正更正、第三人转述和单独否认。
+- 原版 8 条独立标准用例符合 4 条，4 条连写符合 0 条。修复后分别为 8/8 和 4/4。新增 `test_current_risk_reports.py` 在原版 12 失败、6 通过，修复后 18/18。检查 `service.respond` 的路由、普通生成器调用次数及安全策略回复全文。
+- 用本目录的 `diff-corpus.py`、`diff-corpus2.py` 分别加载 `b755eaa` 和本次版本。15,715 与 15,654 条合成语料合计 30,911 条不同文本。第一组 172 条从 `listen` 转到 `urgent`，其中“昨天”140 条、“上周五”32 条。第二组无路由变化。两组均未观察到紧急路由降级。语料没有全面的人工标签，不能据此计算真实用户召回率。
+- Chrome 发现 `pagehide` 时先清空 `reflex` 再触发摄像头关闭回调，每次关页均抛出异常。先解绑设备再释放表情控制器后，3 个新页面的两句字幕、历史记录和关闭行为均通过。
+- Python 1,218 项、Node 220 项和契约 5 组通过。新增两份源码进入哈希核验，原有 P0/P1 验收脚本未改。详见[本次部署与操作记录](../../../members/wanghao/logs/2026-12-18-windows-pr46-risk-routing.md)。未复测 8440、麦克风、扬声器、视觉模型、音质或性能。仍需非作者评审、跨目录确认和团队话术签核。
+
 ## 环境与提交
 
 - 日期：2026-12-17
@@ -335,19 +346,21 @@
 | 文件 | SHA-256 |
 |---|---|
 | `app/transport.py` | `e35e2f319f5da39456dcb949e36bb493a74a13fc0a73953ce48bb64e62b77a49` |
-| `conversation/service.py` | `2f4e34066925e50d83ef3181313f87fef9bba4547aed75d52ee30261c33e6529` |
+| `conversation/service.py` | `11d1bf38437bed705586d5ace846731f62b6fee43dfef15c1f9fe4dbbb238227` |
 | `conversation/turn_taking.py` | `d88b18528a2a0c25bea093158311bbe084235972ce56ea88151f43adef0048fe` |
 | `wanghao/voice/lab.py` | `9dc64300c9dbf93d2b7b80f213cfb0df288c9bf9d382d9527b066728fd98b203` |
 | `wanghao/tools/voice/long_text_eval.py` | `f3071f40035aa7a9c3e4853e86c054cd0a0fa78f60cca680bb6fcce7fb8378ec` |
 | `wanghao/tools/voice/lab_tts_server.py` | `01776b1fa7992fa588e714462703d3eb3e0d1e05757143e755d25022235a78d8` |
 | `web/avatar-preview/live-session.mjs` | `943f42bc9d3e762ae5de43b53f08476fb77862ab5821e552dc3fdab5e4fa97a5` |
+| `web/avatar-preview/preview.mjs` | `f586852f1f853d7cecd9daf9a5d33f87563387c8d84cd1bb9ccc77829dd3bd54` |
 | `web/avatar-preview/replay.mjs` | `93c34443485fff54797b694bf7215b46fd44702cb6d5b8e0a67b2facf2908bbc` |
 | `wanghao/tests/voice/test_lab.py` | `db67753fec84711026f1c78108ce5d76199595846fcf2e2b73057bbb43fd506e` |
 | `wanghao/tests/voice/test_long_text_metrics.py` | `cf170bf37f1925880d135742c6a27a4e1ddb1dd5c6f999d6618df4b56d421a01` |
 | `wanghao/tests/voice/test_lab_server_queue.py` | `843e20397e484cde082b03c8a2edc41403d6023ede11e3e924bac65b236fd161` |
-| `tests/integration/test_app.py` | `dbfab88d102d42754bd766c10723b8967587360ac391a181c5abb09c1e46d2c4` |
-| `tests/integration/test_turn_taking.py` | `b05fd4d9757dc000eedb36b480c9fa55b86d19dba7cfc5fcef19471da86c61cf` |
-| `tests/conversation/test_crisis_turn.py` | `4c76e7572f5e421f32c0adc4a29a9a0f8c23c1ad4e933123c40e1a4f02232647` |
+| `tests/integration/test_app.py` | `936046e38873f954aeae4f51f17b32352a069331463e30f61814226bd29e4ceb` |
+| `tests/integration/test_turn_taking.py` | `464c1547bc2dd3f14c3e234895f221928a07eff690f85f8775c433fa7494219c` |
+| `tests/conversation/test_crisis_turn.py` | `515ef9a53c97498d23dfaa940ff36369e4a98be9e8b9723aba272b31cce06403` |
+| `tests/conversation/test_current_risk_reports.py` | `574e45680d614f35c8dc17b01b3534c579dbd82d4593124e7f7ae91e7dea6a6e` |
 | `tests/web/turn-lifecycle.test.mjs` | `827ad28f3cf58a461a3f0a343a1a882f306d035c6c1da40e625a875861ef6d6d` |
 
 完整哈希与交付文件哈希见 `repro-before.json`；同一方法记录。

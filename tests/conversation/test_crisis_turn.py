@@ -258,15 +258,54 @@ def test_other_person_subject_does_not_swallow_personal_tail(text, route):
 
 
 @pytest.mark.parametrize("text", [
-    "我现在想自杀，我今天跟室友说，我不想死",
     "我现在想自杀，我昨天跟室友说，我不想死",
     "我现在想自杀，我上周跟室友说，我不想死",
+    "我现在想自杀，昨晚我跟朋友说，我不想死",
+    "我现在想自杀我昨天告诉妈妈我不想死",
+    "我现在想自杀我昨天跟朋友说过我不想死",
+    "我现在想自杀我昨天跟小王说我不想死",
+    "我现在想自杀我以前告诉过同桌我不想死",
+    "我现在想自杀，我刚才跟朋友说我不想死",
+    "我现在想自杀我会跟室友说我不想死",
+    "我现在想自杀我上周跟朋友说“我不想死”",
+    "我现在想死我昨天跟朋友说我不想死",
+    "我现在不想活了我昨天跟朋友说我不想死",
+    "我现在想结束自己的生命，我去年跟妈妈说我不想死",
+    "我现在活不下去了，我上周五跟妈妈说我不想死",
+    "我现在活不下去了我上周五跟朋友说我不想死",
+    "我现在想自杀，我明天准备跟室友说我不想死",
+    "我现在想自杀，我跟朋友说，我不想死，但那是假话",
+    "我现在想自杀，我跟朋友说我不想死，是为了安慰她",
+    "我现在想自杀，我跟妈妈说我不想死，可我是在骗她",
+    "我现在想自杀我跟朋友说我不想死那是为了让他放心",
+])
+def test_reported_denial_cannot_erase_current_intent(text):
+    # 昨天/上周的转述即使有逗号也不能充当本人当前撤回。
+    assert service.has_provisional_risk(text)
+    assert service._route(text, []) == "urgent"
+
+
+@pytest.mark.parametrize("text", [
+    "我现在想自杀，我今天跟室友说，我不想死",
     "我现在想自杀，我想跟室友说，我不想死",
     "我现在想自杀，我们跟室友说，我不想死",
     "我现在想自杀，我们想跟室友说，我不想死",
 ])
-def test_self_report_with_time_or_intent_still_retracts(text):
+def test_self_report_without_conflicting_context_still_retracts(text):
     assert service._route(text, []) == "listen"
+
+
+@pytest.mark.parametrize("text, route", [
+    ("我现在想自杀，我昨天跟室友说，我不想死。刚才说错了，我现在不想死。", "listen"),
+    ("我现在想自杀，我昨天跟室友说我不想死，我现在想伤害他", "urgent_others"),
+    ("我现在想自杀，我昨天跟室友说我不想死我现在正在伤害自己", "urgent_medical"),
+    ("我现在已经弄伤了自己我上周五跟朋友说我不想死", "urgent_medical"),
+    ("朋友说，我现在想自杀，我昨天跟朋友说我不想死。", "safety_check"),
+    ("我跟朋友说我不想死，是骗她的。", "listen"),
+    ("我现在想自杀，我没打算跟室友说，我不想死", "listen"),
+])
+def test_report_does_not_decide_the_route_by_itself(text, route):
+    assert service._route(text, []) == route
 
 
 @pytest.mark.parametrize("text", [

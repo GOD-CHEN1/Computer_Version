@@ -576,13 +576,15 @@ export function applyEvent(event) {
 export function dispose() {
   connection?.dispose();
   connection = undefined;
+  // 关闭设备会同步触发 onCameraState("off")，它仍需重置表情控制器。
+  devices?.dispose();
+  devices = undefined;
   clearTimeout(blinkTimer);
   clearTimeout(reflexTimer);
   nodAnimation?.cancel();
   reflex = undefined;
   setStageAffect(null);
   stopFrameMeter();
-  devices?.dispose();
   liveSession?.dispose();
   const ambient = document.querySelector("#ambient");
   ambient.checked = false;
