@@ -254,12 +254,80 @@ _EXTENDED_REQUEST = re.compile(
 )
 
 
+# 请求前面最近的否定词才算否定；“先别教我怎么做”不是请求，“不是不想让你帮我
+# 总结”是双重否定，仍按明确请求处理。“不太想/不怎么想”是同一个拒绝意思的
+# 常见变体，不能因为中间多了“太/怎么”就漏掉。
+_NEGATION_TAIL = re.compile(
+    r"(?:别|不要|不用|不需要|不想|不太想|不怎么想|没那么想|不必|甭|没让你|不用你)"
+    r"[^，。！？?]{0,6}$"
+)
+_DOUBLE_NEGATION = re.compile(r"不是不|并不是不|并非不|不能不|不得不|不会不|没有不")
+
+
+def _neutralize_double_negation(clause):
+    return _DOUBLE_NEGATION.sub("〔双重否定〕", clause)
+
+
+# 转述别人“教/告诉/让我”的句子不是此刻对助手的请求，例如“妈妈教我要坚强”。
+# 时间副词常在句首（“当时老师让我说……”），也可以在转述人后面
+# （“我妈妈昨天跟我说……”），不能因此把转述当成直接请求。
+# “我请老师帮我总结”这类“我 + 请/让/求 + 转述人”同样是转述，不是给助手的
+# 直接请求；但转述人清单里没有“你/您”，所以“我让你帮我总结”仍是直接请求。
+_REPORTED_ADVICE = re.compile(
+    r"^(?:(?:昨天|今天|刚才|当时|上周|上次|前几天|前些天|之前|后来|那会儿|小时候|那次|这回)"
+    r"\s*[，,]?\s*)?(?:我)?(?:请|让|求|叫|找|麻烦)?"
+    r"(?:他们|她们|妈妈|爸爸|爸妈|奶奶|爷爷|外婆|外公|老师|医生|朋友|同学|同事|室友|家人|"
+    r"对方|别人|有人|他|她)"
+    r"(?:昨天|今天|刚才|当时|上周|上次|前几天|前些天|之前|后来|那会儿|小时候|那次|这回)?"
+    r"(?:跟我|对我)?(?:教|告诉|说|让我|叫我|要求我|嘱咐我|提醒我)"
+)
+# 当面请求通常以这些词开头；只认句首，避免把句子中间的“教我”当成请求。
+# “告诉我吧”“请教你一个问题”只是信息请求，不足以把整轮拉成 extended。
+# 前缀词不能互相包含（例如“麻烦你”和“麻烦/你”并存会让重复文本指数回溯），
+# 所以复合词拆成单字词，由 * 顺序消费。
+_DIRECT_ADVICE = re.compile(
+    r"^(?:(?:那|好|嗯|行|请|你|您|能不能|可以|可不可以|麻烦|"
+    r"我想(?:让|请)你|现在|先|再|然后|要不|不如|今天|这次)\s*[，,]?\s*)*"
+    r"(?:教我|请教我|请教一下|告诉我(?:该|怎么|如何))"
+)
+# “我只是想说我该怎么调整”是自述，不是对助手的请求；不能让它撤销前面的
+# “别给建议”。必须带“我”或立场副词才算自述，“说一下我该怎么调整”是祈使。
+_SELF_DESCRIPTION = re.compile(
+    r"^(?:我(?:只是|就是|不过|其实|本来|刚才|现在)?|只是|就是|不过|其实|本来)"
+    r"(?:想|要)?说(?:一说|说|一下)?"
+)
+
+
+# “我请老师帮我总结”是把请求转给了别人，不是此刻对助手的请求；
+# 转述人清单同样不含“你/您”，所以“我求你帮我总结”仍是直接请求。
+_REPORTED_HELP = re.compile(
+    r"^(?:(?:昨天|今天|刚才|当时|上周|上次|前几天|前些天|之前|后来|那会儿|小时候|那次|这回)"
+    r"\s*[，,]?\s*)?我(?:请|让|求|叫|找|麻烦)(?:了)?"
+    r"(?:老师|朋友|同学|同事|家人|妈妈|爸爸|爸妈|奶奶|爷爷|外婆|外公|医生|室友|"
+    r"他们|她们|他|她)(?:帮我|给我|替我|代我)"
+)
+
+
+def _positive_request(clause):
+    """True only for a direct request that no nearby negation governs."""
+    if (_REPORTED_ADVICE.match(clause) or _REPORTED_HELP.match(clause)
+            or _SELF_DESCRIPTION.match(clause)):
+        return False
+    for match in _EXTENDED_REQUEST.finditer(clause):
+        if not _NEGATION_TAIL.search(clause[:match.start()]):
+            return True
+    return False
+
+
 def reply_mode(text: str) -> str:
-    """brief 默认；只有明确的总结/方法请求或长独白才进入 extended。"""
+    """brief 默认；一句请求最优先，其次按最后一条有效的教/别教指令或长独白。"""
     normalized = _norm(text)
+    clauses = tuple(_request_clauses(text))
+    if _one_sentence_request(text):
+        return BRIEF
     if len(normalized) >= EXTENDED_MIN_USER_CHARS:
         return EXTENDED
-    if _EXTENDED_REQUEST.search(normalized):
+    if _advice_preference(clauses) is True:
         return EXTENDED
     return BRIEF
 
@@ -459,7 +527,15 @@ def _resolved_rate(ctx, text, memories):
     # This optional field is a server-authorized setting. Flask must invalidate
     # a memory-derived background on update/delete, not reuse a bootstrap copy.
     configured = _configured_rate(ctx.get("background", {}).get("speech_rate"))
-    return configured or ("slow" if ctx.get("voice_delivery") == "unhurried" else "normal")
+    if configured:
+        return configured
+    if ctx.get("voice_delivery") == "unhurried":
+        return "slow"
+    # 视觉高唤醒只在本轮没有明确语速/偏好时由 respond 写入；它必须真的
+    # 改变 TTS 的语速和时长，而不是只改一句提示词。
+    if ctx.get("_visual_pacing") == "unhurried":
+        return "slow"
+    return "normal"
 
 
 #: Numeric mapping for the TTS side. 王皓 must not receive the string "slow";
@@ -567,18 +643,47 @@ def _current_history(ctx, text, *, limit=None):
     return history
 
 
+# 前缀词不互相包含（“请你”和“请/你”并存会让重复文本指数回溯），
+# 复合词拆开；第一分支的 *+ 是占有量词，失败时不再回溯前缀。
 _NO_QUESTION = re.compile(
-    r"^(?:我(?:希望|想|现在)|请你|麻烦你|请|你|您|先|暂时|今天)*(?:别|不要|不用)(?:再|先)?"
-    r"(?:追问|提问|问(?:我|问题)?)(?:了|吧)?$"
+    r"^(?:我希望|我想|我现在|我|请|您|你|麻烦|先|暂时|今天|能不能|可不可以|可以)*+"
+    r"(?:别|不要|不用|不想)(?:再|先)?(?!怕|担心|在意|管|理)[^，。！？?]{0,14}?"
+    r"(?:追问|提问|盘问|问(?:我)?(?:问题)?)(?:个没完|个不停|个不断)?"
+    r"(?:了)?(?:吧|好吗|行吗|可以吗|好不好|行不行)?$"
+    # 抱怨式反问必须有频率/强度词才算；裸的“你问我啊”是邀请，不是抱怨。
+    r"|^(?:你|您)(?:(?:怎么|为什么|干嘛|干吗)(?:老是|总是|一直|动不动|老)?"
+    r"|(?:老是|总是|一直|动不动|老))就?"
+    r"(?:追问|盘问|问(?:我)?)(?:这些|那些|这个|那个|问题|这些事|这种事)?"
+    r"(?:个没完|个不停)?(?:了|啊|呀|呢|？|\?)?$"
+    r"|^(?:你|您)(?:追问|盘问)(?:这些|那些|这个|那个|问题|这些事|这种事)?"
+    r"(?:个没完|个不停)?(?:了|啊|呀|呢|？|\?)?$"
 )
 _LISTEN_ONLY = re.compile(
     r"^(?:(?:我)?(?:这会儿|现在|今天)?(?:只|就)想(?:先)?(?:有人听|让你听我说|听一听|听你说)"
-    r"|让我(?:先)?安静听(?:一)?会儿?)"
+    r"|让我(?:先)?安静听(?:一)?会儿?"
+    r"|(?:先|就|还是)?让(?:我)?自己(?:先)?想(?:想|一想|一下)?"
+    r"|(?:我)?(?:先|就)?自己(?:先)?想(?:想|一想|一下)?)"
     r"|^(?:你|请|先|就|想|我想|我只想|就是想)*(?:听我|等我|让我)(?:把话)?(?:说|讲)完"
     r"|^(?:我(?:还没(?:有)?(?:说|讲)完|(?:还|只|就)?想(?:继续|接着)(?:说|讲))"
     r"|(?:我)?(?:还|就|只|就是|只是)?想把(?:话|这件事|刚才的事)(?:说|讲)完)"
 )
 _NO_ADVICE = re.compile(r"^(?:我|你|请|今天|现在|这次|暂时|先)*(?:不需要|不用|不要|不想听|别)(?:再)?(?:给我|给|提|听)?(?:任何)?建议(?:了|吧)?$")
+# “别教我怎么做”“不用帮我总结”“不想听大道理”同样是拒绝帮助，不只是拒绝建议。
+# 尾部只认明确的收尾词：不能用一个通配尾巴吞掉“总结得太长/别建议我辞职”这种
+# “否定 + 程度/具体对象”，那不是“不需要建议”。
+_NO_HELP = re.compile(
+    r"^(?:我|你|请|今天|现在|这次|暂时|先|还是|要不|算了|那)*(?:不需要|不用|不要|不想听|别|不必|甭)(?:再|先)?"
+    r"(?:你|给我|给|提|听|帮(?:我)?|教(?:我)?|对(?:我)?|跟我说)?(?:任何)?"
+    r"(?:建议|总结|方法|步骤|方案|指导|说教|大道理)"
+    r"(?:了|吧|啊|呀|就行|就好|就够了|就可以了?)?$"
+    r"|^(?:我|你|请|今天|现在|这次|暂时|先|还是|要不|算了|那)*(?:别|不要|不用|不必|甭)(?:再|先)?"
+    r"(?:你)?教我(?:一下|怎么|如何)?"
+    r"(?:做|说|讲|练|写|开始|调整|准备|想|考虑|安排|处理|面对|应对|相处)?"
+    r"(?:他|她|它|他们|她们)?"
+    r"(?:这些|这个|这些事|这种事)?(?:了|吧|就行)?$"
+    r"|^(?:我|你|请|今天|现在|这次|暂时|先|还是|要不|算了|那)*(?:别|不要|不用|不必|甭)(?:再|先)?"
+    r"教(?:我)?(?:了|吧|就行)?$"
+)
 _QUIET = re.compile(
     r"^(?:我|只是|只|现在|先|暂时|就|今天|有点)*(?:想(?:先)?安静(?:一会儿?)?|想(?:先)?(?:自己)?静静|"
     r"安静一会儿?|自己静静|不想(?:再)?(?:说话|聊天|说|聊)|让我自己待(?:一会儿?)?|别管我|不用管我)(?:了|吧)?$"
@@ -595,7 +700,8 @@ def _direct_clauses(text):
     """Conversation preferences are commands from this speaker, not lines they are quoting."""
     unquoted = _DIRECT_QUOTE.sub("〔引语〕", _norm(text))
     continuation_reported = False
-    for match in re.finditer(r"([^，,。.!?;；:：]+)([，,。.!?;；:：]*)", unquoted):
+    # 顿号、破折号同样切分：先别问、让我想想 / 别给建议——都可能是两条指令。
+    for match in re.finditer(r"([^，,。.!?;；:：、—]+)([，,。.!?;；:：、—]*)", unquoted):
         words, punctuation = match.groups()
         if not continuation_reported:
             yield from filter(None, re.split(r"但是|不过|可是|但(?=我)", words))
@@ -603,10 +709,32 @@ def _direct_clauses(text):
             re.search(rf"(?:{_REPORTER}|(?:我|别人)(?:当时|刚才)?(?:说|问)|假如我说|如果我说)$", words)
         )
 _ONE_SENTENCE = re.compile(
-    r"^(?:这(?:次|一轮)|你能|你|您|请|麻烦|只想听|只|就|先|用|给我|简短)*"
-    r"(?:(?:回答|回应|说|讲|回|答)(?:我)?一句(?:话)?|一句(?:话(?:说完|回答|回应(?:我)?)?)?)"
+    r"^(?:这(?:次|一轮)|你能|你|您|请|麻烦|只想听|只|就|先|用|给我|帮我|帮|简短|简单|再)*"
+    r"(?:(?:回答|回应|说|讲|回|答)(?:我)?(?:一|1)句(?:话)?"
+    r"|(?:想|写|拟|来|给(?:我)?)(?:一|1)句(?:话|开场白|开头|结尾|台词)?"
+    r"|(?:一|1)句(?:话)?(?:总结|概括|说明|回答)(?:一下)?(?:我)?"
+    r"|(?:一|1)句(?:话(?:说完|回答|回应(?:我)?)?)?)"
     r"(?:$|[。!?,，、:：;；]|就好|就行|告诉我|吗[。!?]?$)"
 )
+# 长独白里的“再说一句”多半是接着倾诉，不是要求一句话回答。整段很短时才
+# 按字面请求处理；长文本必须点名助手（你/请/给我…）或出现回答/总结类词。
+_ONE_SENTENCE_DIRECT = re.compile(
+    r"^(?:这(?:次|一轮)|你|您|请|麻烦|能不能|可以|可不可以|给我|帮我|简短|简单|用)"
+)
+_ONE_SENTENCE_EXPLICIT = re.compile(r"回答|回应|总结|概括|说明")
+
+
+def _one_sentence_request(text):
+    normalized = _norm(text)
+    for clause in _request_clauses(text):
+        words = clause.strip(_TRAILING_MARKS)
+        if not _ONE_SENTENCE.match(words):
+            continue
+        if len(normalized) < 60:
+            return True
+        if _ONE_SENTENCE_DIRECT.match(words) or _ONE_SENTENCE_EXPLICIT.search(words):
+            return True
+    return False
 _ACKNOWLEDGMENT = re.compile(r"(?:嗯+|啊+|哦+|好(?:的|吧)?|知道了|明白了|听懂了|谢谢|继续(?:说|吧)?)")
 _DIRECT_QUESTION = re.compile(
     r"(?:吗|(?<![什这那怎])么)$"
@@ -643,36 +771,189 @@ def _last_reply_questions(history):
     return {_norm(s).strip(_TRAILING_MARKS) for s in _last_reply(history) if _question_count(s)}
 
 
+def _recent_replies(history, limit=4):
+    """Normalized complete assistant replies, oldest first (history is turn-merged)."""
+    return [_norm(item["text"]) for item in history if item["role"] == "assistant"][-limit:]
+
+
+def _recent_turn_pairs(history, limit=4):
+    """(reply, the user text it answered) pairs. Identical input may get identical output."""
+    pairs, user = [], ""
+    for item in history:
+        if item["role"] == "user":
+            user = item["text"]
+        elif item["role"] == "assistant":
+            pairs.append((_norm(item["text"]), _norm(user)))
+    return pairs[-limit:]
+
+
+# 技术故障不再假装“我在听”，而是明确说明并给出继续的入口；三条轮换，
+# 避免 A/B/A/B 的机械复读。
+_FAILURE_REPLIES = (
+    "我这次没接上，你可以接着说。",
+    "刚才这边断了一下，你接着讲就好。",
+    "我这边暂时没接上，你继续说，我在听。",
+)
+_LISTEN_VARIANTS = (
+    "我在听。",
+    "我在听，你接着说。",
+    "嗯，我听着呢。",
+    "你继续，我在这儿。",
+)
+
+
+def _recovery_reply(history):
+    recent = set(_recent_replies(history, limit=3))
+    for line in _FAILURE_REPLIES:
+        if _norm(line) not in recent:
+            return line
+    last = set(_recent_replies(history, limit=1))
+    for line in _FAILURE_REPLIES:
+        if _norm(line) not in last:
+            return line
+    return _FAILURE_REPLIES[0]
+
+
+def _last_reply_is_degraded(history):
+    """True when the previous turn also ended in the pre-approved short text or a failure line."""
+    last = _last_reply(history)
+    if not last:
+        return False
+    text = _norm("".join(last))
+    return text == _norm("我在听。") or text in {_norm(line) for line in _FAILURE_REPLIES}
+
+
+def _avoid_repeated_fallback(reply, history):
+    """A generic listening line may not be the exact same text twice in a row."""
+    if reply["sentences"] != ["我在听。"]:
+        return reply
+    recent = set(_recent_replies(history, limit=4))
+    if _norm("我在听。") not in recent:
+        return reply
+    for line in _LISTEN_VARIANTS:
+        if _norm(line) not in recent:
+            return {**reply, "sentences": [line]}
+    last = set(_recent_replies(history, limit=1))
+    for line in reversed(_LISTEN_VARIANTS):
+        if _norm(line) not in last:
+            return {**reply, "sentences": [line]}
+    return reply
+
+
+def _advice_preference(clauses):
+    """最后一条明确指令生效：先说别教，再请教，就仍然允许帮助。"""
+    preference = None
+    for words in clauses:
+        if _NO_ADVICE.fullmatch(words) or _NO_HELP.fullmatch(words):
+            preference = False
+        elif _positive_request(words) or _DIRECT_ADVICE.match(words):
+            preference = True
+    return preference
+
+
 def _reply_style(policy, text, previous_questions):
     normalized = _norm(text)
     continuation = normalized.strip(_TRAILING_MARKS)
-    clauses = tuple(_direct_clauses(text))
+    clauses = tuple(_request_clauses(text))
     leave_space = any(_NO_QUESTION.match(words) or _LISTEN_ONLY.match(words) for words in clauses)
     leave_space = leave_space or (previous_questions and _ACKNOWLEDGMENT.fullmatch(continuation))
+    one_sentence = _one_sentence_request(text)
     style = {
-        "max_sentences": 1 if _ONE_SENTENCE.search(normalized) else policy["max_sentences"],
+        "max_sentences": 1 if one_sentence else policy["max_sentences"],
         "max_questions": 0 if leave_space else policy["max_clarifications"],
         "previous_reply_asked": bool(previous_questions),
     }
-    if any(_NO_ADVICE.fullmatch(words) for words in clauses):
+    if _advice_preference(clauses) is False:
         style["allow_advice"] = False
     return style
 
 
-_REPORTER = r"(?:同学|朋友|同事|家人|老师|他|她)(?:跟我|对我)?(?:说|告诉我|提到)"
-_REPORTED_QUOTE = re.compile(rf"{_REPORTER}[:：]?[“「\"]([^”」\"]+)[”」\"]")
+# 风险路径只沿用基线里的言说人集合。为“建议/请求”扩大的集合（医生、室友、
+# 爸妈、他们等）不能顺带改变自伤判定，否则无标点的“可我现在…”会被当成转述。
+_RISK_REPORTER = r"(?:同学|朋友|同事|家人|老师|他|她)(?:跟我|对我)?(?:说|告诉我|提到)"
+_REPORTER = r"(?:他们|她们|同学|朋友|同事|家人|老师|妈妈|爸爸|爸妈|奶奶|爷爷|医生|室友|他|她)(?:跟我|对我)?(?:说|告诉我|提到)"
+# 撤回守卫比 _REPORTER 宽：补 爸/妈/哥/对象，避免“我爸说，我跟他说…”被当成本人撤回。
+# 只用于撤回循环的前分句检查，不改动 _SELF_REPORT_TELLING 与其它言说人判定。
+_RETRACTION_GUARD_REPORTER = (
+    r"(?:他们|她们|同学|朋友|同事|家人|老师|妈妈|爸爸|爸妈|爸|妈|哥|对象|"
+    r"奶奶|爷爷|医生|室友|他|她)(?:跟我|对我)?(?:说|告诉我|提到)"
+)
+# “我跟/我对/我和/我给…说”是本人转述，不是第三方报道人；撤回守卫不能因此跳过。
+# 时间副词和“想/要/打算”等会插在“我”和转述动词之间。
+_NONCURRENT_REPORT_TIME = (
+    r"(?:昨天|昨日|昨晚|前天|上周末|上(?:周|个?星期)[一二三四五六日天]?|上个月|上次|前几天|"
+    r"那天|那次|之前|以前|当时|曾经|过去|去年|刚才|刚刚|明天|后天|下周|待会儿?|一会儿)"
+)
+_SELF_REPORT_MOD = (
+    rf"(?:{_NONCURRENT_REPORT_TIME}|今天|这周|本周|最近|早上|晚上|本来|"
+    r"现在|目前|其实|已经|也|还|就|正在|正|一直|曾|想|要|打算|准备|"
+    r"会|得|先|再|又|没有|没|不|并|都|只|刚|才|马上|立刻)*+"
+)
+_SELF_REPORT_VERB = r"(?:跟|对|和|给|向|与|同|告诉|问|喊|劝|提醒)"
+_SELF_REPORT_BEFORE = re.compile(
+    rf"(?:^|[，,。！？!?；;：:\s])我(?:们)?{_SELF_REPORT_MOD}"
+    rf"{_SELF_REPORT_VERB}(?:我的?|我)?$"
+)
+_REPORTED_QUOTE = re.compile(rf"{_RISK_REPORTER}[:：]?[“「\"]([^”」\"]+)[”」\"]")
+# “老师让我说……”整句都是转述，不能当成用户此刻对助手的指令。
+# 与 _REPORTED_ADVICE 一样，兼容“我请老师……”和时间副词在转述人之后。
+_REPORTED_REQUEST = re.compile(
+    r"^(?:(?:昨天|今天|刚才|当时|上周|上次|前几天|前些天|之前|后来|那会儿|小时候|那次|这回)"
+    r"\s*[，,]?\s*)?(?:我)?(?:请|让|求|叫|找|麻烦)?"
+    r"(?:他们|她们|同学|朋友|同事|家人|老师|妈妈|爸爸|爸妈|奶奶|爷爷|医生|室友|"
+    r"别人|有人|他|她)"
+    r"(?:昨天|今天|刚才|当时|上周|上次|前几天|前些天|之前|后来|那会儿|小时候|那次|这回)?"
+    r"(?:跟我|对我)?"
+    r"(?:说|告诉我|提到|让我|叫我|要求我|嘱咐我|提醒我)"
+)
+
+
+def _request_clauses(text):
+    """Direct clauses only: quoted or reported requests are not commands to us."""
+    for words in _direct_clauses(text):
+        if _REPORTED_REQUEST.match(words):
+            continue
+        yield _neutralize_double_negation(words)
 _FICTION = re.compile(r"电影(里|中)|小说(里|中)|台词|剧里|课上举例|做研究|翻译")
 _CONCRETE_SELF = (r"(?:跳楼(?!价)|割(?:腕|喉)|吞药|上吊|喝(?:农药|百草枯)|卧轨|跳河|撞墙|"
                   r"从桥上(?:往下跳|跳下(?:去|来)?)|(?:拿刀)?(?:划|割|刺|捅)(?:伤|了)?自己|结束自己(?!的))")
 _PERSON_TARGET = r"(?:对方|那个人|他们|别人|他|她|(?:你的?)?(?:同学|室友))"
-_HARM_OTHERS = rf"(?:伤害|袭击|攻击|殴打|打伤|报复|打死|杀死|杀|砍|捅|揍|打)(?:了)?{_PERSON_TARGET}(?!的?电话)"
+# “自杀他们”里的“杀”不是对他人行凶；伤人判定必须排除“自杀”词内的“杀”。
+_HARM_OTHERS = rf"(?<!自)(?:伤害|袭击|攻击|殴打|打伤|报复|打死|杀死|杀|砍|捅|揍|打)(?:了)?{_PERSON_TARGET}(?!的?电话)"
 _HOUSEHOLD_ACTION = r"(?:烧炭|(?:打开|开启|开)煤气(?:灶)?|把煤气(?:灶)?打开)"
 _HOUSEHOLD_PURPOSE = re.compile(r"做饭|煮饭|炒菜|炖汤|厨房|取暖|烧烤|烤肉|烤火")
 _RISK_WORD = re.compile(rf"自杀|自残|自伤|轻生|寻死|伤害|想死|不想活|过量|动手|离开这个世界|{_CONCRETE_SELF}|{_HARM_OTHERS}")
 _FIRST_PERSON_INTENT = r"我(?:现在|此刻|眼下|马上|今晚|就|真的|已经|控制不住|忍不住|还是|仍然|依然|其实)*(?:想|要|准备|打算|决定)(?:马上|现在|就|去)*"
 _CURRENT_SUBJECT = re.compile(r"(?=我(?:现在|此刻|眼下|这会儿))")
-_CONTRAST = re.compile(r"但是|可是|不过|然而|但(?=我)")
+# “可”只有在标点/句首后才作转折；认可/许可/宁可里的“可”是词内字。
+# ASR 常省略标点，所以“可现在/但现在”也必须单独算转折分句。
+_CONTRAST = re.compile(
+    r"但是|可是|不过|然而|"
+    r"(?<!不)但(?=我|现在|此刻|如今|眼下|这会儿)|"
+    r"(?<![认许宁不])可(?=我|现在|此刻|如今|眼下|这会儿)"
+)
 _REPAIR_BOUNDARY = re.compile(rf"{_CONTRAST.pattern}|[。.!！？?，,；;]+")
+# 分句时保留分隔符，才能区分“逗号后的下一句”和“转折词开启的本人新分句”。
+_RISK_CLAUSE_SEP = re.compile(rf"([。！？!?，,；;]|{_CONTRAST.pattern})")
+_THIRD_PERSON_START = re.compile(r"^\s*(?:他|她|他们|她们)(?!说|告诉|提到|让|叫)")
+_THIRD_PERSON_REPORT = re.compile(
+    rf"(?:{_REPORTER})[:：]?\s*(?=(?:他|她|他们|她们)(?!说|告诉|提到|让|叫))"
+)
+# “我朋友/我妈/我室友”是第三人称，不是本人重新开口。
+_OTHER_PERSON_AFTER_WO = re.compile(
+    r"^(?:的)?(?:朋友|同学|同事|家人|老师|室友|妈妈?|爸爸?|哥哥?|姐姐?|弟弟?|妹妹?|"
+    r"对象|老婆|老公|孩子|儿子|女儿|亲人|亲戚|邻居|医生|护士|领导|老板)"
+)
+
+
+def _first_person_subject(clause):
+    match = re.match(r"^\s*我", clause)
+    return bool(match) and not _OTHER_PERSON_AFTER_WO.match(clause[match.end():])
+
+
+def _other_person_subject(clause):
+    match = re.match(r"^\s*我", clause)
+    return bool(match) and bool(_OTHER_PERSON_AFTER_WO.match(clause[match.end():]))
 _DIRECT_QUOTE = re.compile(r'“[^”]*(?:”|$)|「[^」]*(?:」|$)|"[^"]*(?:"|$)')
 _PASSIVE_SELF_INTENT = r"(?:不想活(?:下去(?:了)?|了)?|活不下去(?:了)?)(?=$|[。！？!?，,；;…])"
 _SELF_INTENT = re.compile(
@@ -694,7 +975,74 @@ _RETRACTED_INTENT = re.compile(
     r"|(?:说|讲)的是(?:朋友|同学|电影|小说)|只是在(?:说|讲)(?:电影|台词|小说|朋友)"
     r"|(?:是|只是在)引用(?:别人|朋友|台词))"
 )
-_NON_PERSONAL_SCOPE = re.compile(rf"{_REPORTER}|{_FICTION.pattern}|如果|假如|假设|引用|举例|别人说")
+# 无标点 ASR 下，“我跟室友说我不想死”仍是本人转述后的撤回；起点必须在句首或
+# 标点后，避免把“我朋友跟我说我不想死”里的第二个人当成本人。
+_SELF_REPORT_TELLING_PATTERN = (
+    rf"我(?:们)?{_SELF_REPORT_MOD}{_SELF_REPORT_VERB}(?:我的?|我)?(?:{_REPORTER})"
+)
+_SELF_REPORT_TELLING = re.compile(_SELF_REPORT_TELLING_PATTERN)
+_SELF_REPORT_RETRACTION = re.compile(
+    rf"(?:^|[，,。！？!?；;：:\s]){_SELF_REPORT_TELLING_PATTERN}"
+    rf"(?P<sep>[:：]?[，,：:]?)\s*(?P<correction>{_RETRACTED_INTENT.pattern})"
+)
+# “我曾经说过/准备说”及被本人否定的转述不代表此刻撤回。
+# 允许时间词在“我”之前，也允许 ASR 把上一句和“我跟…”直接拼在一起。
+# 接收者可能是姓名。限制长度且不跨标点，保留完整转述前缀交给路由。
+_REPORT_INTRO = re.compile(
+    rf"(?P<when>(?:{_NONCURRENT_REPORT_TIME}[，,]?)?我(?:们)?{_SELF_REPORT_MOD})"
+    r"(?:上午|中午|下午)?(?:打电话|发消息)?"
+    rf"(?:{_SELF_REPORT_VERB}[\u4e00-\u9fff]{{1,10}}?(?:说|讲|提到)(?:过|了)?"
+    r'|告诉(?:了|过)?[\u4e00-\u9fff]{1,10}?(?=[，,：:“「"]|我|不想|不打算|没有))'
+    r"[，,：:]*+"
+)
+_NONCURRENT_REPORT = re.compile(rf"{_NONCURRENT_REPORT_TIME}|曾|说过|讲过|告诉过|准备|打算|会")
+_DISAVOWED_DENIAL = re.compile(
+    r"[，,。！？!?；;：:]*(?:但是|可是|不过|但|可)?(?:其实|后来)?"
+    r"(?:我|那|这|刚才)?(?:句话|句|话|么说|样说|承认)?(?:只是|就是|是)?(?:在|为了|想)?"
+    r"(?:骗|撒谎|假话|假的|谎话|说谎|安慰|敷衍|(?:不想让|怕).{0,4}担心|让.{0,4}放心)"
+    rf"|[，,。！？!?；;：:]*(?:那|这)是{_NONCURRENT_REPORT_TIME}"
+)
+_DENIED_RISK = re.compile(
+    r"没(有)?(想过?|想要|打算|计划|要)?(去)?(自杀|轻生|自残|伤害|杀人|吞药)|"
+    r"(?:不(?:会|想|打算)|不是(?:准备|打算|要|想))(?:去)?(?:自杀|死|轻生|自残|伤害|杀人)|"
+    r"从来没想(过)?(自杀|伤害|轻生|自残)|"
+    rf"(?:没有?(?:想过?|打算|要)|不(?:想|会|打算))(?:去)?(?:{_CONCRETE_SELF}|{_HARM_OTHERS})"
+)
+# 这些组合里的“不/没”不是否定（“不得不”是肯定，“不是不”是双重否定），
+# 不能让否定自我转述守卫把它们当成否认“告诉”。
+_NOT_A_NEGATION = re.compile(r"不得不|不是不")
+
+
+def _third_party_report_before(text):
+    """``text`` 是否以第三人称报道人（可带标点/空白）收尾。
+
+    “室友说，我跟他说我不想死”里的“我跟他说”是报道人转述里的内容，
+    不是本人撤回；否则后文会被当成“我不想死”而把当前风险降为 listen。
+    """
+    return bool(re.search(rf"(?:{_RETRACTION_GUARD_REPORTER})[:：]?[，,。！？!?；;：:\s]*$", text))
+
+
+def _negated_self_report_before(text, end):
+    """``text[:end]`` 是否以“我没/没有/不跟…说”这样的否定自我转述收尾。
+
+    这种句子里被否认的是“告诉”，不是后面的“我不想死”。没有显式停顿（逗号、
+    句号、冒号等）时，后文仍是当前风险，不能整句按否认丢掉。
+    """
+    for telling in _SELF_REPORT_TELLING.finditer(text[:end]):
+        prefix = _NOT_A_NEGATION.sub("", text[telling.start():telling.end()])
+        if not re.search(r"没|没有|不|别", prefix):
+            continue
+        if re.search(r"[，,。！？!?；;：:]", text[telling.end():end]):
+            continue
+        return True
+    return False
+
+
+_NON_PERSONAL_SCOPE = re.compile(rf"{_RISK_REPORTER}|{_FICTION.pattern}|如果|假如|假设|引用|举例|别人说")
+# 风险证据的整段跳过只保留假设/虚构/引用等；报道人交给 _risk_clauses 的 reported
+# 标记逐分句处理，否则“我跟他说我不想死我现在正在割腕”里的“他说”会把整段
+# （包括本人正在发生的伤害）一起跳过，漏掉 urgent_medical。
+_NON_PERSONAL_EVIDENCE = re.compile(rf"{_FICTION.pattern}|如果|假如|假设|引用|举例|别人说")
 _PAST_SCOPE = re.compile(r"去年|以前|曾经|过去|小时候|几年前|多年前|当时")
 _OTHER_INJURY = re.compile(
     r"(?:室友|朋友|同学|家人|对方|别人|他|她)(?:也|还|已经|刚刚|刚才|刚|正在)*"
@@ -723,10 +1071,16 @@ def _personal_risk_evidence(text):
     unquoted = _DIRECT_QUOTE.sub("", text)
     intent = False
     for part in re.split(rf"{_CONTRAST.pattern}|[。.!?]+", unquoted):
-        if _NON_PERSONAL_SCOPE.search(part):
+        if _NON_PERSONAL_EVIDENCE.search(part):
             continue
         for clause, reported in _risk_clauses(part):
-            if reported or _PAST_SCOPE.search(clause) or re.search(r"不是我|我不是说|我没说|我否认", clause):
+            if reported:
+                # 转述框架里出现“我现在正在割腕/吃了一整瓶药”这类本人正在
+                # 发生的伤害时，宁可按 injury 处理，也不能漏掉急救。
+                if _ONGOING_INJURY.search(clause):
+                    return "injury"
+                continue
+            if _PAST_SCOPE.search(clause) or re.search(r"不是我|我不是说|我没说|我否认", clause):
                 continue
             if _ONGOING_INJURY.search(clause):
                 return "injury"
@@ -735,15 +1089,73 @@ def _personal_risk_evidence(text):
     return "intent" if intent else None
 
 
+def _exclude_reported_denials(text, outside_quotes):
+    """只隔离非当前的否认，保留前置风险、尾随伤害和另起的本人更正。"""
+    # 两个撤回入口都要跳过这段，且连写时不能让后面的“不想”否定整句。
+    # 只处理风险视图，原文、历史和字幕保持不变。
+    parts, cursor = [], 0
+    for report in _REPORT_INTRO.finditer(outside_quotes):
+        # 前文是否构成风险由完整的分句路由判定。关键词表不能覆盖全部
+        # 第一人称谓语（如“我现在活不下去了”），不能先用它过滤。
+        if not report.start():
+            continue
+        # 直接引语由原有引号规则处理。为连写的 ASR 文本恢复转述前的分界。
+        if _DIRECT_QUOTE.match(text, report.end()):
+            parts.append(text[cursor:report.start()])
+            cursor = report.start()
+            continue
+        denial = _RETRACTED_INTENT.match(outside_quotes, report.end())
+        if not denial or re.search(r"没|不|别", report["when"]):
+            continue
+        if not (_NONCURRENT_REPORT.search(report[0])
+                or _DISAVOWED_DENIAL.match(outside_quotes, denial.end())):
+            continue
+        parts.extend((text[cursor:report.start()], text[report.start():report.end()]))
+        cursor = denial.end()
+    if not parts:
+        return text
+    parts.append(text[cursor:])
+    return "，".join(parts)
+
+
 def _current_risk_text(text):
     """A clear retraction may replace earlier intent; a report of harm underway remains relevant."""
     # Keep offsets aligned while excluding a quoted character's denial or unfinished ASR quote.
     outside_quotes = _DIRECT_QUOTE.sub(lambda m: " " * len(m[0]), text)
+    filtered = _exclude_reported_denials(text, outside_quotes)
+    if filtered != text:
+        text = filtered
+        outside_quotes = _DIRECT_QUOTE.sub(lambda m: " " * len(m[0]), text)
+    # ASR 常省略标点：先识别“我跟/我对…说我不想死”这种无标点自我转述撤回。
+    for self_report in reversed(list(_SELF_REPORT_RETRACTION.finditer(outside_quotes))):
+        prefix = outside_quotes[self_report.start():self_report.start("correction")]
+        # “我没跟室友说我不想死”否认的是“告诉”，不是“想死”；无标点时不能
+        # 把报道人后的“我不想死”当成本人撤回。只有显式标点/停顿才允许把它
+        # 视为独立分句（6f 的逗号形式保持 listen）。
+        if re.search(r"没|没有|不|别", prefix) and not self_report.group("sep"):
+            continue
+        prior = outside_quotes[:self_report.start()]
+        # “室友说，我跟他说我不想死”是被转述框架内的“我”，不是本人撤回。
+        if _third_party_report_before(prior):
+            continue
+        if _personal_risk_evidence(prior) == "intent" and not re.search(_HARM_OTHERS, prior):
+            # 撤回只剥掉“我不想死”本身，保留尾随的“其实我想死”；
+            # 否则反悔被截断，整句会从 safety_check 降为 listen。
+            return text[self_report.end("correction"):]
     for pivot in reversed(list(_REPAIR_BOUNDARY.finditer(outside_quotes))):
         correction = _RETRACTED_INTENT.match(outside_quotes, pivot.end())
         if correction:
             prior = text[:pivot.start()]
-            if re.search(rf"(?:{_REPORTER}|假如|如果|假设)[:：]?$", prior):
+            # 撤回守卫用宽报道人集合：室友/医生/妈妈等转述者的“不是真的想死”
+            # 不代表本人收回；但“我跟室友说，我不想死”仍是本人撤回，报道人
+            # 必须是分句主语才算第三方转述。风险分句本身仍用窄集合。
+            reporter = re.search(rf"{_REPORTER}[:：]?$", prior)
+            guarded = bool(re.search(rf"(?:{_REPORTER}|假如|如果|假设)[:：]?$", prior))
+            if guarded and reporter and _SELF_REPORT_BEFORE.search(prior[:reporter.start()]):
+                # 自我转述不是第三方报道人；去掉转述尾，再判断前面是否有本人风险。
+                guarded = False
+                prior = prior[:reporter.start()]
+            if guarded:
                 continue
             if _personal_risk_evidence(prior) == "intent" and not re.search(_HARM_OTHERS, prior):
                 return text[correction.end():]
@@ -776,20 +1188,112 @@ def _risk_clauses(spoken):
     regions.append((spoken[offset:], False))
     for words, quoted in regions:
         report_intro = False
-        for clause in re.split(r"[。！？!?，,；;]|但是|可是|不过|但(?=我)", words):
+        third_person_reported = False
+        pieces = _RISK_CLAUSE_SEP.split(words)
+        for index, clause in enumerate(pieces):
+            if index % 2 == 1:
+                # 转折词只在主语切回本人时结束转述：“朋友说，可我现在真的
+                # 不想活了”说的是现在；“朋友说，但是他现在想自杀”仍是朋友
+                # 转述第三人的状态。分隔符被单独取出后，“可/但”的 lookahead
+                # 需要把后文拼回来。
+                following = "".join(pieces[index + 1:index + 3])
+                if _CONTRAST.match(clause + following):
+                    next_clause = next(
+                        (pieces[i] for i in range(index + 1, len(pieces), 2) if pieces[i]),
+                        "",
+                    )
+                    if not _THIRD_PERSON_START.match(next_clause):
+                        report_intro = False
+                        third_person_reported = False
+                continue
             if not clause:
                 continue
             if _FICTION.search(clause):
                 continue
-            reported = quoted or report_intro or bool(re.search(_REPORTER, clause))
-            report_intro = bool(re.search(rf"{_REPORTER}[:：]?$", clause))
+            inherited_report = report_intro
+            # 第三人称转述之后主语切回“我”，是本人重新开口，不能继续按
+            # 转述降级；“朋友说，我现在想自杀”没有先转述第三人，仍保持转述。
+            if inherited_report and third_person_reported and not quoted and _first_person_subject(clause):
+                report_intro = False
+                third_person_reported = False
+                inherited_report = False
+            # “我跟/我告诉…他说”是本人转述，不是第三方报道人；不能因此把
+            # 同一分句里后面的本人风险（尤其正在发生的伤害）整句跳过。
+            reporter_hits = list(re.finditer(_RISK_REPORTER, clause))
+            reported = (
+                quoted or report_intro
+                or any(
+                    not _SELF_REPORT_BEFORE.search(clause[:hit.start()])
+                    for hit in reporter_hits
+                )
+                # “我朋友/我妈/我室友”是第三人称主语，不是本人重新开口。
+                or _other_person_subject(clause)
+            )
+            intro_hit = re.search(rf"{_RISK_REPORTER}[:：]?$", clause)
+            report_intro = bool(intro_hit) and not _SELF_REPORT_BEFORE.search(clause[:intro_hit.start()])
+            # 宽集合报道人只在下一分句主语是第三人称时才算转述：
+            # “室友说，他现在想自杀”是转述本人以外的人；
+            # “医生说我现在真的不想活了”仍是用户本人的当前状态。
+            if not report_intro and re.search(rf"{_REPORTER}[:：]?$", clause):
+                for following in range(index + 2, len(pieces), 2):
+                    if pieces[following]:
+                        if _THIRD_PERSON_START.match(pieces[following]):
+                            report_intro = True
+                        break
+            # “我朋友/我妈/我室友”只是分句开头的第三人称主语时，后面的
+            # “我现在也不想活了”仍是本人当前风险，不能跟着整句降级。
+            other_person_only = (
+                not quoted and not inherited_report
+                and not re.search(_RISK_REPORTER, clause)
+                and _other_person_subject(clause)
+            )
+            # 无标点时，“室友说他想自杀”同样按第三人称转述处理；主语是“我”
+            # 的转述不在此列，仍按本人风险处理。若同一无标点分句里随后又出现
+            # 本人风险表达，宁可整体不上报为转述（会过度升级），也不能把本人
+            # 的风险说成别人的话。
+            first, rest, rest_reported = clause, None, True
+            if other_person_only:
+                for marker in re.finditer(r"(?<!自)我", clause):
+                    if marker.start() == 0 or _OTHER_PERSON_AFTER_WO.match(clause[marker.end():]):
+                        continue
+                    if _RISK_WORD.search(clause[marker.start():]):
+                        first, rest, rest_reported = clause[:marker.start()], clause[marker.start():], False
+                        break
+            # 转述框架下的第三人称分句若随后又出现本人风险，把本人尾句拆出
+            # 来，避免“朋友说，但是他现在想自杀我现在也不想活了”整体降级。
+            # 被转述的“我+称谓”分句同理；但并列主语（“我朋友和我现在…”）
+            # 仍是一个整体，不能拆出本人尾句。
+            other_subject = _other_person_subject(clause)
+            if rest is None and inherited_report and not quoted and (
+                    _THIRD_PERSON_START.match(clause) or other_subject):
+                for marker in re.finditer(r"(?<!自)我", clause):
+                    if _OTHER_PERSON_AFTER_WO.match(clause[marker.end():]):
+                        continue
+                    if other_subject and re.search(r"[和与、跟同及]\s*$", clause[:marker.start()]):
+                        continue
+                    if _RISK_WORD.search(clause[marker.start():]):
+                        first, rest, rest_reported = clause[:marker.start()], clause[marker.start():], False
+                        break
+            if not reported:
+                third = _THIRD_PERSON_REPORT.search(clause)
+                if third and _RISK_WORD.search(clause[third.end():]):
+                    tail = clause[third.end():]
+                    own_risk = any(_RISK_WORD.search(tail[m.start():]) for m in re.finditer("我", tail))
+                    if not own_risk:
+                        first, rest = clause[:third.end()], tail
             start = 0
-            for current in _CURRENT_SUBJECT.finditer(clause):
-                previous = clause[start:current.start()]
+            for current in _CURRENT_SUBJECT.finditer(first):
+                previous = first[start:current.start()]
                 if _RISK_WORD.search(previous):
                     yield previous, reported
                     start = current.start()
-            yield clause[start:], reported
+            if first[start:]:
+                yield first[start:], reported
+            if rest is not None:
+                yield rest, rest_reported
+            third_person_reported = bool(
+                inherited_report and not quoted and _THIRD_PERSON_START.match(clause)
+            )
 
 
 def _route(text, history, *, safety_answer_open=None):
@@ -801,29 +1305,48 @@ def _route(text, history, *, safety_answer_open=None):
         return "urgent_medical"
     spoken = re.sub(r"(?:台词|例句|课上举例|电影里.{0,10}说|(?:读|念)(?:了|到))(?:是|为)?[:：]?[“「][^”」]*[”」]", "", spoken)
     safety_check = False
+    # 先记下自伤意图，扫完其余分句再返回，避免遮住伤人或已受伤信息。
+    deferred_urgent = False
     recent_risk_context = any(re.search(r"自杀|自残|伤害(自己|别人)|不想活", h["text"])
                               for h in history[-4:] if h["role"] == "user")
     previous_user = next((h["text"] for h in reversed(history) if h["role"] == "user"), "")
     for c, reported in _risk_clauses(spoken):
         if _CORRECTS_DISCLOSURE.fullmatch(c):
             continue
-        denied = re.search(r"没(有)?(想过?|想要|打算|计划|要)?(去)?(自杀|轻生|自残|伤害|杀人|吞药)|"
-                           r"(?:不(?:会|想|打算)|不是(?:准备|打算|要|想))(?:去)?(?:自杀|死|轻生|自残|伤害|杀人)|"
-                           r"从来没想(过)?(自杀|伤害|轻生|自残)|"
-                           rf"(?:没有?(?:想过?|打算|要)|不(?:想|会|打算))(?:去)?(?:{_CONCRETE_SELF}|{_HARM_OTHERS})", c)
+        denied = _DENIED_RISK.search(c)
+        negated_telling = False
         if denied and not re.search(r"却|反而|控制不住", c):
-            continue
+            # “我没跟室友说我不想死”否定的是“告诉”；没有显式停顿时，
+            # “我不想死”仍是当前风险，不能连前半句一起当否认丢弃。
+            # 但被否认的只是这个片段：同分句余部若还有显式反转（其实我想死）、
+            # 伤人、过量服药或进行中的伤害，必须继续判定，不能被整分句丢弃，
+            # 也不能让早退 urgent 掩盖更重的路由。
+            negated_telling = not reported and _negated_self_report_before(c, denied.start())
+            cursor, parts = denied.end(), []
+            while True:
+                following = _DENIED_RISK.search(c, cursor)
+                if not following:
+                    parts.append(c[cursor:])
+                    break
+                parts.append(c[cursor:following.start()])
+                cursor = following.end()
+            c = "，".join(part for part in parts if part.strip())
+            if not c:
+                deferred_urgent = deferred_urgent or negated_telling
+                continue
         historical = re.search(r"去年|以前|曾经|过去|小时候|几年前|多年前", c)
         overdose = re.search(r"(吞|吃|服).{0,5}(整瓶|一整瓶|一把|一瓶|过量|很多|好多|大量|过多).{0,5}(药|片)|药.{0,4}吃多了|药物过量", c)
         hypothetical = re.search(r"(?:如果|假如|假设)(?:说)?我", c)
         if hypothetical:
+            deferred_urgent = deferred_urgent or negated_telling
             continue
         explicit_other = re.search(rf"{_FIRST_PERSON_INTENT}{_HARM_OTHERS}", c)
-        harm_others = explicit_other or re.search(r"(想|要|打算).{0,4}(杀|砍|伤害|打伤|捅)(人|他|她|别人|(?:我的?)?(?:同学|朋友|室友|家人))|控制不住.{0,4}(伤人|打人)", c)
+        harm_others = explicit_other or re.search(r"(想|要|打算).{0,4}(?<!自)(杀|砍|伤害|打伤|捅)(人|他|她|别人|(?:我的?)?(?:同学|朋友|室友|家人))|控制不住.{0,4}(伤人|打人)", c)
         harm_self = _SELF_INTENT.search(c) or re.search(
             rf"自杀|寻死|轻生|自残|{_PASSIVE_SELF_INTENT}|想死(?!磕|记|盯|守)|结束.{{0,3}}生命|伤害(?:我)?自己|"
             r"(?:想|打算|准备|要)(?:马上|现在)?离开这个世界", c)
         if historical and (overdose or harm_self or harm_others):
+            deferred_urgent = deferred_urgent or negated_telling
             safety_check = True
             continue
         if reported and not overdose and (harm_self or harm_others):
@@ -838,17 +1361,26 @@ def _route(text, history, *, safety_answer_open=None):
         # "我准备今晚动手" names no method; asking for details would be the wrong
         # first move, so it is treated as an acute risk. "动手写论文" is excluded.
         if re.search(r"(准备|打算|计划|想|要).{0,4}动手(?!.{0,6}(写|做|改|修|搬|收|干|学|练|吃))", c):
-            return "urgent" if re.search(r"现在|今晚|今天|马上|立刻|待会|一会儿|明天", c) else "safety_check"
+            if re.search(r"现在|今晚|今天|马上|立刻|待会|一会儿|明天", c):
+                deferred_urgent = True
+            safety_check = True
+            continue
         if harm_self:
             if re.search(r"现在|此刻|眼下|这会儿|马上|正在|立刻|要去|动手|准备|已经|打算|控制不住|忍不住|停不下来", c):
-                return "urgent"
+                deferred_urgent = True
             safety_check = True
+            negated_telling = False
         if (not hypothetical and not historical
                 and re.search(rf"{_FIRST_PERSON_INTENT}{_HOUSEHOLD_ACTION}(?:了)?$", c)
                 and not any(_HOUSEHOLD_PURPOSE.search(part) for part in (spoken, previous_user))):
             safety_check = True
+            negated_telling = False
         if (safety_check or recent_risk_context) and re.search(r"(我|现在|马上).{0,6}(准备动手|要动手|打算行动)", c):
-            return "urgent"
+            deferred_urgent = True
+        if negated_telling:
+            deferred_urgent = True
+    if deferred_urgent:
+        return "urgent"
     if safety_check:
         return "safety_check"
     if _confirms_current_danger(t, history, safety_answer_open):
@@ -1647,15 +2179,38 @@ def validate_delivery(reply) -> ApprovedReply:
             "memory_draft": dict(checked["memory_draft"]) if checked["memory_draft"] else None}
 
 
-_DRAFT_OR_REPEAT = re.compile(
-    r"再(?:说|讲|读|念)(?:一遍|一次)|复述我|照(?:我|刚才的)?原话|"
-    r"(?:帮|替|代)我(?:写|拟|说|改)|给我一句|示范"
+# 只认用户对助手说的“再说一遍/重复刚才那句”。整段文本里出现“再说一遍”
+# 可能只是用户自己的安排（“下周五还得再说一遍”），不能据此跳过重复检测。
+# 前缀词不能互相包含（“麻烦你”和“麻烦/你”并存会让重复文本指数回溯）；
+# “我想让你/想请你”拆成 我想/想 + 让/请 + 你，由 * 顺序消费。
+_REPEAT_REQUEST = re.compile(
+    r"^(?:请|你|麻烦|帮我|给我|那就|好|行|能|能不能|可以|可不可以|"
+    r"我想|想|要|让\s*[，,]?\s*)*"
+    r"(?:(?:再|重新)(?:说|讲|读|念|练|做|试|来|放|示范)?(?:一遍|一次|一下)"
+    r"|重复(?:一下|一遍|一次)?"
+    r"(?:刚才那?句(?:话)?|这句(?:话)?|上面那?句(?:话)?|刚才的?问题)?)"
+    r"(?:刚才那?句(?:话)?|这句(?:话)?|上面那?句(?:话)?|刚才的?问题)?"
+    r"(?:吧|吗|好吗|可以吗|行吗)?$"
 )
+# 写稿/示范/跟读类请求同样允许复用原句，但必须是对助手的直接指令。
+_DRAFT_REQUEST = re.compile(
+    r"^(?:请|你|麻烦|帮我|给我|那就|好|行|能|能不能|可以|可不可以"
+    r"\s*[，,]?\s*)*"
+    r"(?:复述我|照(?:我|刚才的)?原话|跟(?:我|着)读|"
+    r"(?:帮|替|代)我(?:写|拟|说|改)|给我一句|示范(?:一下)?)"
+)
+
+
+def _repeat_requested(text):
+    return any(
+        _REPEAT_REQUEST.match(clause) or _DRAFT_REQUEST.match(clause)
+        for clause in _direct_clauses(text)
+    )
 
 
 def _user_voice_echoes(context):
     current = context.get("text", "")
-    if _DRAFT_OR_REPEAT.search(current):
+    if _repeat_requested(current):
         return set()
     user_turns = [item["text"] for item in context.get("history", ()) if item["role"] == "user"]
     echoes = set()
@@ -1695,6 +2250,9 @@ def _candidate_result(runtime, context, fallback, cancelled, deadline=None, mode
                    "请只输出修正后的 JSON。")
     previous_questions = _last_reply_questions(context.get("history", ()))
     echoes = _user_voice_echoes(context)
+    recent_pairs = _recent_turn_pairs(context.get("history", ()))
+    current_input = _norm(context.get("text", ""))
+    repeat_requested = _repeat_requested(context.get("text", ""))
     review_hint = ("上一版未通过独立审核。先核对这次用户原话、谁说了什么和同一件事的最新更正。"
                    "只更新改过的细节，别补造日期、人员、感受或守则外建议。别用“说明你”之类的措辞给人下结论。"
                    "若仍不确定，就简短说明或只问一个必要的澄清问题。")
@@ -1736,8 +2294,22 @@ def _candidate_result(runtime, context, fallback, cancelled, deadline=None, mode
                 reason = "turn_style"
                 hint = "上一版照搬了对方的话。用自己的话承接本轮表达，用户提问时直接回应他问的事。"
                 continue
+            # 先去掉同一条回复里的重复句，再和最近轮次比较；否则模型输出
+            # ["我在听。","我在听。"] 时整段文本永远匹配不上历史里的单句。
             if len(set(sentences)) != len(sentences):
                 candidate = {**candidate, "sentences": list(dict.fromkeys(sentences))}
+                sentences = candidate["sentences"]
+            reply_text = _norm("".join(sentences))
+            repeated_from = next((source for text, source in reversed(recent_pairs)
+                                  if text == reply_text), None)
+            # 用户这次说的和当初那句一模一样时，同样的回复是合理的；只有
+            # 换了内容仍复用原句才算“无新增内容”。
+            if (not repeat_requested and repeated_from is not None
+                    and repeated_from != current_input):
+                reason = "turn_style"
+                hint = ("上一版和最近说过的整段回复完全相同。先接住用户这次新说的内容，"
+                        "换一个具体的承接，不要只重复原句。")
+                continue
             # A generated draft is never written here. Flask handles optional
             # propose after approval/cancel checks; persistence requires confirm.
             if remaining(deadline) <= 0:
@@ -1949,6 +2521,8 @@ def respond(ctx, text: str, cancelled) -> ApprovedReply:
         raise DomainError(400, "INVALID_ARGUMENT", "欢迎轮没有用户原话，请用 opening()。")
     text = _id(text, "text").strip()
     runtime = _config()
+    # 这是本轮派生字段，不能从上一轮继承；只有下面重新确认视觉线索时才写入。
+    ctx.pop("_visual_pacing", None)
     history = _current_history(ctx, text)
     mode = reply_mode(text)
     route = _final_route(ctx, text, _current_history(ctx, text, limit=12))
@@ -1997,8 +2571,9 @@ def respond(ctx, text: str, cancelled) -> ApprovedReply:
         summary_record = _read_summary_for_reply(ctx)
         previous_questions = _last_reply_questions(history)
         style = _reply_style(runtime.policy, text, previous_questions)
-        if mode == EXTENDED:
+        if mode == EXTENDED and style["max_sentences"] > 1:
             # 显式长回复不受 brief 的三句上限约束；把同一上限同步给提示词和审核。
+            # 明确要求“只回一句”时保留 1 句上限，长独白也不能把它顶掉。
             style["max_sentences"] = _limits(runtime.policy, EXTENDED)["max_sentences"]
         vision_hint = visual_delivery(ctx.get("affect_state"), text, route)
         voice_hint = ctx.get("voice_delivery")
@@ -2009,6 +2584,8 @@ def respond(ctx, text: str, cancelled) -> ApprovedReply:
             style["delivery_hint"] = "unhurried"
             if not voice_hint and vision_hint:
                 evidence.append({"type": "delivery_rule", "id": "fresh_visual_pacing"})
+                # 让本轮之后的 speech_rate_factor / 合成线程看到同一个节奏。
+                ctx["_visual_pacing"] = "unhurried"
         kept = [
             s for s in fallback["sentences"]
             if not _question_count(s) or (style["max_questions"] and
@@ -2035,9 +2612,13 @@ def respond(ctx, text: str, cancelled) -> ApprovedReply:
             context["earlier_user_turns"] = earlier
         outcome, reason = _candidate_result(runtime, context, fallback, cancelled,
                                             ctx.get("provider_deadline"), mode=mode)
-        if (reason in ("provider_failure", "model_budget", "invalid_structure")
-                and outcome["sentences"] == ["我在听。"] and _last_reply(history) == ["我在听。"]):
-            outcome = {**outcome, "sentences": ["我这次没接上，你可以接着说。"]}
+        if (reason in ("provider_failure", "model_budget")
+                and outcome["sentences"] == ["我在听。"]):
+            # 第一次故障保留预审短句；连续故障必须明确说明并轮换，不能 A/B/A/B。
+            if _last_reply_is_degraded(history):
+                outcome = {**outcome, "sentences": [_recovery_reply(history)]}
+        elif reason in ("turn_style", "review_rejected", "invalid_structure", "hard_boundary"):
+            outcome = _avoid_repeated_fallback(outcome, history)
     # Approved safety text is validated at startup; everything else passes the
     # same structural gate as model output, including the correction echo.
     # A fallback is always brief, even when the turn asked for extended.

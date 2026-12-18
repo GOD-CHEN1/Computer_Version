@@ -1,0 +1,308 @@
+{
+  "run_id": "2026-12-16-baseline",
+  "deployed_at_utc": "2026-12-16T12:24:32Z",
+  "service": {
+    "patched_file_sha256": "22a9ddf0aa55741b0f60facc9f9507c3021fd55e6bbc5bf0089813e30ef10112",
+    "backup_file_sha256": "04df5658d7de4fd33b127d3e1af760a5cb7bcbf68194b67deade78d60ec5b676",
+    "backup_file": "~/psyche/index-tts/lab_tts_server_queue.py.bak-20261216",
+    "final_health": {
+      "ok": true,
+      "loaded": true,
+      "sample_rate": 22050,
+      "voices": {
+        "B": {
+          "name": "红红",
+          "backend": "base",
+          "duration_factor": 1.0
+        },
+        "01": {
+          "name": "小卡",
+          "backend": "lora01",
+          "duration_factor": 1.2
+        },
+        "13": {
+          "name": "小U",
+          "backend": "base",
+          "duration_factor": 1.0
+        }
+      },
+      "models": [
+        "base",
+        "lora01"
+      ],
+      "queue": {
+        "depth": 0,
+        "active": {
+          "task_id": null,
+          "request_id": null,
+          "started": 0.0
+        },
+        "worker_alive": true
+      }
+    }
+  },
+  "sanity_probes": {
+    "B/S01": {
+      "first_pcm_ms": 3862.191,
+      "eof_ms": 3876.971,
+      "pcm_ms": 5285.17,
+      "pcm_sha256": "1005eb40180820efac39b3f5e5335fe9aa806e09abc58f9102a7184e81abe573",
+      "status": "measured",
+      "evidence": {
+        "file": "reports\\voice\\2026-12-16-baseline\\probe\\postpatch-B-S01.json",
+        "sha256": "26732116e507c8a514ea1d345b46a96e6a159bd6974d939fa5654dc57fe75b44"
+      }
+    },
+    "01/E05": {
+      "first_pcm_ms": 1742.164,
+      "eof_ms": 1754.841,
+      "pcm_ms": 2789.02,
+      "pcm_sha256": "8558fe096bb92180eb7d80d0a4576175039021633559f40d699932626eb6b844",
+      "status": "measured",
+      "evidence": {
+        "file": "reports\\voice\\2026-12-16-baseline\\probe\\postpatch-01-E05.json",
+        "sha256": "731b23a77fd0d544e9e1151daba966cded493a73ae54134a71396481274dae61"
+      }
+    },
+    "13/P01": {
+      "first_pcm_ms": 3619.821,
+      "eof_ms": 3641.304,
+      "pcm_ms": 4983.31,
+      "pcm_sha256": "6ef41c8f81ac490e9626263238857cf703dcb25d916cb40ede68e158f77c4608",
+      "status": "measured",
+      "evidence": {
+        "file": "reports\\voice\\2026-12-16-baseline\\probe\\postpatch-13-P01.json",
+        "sha256": "2ea6d3af33c1403a85f040d528c22fd3ea1b03d9726b2e09a19d9aa8c99e4da9"
+      }
+    }
+  },
+  "sanity_note": "重启后三音色合成正常；B/S01 与 13/P01 走采样解码，PCM 哈希与重启前不同属预期；01/E05 含叠字走确定性解码，PCM 时长与重启前一致。",
+  "scenarios": {
+    "queued": {
+      "label": "排队中取消",
+      "rounds": 20,
+      "errors": [],
+      "ok": 20,
+      "summary": {
+        "rounds": 20,
+        "errors": [],
+        "pre_idle_ms": {
+          "p50": 125.0,
+          "p95": 140.0,
+          "max": 157.0,
+          "n": 20
+        },
+        "a_read_ms": {
+          "p50": 3688.0,
+          "p95": 3921.0,
+          "max": 3922.0,
+          "n": 20
+        },
+        "cancel_call_ms": {
+          "p50": 63.0,
+          "p95": 125.0,
+          "max": 140.0,
+          "n": 20
+        },
+        "b_close_ms": {
+          "p50": 0.0,
+          "p95": 0.0,
+          "max": 0.0,
+          "n": 20
+        },
+        "queue_clear_after_cancel_ms": {
+          "p50": 3297.0,
+          "p95": 3531.0,
+          "max": 3578.0,
+          "n": 20
+        },
+        "second_cancel_ms": {
+          "p50": 125.0,
+          "p95": 125.0,
+          "max": 125.0,
+          "n": 20
+        }
+      },
+      "secondary": {
+        "cancel_receipts": {
+          "true": 20
+        },
+        "second_cancel_reasons": {
+          "unknown_or_finished": 20
+        },
+        "active_at_close": {},
+        "chunks_after_cancel": {},
+        "worker_alive": {},
+        "queue_depth_after": {}
+      },
+      "evidence": {
+        "file": "reports\\voice\\2026-12-16-baseline\\probe\\cancel-queued-patched.json",
+        "sha256": "e334f81ef40673f1903a2f5a8a98176623bab2ecb4664bf290f721e1f0cff063"
+      }
+    },
+    "half_client": {
+      "label": "半句（客户端首块后）取消",
+      "rounds": 20,
+      "errors": [],
+      "ok": 20,
+      "summary": {
+        "rounds": 20,
+        "errors": [],
+        "pre_idle_ms": {
+          "p50": 125.0,
+          "p95": 141.0,
+          "max": 203.0,
+          "n": 20
+        },
+        "queue_clear_after_cancel_ms": {
+          "p50": 125.0,
+          "p95": 125.0,
+          "max": 125.0,
+          "n": 20
+        },
+        "first_chunk_ms": {
+          "p50": 3703.0,
+          "p95": 3844.0,
+          "max": 4047.0,
+          "n": 20
+        },
+        "cancel_to_return_ms": {
+          "p50": 78.0,
+          "p95": 110.0,
+          "max": 110.0,
+          "n": 20
+        },
+        "returned_ms": {
+          "p50": 3781.0,
+          "p95": 3938.0,
+          "max": 4140.0,
+          "n": 20
+        }
+      },
+      "secondary": {
+        "cancel_receipts": {},
+        "second_cancel_reasons": {},
+        "active_at_close": {},
+        "chunks_after_cancel": {
+          "0": 20
+        },
+        "worker_alive": {},
+        "queue_depth_after": {}
+      },
+      "evidence": {
+        "file": "reports\\voice\\2026-12-16-baseline\\probe\\cancel-half-patched.json",
+        "sha256": "678d97ee9320904bfbfb9b6fd920c530c6d32ac61909c1b53b95dd426f8e6ef7"
+      }
+    },
+    "disconnect": {
+      "label": "客户端断开（合成中）",
+      "rounds": 20,
+      "errors": [],
+      "ok": 20,
+      "summary": {
+        "rounds": 20,
+        "errors": [],
+        "pre_idle_ms": {
+          "p50": 125.0,
+          "p95": 125.0,
+          "max": 172.0,
+          "n": 20
+        },
+        "second_cancel_ms": {
+          "p50": 125.0,
+          "p95": 141.0,
+          "max": 141.0,
+          "n": 20
+        },
+        "close_ms": {
+          "p50": 0.0,
+          "p95": 0.0,
+          "max": 0.0,
+          "n": 20
+        },
+        "queue_clear_after_close_ms": {
+          "p50": 3609.0,
+          "p95": 3968.0,
+          "max": 4000.0,
+          "n": 20
+        }
+      },
+      "secondary": {
+        "cancel_receipts": {},
+        "second_cancel_reasons": {
+          "unknown_or_finished": 20
+        },
+        "active_at_close": {
+          "true": 20
+        },
+        "chunks_after_cancel": {},
+        "worker_alive": {},
+        "queue_depth_after": {}
+      },
+      "evidence": {
+        "file": "reports\\voice\\2026-12-16-baseline\\probe\\cancel-disconnect-patched.json",
+        "sha256": "67b6b90c6df2eaa45530de9c5c72a8a5c8c8bf7e3accabc82dbbe53b8208c5aa"
+      }
+    },
+    "pre_first": {
+      "label": "首包前取消",
+      "rounds": 20,
+      "errors": [],
+      "ok": 20,
+      "summary": {
+        "cancel_to_return_ms": {
+          "p50": 78.0,
+          "p95": 94.0,
+          "max": 94.0
+        },
+        "queue_clear_after_cancel_ms": {
+          "p50": 3344.0,
+          "p95": 3531.0,
+          "max": 3547.0
+        },
+        "all_cleared": true
+      },
+      "secondary": {
+        "cancel_receipts": {},
+        "second_cancel_reasons": {},
+        "active_at_close": {},
+        "chunks_after_cancel": {},
+        "worker_alive": {
+          "true": 20
+        },
+        "queue_depth_after": {
+          "0": 20
+        }
+      },
+      "evidence": {
+        "file": "reports\\voice\\2026-12-16-baseline\\probe\\cancel-repeat-patched.json",
+        "sha256": "97ff36de267da700daf697c4d53ceece0aad26e2d05f28dc1f5f18bde9828e7c"
+      }
+    }
+  },
+  "log_summary": {
+    "file": "reports\\voice\\2026-12-16-baseline\\probe\\lab-8440-postpatch-log.txt",
+    "sha256": "db4adb64a068aa2dfb768dc0c84e83c61248098e1f1088368df8ec590de11061",
+    "tasks_done": 87,
+    "cancelled_true": 41,
+    "cancelled_false": 46,
+    "tasks_without_audio": 41,
+    "tracebacks": 0,
+    "error_lines": 0
+  },
+  "pending_cleanup_proxy": {
+    "method": "取消完成后再次 POST /tts/{id}/cancel；若 PENDING 未清理会再次返回 cancelled=true",
+    "queued_second_cancel": {
+      "unknown_or_finished": 20
+    },
+    "disconnect_second_cancel": {
+      "unknown_or_finished": 20
+    },
+    "conclusion": "排队中与断开两类各 20 次均为 unknown_or_finished，未观察到 PENDING 残留。"
+  },
+  "totals": {
+    "rounds": 80,
+    "ok": 80,
+    "errors": []
+  }
+}

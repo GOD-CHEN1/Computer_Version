@@ -1,0 +1,12 @@
+{
+  "scope": "synthetic validator self-test, NOT a speech result",
+  "exit_codes": {
+    "good_synthetic": 0,
+    "missing": 1,
+    "duplicate": 1,
+    "nan": 1,
+    "no_asr": 1,
+    "failed_threshold": 1,
+    "wav_swapped": 1
+  }
+}

@@ -36,6 +36,12 @@ from .media import enqueue_audio, synthesize_reply
 
 
 _MODEL_RESULT_MAX_AGE_S = 1.5
+# final 转写到达后等待对应 segment 的宽限期。真实适配器在同一个回调里先发
+# final 再发 segment（间隔为 0），这里留足一个事件循环的余量即可。
+_FINAL_GRACE_SECONDS = 1.0
+# 首句语音的交付期限。超过这个时间就整轮转字幕；provider 自己的首包
+# 超时更长（实验室 8 s），所以降级时必须取消合成，不能让它继续占着单实例。
+AUDIO_DEADLINE_SECONDS = 3.0
 
 
 @dataclass
@@ -51,6 +57,7 @@ class Turn:
     audio_future: Future | None = None
     audio_wait: deque = field(default_factory=deque)
     audio_deadline: float = 0.0
+    audio_failed: bool = False
     audio_delivered: set = field(default_factory=set)
     playing: set = field(default_factory=set)
 
@@ -66,6 +73,9 @@ class LogicalSession:
         self.last_turn_id = None
         self.active = None
         self.inputs = {}
+        # ASR 分段适配器可能把同一个 input_id 的 segment 补发两次；只保留
+        # 最近一批，既挡住重复入缓冲，又不随会话无限增长。
+        self.seen_segments = deque(maxlen=64)
         self.voice = None
         # 一条消息对应一句助手文本；extended 一轮就有 6–12 句。240 条能覆盖
         # 两次摘要刷新之间的 10 个长回合，避免中途把用户刚说的目标挤掉。
@@ -175,11 +185,11 @@ class SessionRegistry:
                 session.owner = owner
             return session
 
-    def submit(self, fn, *args):
+    def submit(self, fn, *args, **kwargs):
         if not self.slots.acquire(blocking=False):
             return None
         try:
-            future = self.executor.submit(fn, *args)
+            future = self.executor.submit(fn, *args, **kwargs)
         except RuntimeError:
             self.slots.release()
             raise
@@ -207,7 +217,12 @@ def serve(ws, user_id, registry, catalog, logger, media, vision_enabled):
     asr = None
     asr_failed = False
     legacy_asr = False
-    saw_segment = False
+    # 分段适配器的 transcript(final) 只用来补全：真正的入缓冲由紧随其后的
+    # on_segment 完成，它带着发声时长和媒体时间戳。若 segment 在宽限期内没
+    # 到达（适配器异常），再单独把文字放进缓冲，避免整段语音丢失。
+    pending_finals: dict[str, tuple[str, float, int]] = {}
+    speech_epoch = 0
+    speech_onset_ms = -1
     asr_events = SimpleQueue()
     voice_ids = {v["id"] for v in media.voices}
     # 一段用户话语可以跨很多 ASR 片段；只在 hold 到期/明确结束时提交一次。
@@ -249,13 +264,14 @@ def serve(ws, user_id, registry, catalog, logger, media, vision_enabled):
                  text=sentence, voice_style=reply["voice_style"])
         if audio_output and turn.pending:
             turn.audio_wait.extend(turn.pending)
-            turn.audio_deadline = monotonic() + 3
+            turn.audio_deadline = monotonic() + AUDIO_DEADLINE_SECONDS
             rate = service.speech_rate_factor(turn.ctx, turn.text)
             turn.audio_future = registry.submit(
                 synthesize_reply, media.synthesize, tuple(turn.pending.items()),
                 reply["voice_style"], rate, turn.cancelled.is_set,
                 partial(enqueue_audio, turn.audio, turn.cancelled.is_set),
                 media.cloud_voice(logical.voice),
+                trim_silence=media.trim_silence,
             )
             if turn.audio_future is None:
                 while turn.audio_wait:
@@ -264,6 +280,18 @@ def serve(ws, user_id, registry, catalog, logger, media, vision_enabled):
     def audio_error(turn_id, sentence_id):
         error("TTS_UNAVAILABLE", "语音暂不可用，已切换到字幕。", retryable=True,
               turn_id=turn_id, sentence_id=sentence_id)
+
+    def degrade_audio(turn):
+        # 一句没有声音，整轮都不再发声：已经播出的保留，后面的句子只显示
+        # 字幕。超时、显式错误、断流和空音频都走这一条路径。
+        if turn.audio_failed:
+            return
+        turn.audio_failed = True
+        # 整轮已经转字幕：同时取消合成线程。实验室首包超时是 8 s，若只等
+        # 3 s 的交付期限而不取消，单实例会继续算一段用户已经听不到的音频。
+        turn.cancelled.set()
+        for sentence in list(turn.audio_wait):
+            audio_error(turn.id, sentence)
 
     def deliver_audio():
         turn = logical.active
@@ -277,16 +305,28 @@ def serve(ws, user_id, registry, catalog, logger, media, vision_enabled):
             sentence = fields["sentence_id"]
             if sentence not in turn.audio_wait:
                 continue
+            if turn.audio_failed:
+                # 整轮语音已降级为字幕：继续排空队列，合成线程才不会卡在
+                # 满队列上；但不再向前端发任何音频块。
+                if kind == "session.error" or fields.get("is_last"):
+                    turn.audio_wait.remove(sentence)
+                continue
+            if kind == "session.error":
+                # 显式 TTS 错误立即让整轮降级；失败句和后面所有句子都发
+                # 一次统一的字幕回执，不能只丢一句后继续播下一句。
+                degrade_audio(turn)
+                continue
             if sentence in turn.pending:
                 send(kind, turn_id=turn.id, **fields)
-            if kind == "session.error" or fields.get("is_last"):
-                if fields.get("is_last"):
-                    turn.audio_delivered.add(sentence)
+            if fields.get("is_last"):
+                turn.audio_delivered.add(sentence)
                 turn.audio_wait.remove(sentence)
-            turn.audio_deadline = monotonic() + 3
-        if turn.audio_wait and monotonic() >= turn.audio_deadline:
-            audio_error(turn.id, turn.audio_wait.popleft())
-            turn.audio_deadline = monotonic() + 3
+            turn.audio_deadline = monotonic() + AUDIO_DEADLINE_SECONDS
+        if (not turn.audio_failed and turn.audio_wait
+                and monotonic() >= turn.audio_deadline):
+            # 队首句子缺音频时不能跳过它去播第二句。整轮语音一起降级为
+            # 字幕（文字已单独送达），迟到的音频块在下面被丢弃。
+            degrade_audio(turn)
 
     def begin():
         if logical.opened:
@@ -485,11 +525,6 @@ def serve(ws, user_id, registry, catalog, logger, media, vision_enabled):
         text = (info.text or "").strip()
         if not text:
             return
-        # 真实适配器的回调顺序是 transcript(final) → segment。连接后的第一段
-        # 若走了 “没有 segment” 的兜底，这里会再收到同一个 input_id 的文本；
-        # 不再二次入缓冲，否则一句话会被提交成两轮、生成两条回复。
-        if logical.inputs.get(info.input_id) is not None:
-            return
         now = monotonic()
         current = open_utterance(now)
         pause_ms = 0
@@ -511,7 +546,7 @@ def serve(ws, user_id, registry, catalog, logger, media, vision_enabled):
         state(utterance.turn_id, name, "voice_segment")
 
     def deliver_asr():
-        nonlocal speech_active, last_segment_voice_ms, saw_segment
+        nonlocal speech_active, last_segment_voice_ms, speech_epoch, speech_onset_ms
         for _ in range(32):
             try:
                 kind, fields = asr_events.get_nowait()
@@ -527,12 +562,18 @@ def serve(ws, user_id, registry, catalog, logger, media, vision_enabled):
                 # 一段已经 final 的话会卡 5 分钟硬上限才提交。
                 if code in ("AUDIO_GAP", "ASR_UNAVAILABLE"):
                     speech_active = False
+                    logical.seen_segments.extend(pending_finals)
+                    pending_finals.clear()
                 error(code, message, retryable=retryable)
                 continue
             if kind == "speech":
                 active, _t_ms, _level = fields
+                if _t_ms < speech_onset_ms:
+                    continue
                 speech_active = bool(active)
                 if active:
+                    speech_epoch += 1
+                    speech_onset_ms = _t_ms
                     current = open_utterance(monotonic())
                     state(utterance.turn_id, "listening", "voice_started",
                           input_id=current.input_id)
@@ -540,24 +581,37 @@ def serve(ws, user_id, registry, catalog, logger, media, vision_enabled):
                     state(utterance.turn_id, "waiting", "silence")
                 continue
             if kind == "segment":
-                saw_segment = True
                 info = fields
+                # segment 已到，对应的 final 只是同一段文字的前置通知。
+                pending_finals.pop(info.input_id, None)
+                if info.input_id in logical.seen_segments or info.input_id in logical.inputs:
+                    continue
+                logical.seen_segments.append(info.input_id)
+                if info.end_t_ms >= speech_onset_ms:
+                    speech_active = False
                 if ignore_echo_or_backchannel(info.text):
                     continue
                 accept_segment(info)
                 continue
 
             input_id, text, final = fields
+            if input_id in logical.seen_segments or input_id in logical.inputs:
+                continue
             if final:
-                # final 文本和真实发声时刻由 on_segment 一起送达，避免重复。
-                # 只接受 on_transcript 的旧适配器没有 segment，仍需兜底。
-                if (legacy_asr or not saw_segment) and text.strip() \
-                        and not ignore_echo_or_backchannel(text):
-                    # 语音开始时可能已开了一个空的逻辑话轮；这次 final 既已
-                    # 直接提交，就清掉它，避免之后对旧 turn_id 再发 waiting。
+                text = (text or "").strip()
+                if not text or ignore_echo_or_backchannel(text):
+                    pending_finals.pop(input_id, None)
+                    continue
+                if legacy_asr:
+                    # 只接受 on_transcript 的旧适配器没有 segment，每个 final
+                    # 都是一段完整的话，只能立即提交。
                     utterance.clear()
                     last_segment_voice_ms = None
                     accept_text(input_id, text, "voice_input")
+                else:
+                    # 分段适配器：final 先到、segment 紧随其后。这里只登记，
+                    # 不提交——否则一句话会在 hold 到期前被拆成两轮回复。
+                    pending_finals.setdefault(input_id, (text, monotonic(), speech_epoch))
                 continue
             if not text.strip() or ignore_echo_or_backchannel(text):
                 continue
@@ -569,6 +623,27 @@ def serve(ws, user_id, registry, catalog, logger, media, vision_enabled):
             if turn and len(heard) >= 3:
                 cancel(turn.id, "barge_in")
 
+        # 兜底：分段适配器没有补上 segment 时，把 final 文字放进缓冲，仍按
+        # hold 策略提交一次。正常路径下 pending_finals 在处理 segment 时清空。
+        now = monotonic()
+        for input_id, (text, received_at, epoch) in list(pending_finals.items()):
+            if now - received_at < _FINAL_GRACE_SECONDS:
+                continue
+            del pending_finals[input_id]
+            if input_id in logical.inputs or input_id in logical.seen_segments:
+                continue
+            # A missing segment may also lose speech(False). Only release
+            # its own VAD period, never a newer continuation.
+            if epoch == speech_epoch:
+                speech_active = False
+            # 兜底已经消费了这个 final；登记 input_id，迟到的 segment 不能再
+            # 开一段新话语（否则同一句话会提交成两轮）。
+            logical.seen_segments.append(input_id)
+            current = open_utterance(now)
+            utterance.add(text, now=now)
+            send("transcript", input_id=current.input_id,
+                 text=current.text, is_final=False)
+
     def deliver_utterance():
         nonlocal last_segment_voice_ms
         if utterance.current is None:
@@ -579,7 +654,7 @@ def serve(ws, user_id, registry, catalog, logger, media, vision_enabled):
         # 仍然优先，避免 VAD 卡住时永远不回复。
         hard_cap = ((now - utterance.current.started_at) * 1000
                     >= utterance.max_utterance_ms)
-        if hard_cap or (not speech_active and utterance.due(now)):
+        if hard_cap or (not pending_finals and not speech_active and utterance.due(now)):
             item = utterance.take()
             last_segment_voice_ms = None
             if item is not None:

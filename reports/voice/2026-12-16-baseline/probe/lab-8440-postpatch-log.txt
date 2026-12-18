@@ -1,0 +1,23 @@
+实验室 8440 队列服务补丁部署后日志统计（只读 SSH 命令生成，2026-12-16）
+
+部署时间：2026-12-16T12:24:32Z（进程启动；实验室本地时间 Wed Dec 16 20:24:32 2026）
+服务文件：~/psyche/index-tts/lab_tts_server_queue.py
+补丁 sha256：22a9ddf0aa55741b0f60facc9f9507c3021fd55e6bbc5bf0089813e30ef10112
+备份文件：~/psyche/index-tts/lab_tts_server_queue.py.bak-20261216
+备份 sha256：04df5658d7de4fd33b127d3e1af760a5cb7bcbf68194b67deade78d60ec5b676
+
+统计窗口：日志中最后一次 “Application startup complete”（第 10279 行）之后。
+
+tasks_done = 87
+cancelled_true = 41
+cancelled_false = 46
+tasks_without_audio (first_audio_ms=-1) = 41
+tracebacks = 0
+ERROR lines = 0
+
+说明：
+- 排队中取消的 B 任务走 worker 的取消分支，只写终态并清理 PENDING，不打印 done 行；
+  因此 cancelled_true 只统计到实际进入推理后被取消的任务（首包前、断开等）。
+- 87 个任务（含部署后三音色冒烟与四类取消复测）里 41 个没有音频，全部是被取消或断开的任务；
+  没有出现首块时间为 0 的伪任务。
+- 部署后 GPU 1 仍由本项目 TTS 占用；GPU 0 仍为实验室他人任务（检查时 94–97%），未触碰。

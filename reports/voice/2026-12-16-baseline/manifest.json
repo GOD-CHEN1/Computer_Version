@@ -1,0 +1,257 @@
+{
+  "run_id": "2026-12-16-baseline",
+  "frozen_at": "2026-12-16",
+  "branch": "feat/voice-supervision-20261216",
+  "base_commit": "cbd716ac5924cb268ff9965523248318dfe4888e",
+  "freeze_note": "本文件只冻结用例、版本与对照条件；任何结果不得回写到这里。状态字段只表示截至 2026-12-16 的执行情况。",
+  "toolkit": {
+    "location_class": "与仓库平级的 output/voice-supervision-20261216（本机路径不入库）",
+    "sha256sums_verified": true,
+    "sha256sums_verified_at": "2026-12-16",
+    "files": {
+      "CLAUDE-VOICE.md": "2636adfa7dbd4782dcd033dac52aa6609bba6e8ae81b194279090e4c44f0002f",
+      "cases.json": "40d8c9640feea825b749c6eb505b5f17d8dc404dfeb9ebea77902a6bd123bae8",
+      "check-turn.py": "7ff52b6c5103b5a8532e5d0ded8c48fddc2bc1a89cc2eb1dd5429512831dbb6d",
+      "check-late.py": "f02bb18d3e72c8e7ffc92f1c5143a6c5d105b6244456637c26891057a9a9f081",
+      "check-style.py": "7492e00223111945c8e7a7d1812616f627ac141c2f94315f735b44d16179f343",
+      "replay-gap.mjs": "88be6a10c0962301b97ac2a3a9b5cdf2ff2918880b0beda49966495e6320fba5",
+      "probe-lab.py": "469c1ffd307153c163dbb56993f423c9f89f0dda9cf493cb3b858526c70f6557",
+      "gate-t1.py": "7b799361301dec8cd3a39e61601b15d07629289a98270304897d44e7d22c6ea8",
+      "test-gate.py": "09354a440aae589758b0ddf06677975b2f76ad2d3c0519b83ec8f448adadc655",
+      "audit-wav.py": "26f6f741701de493cb2a77052c96dd6a7b109d4f15af2d7a54a90ff0f4dbf0d1",
+      "archive.json": "d22dec4bd4267f25eed1f1667f6df0718eb2deaa1f4d7fffdf756e5230650f11",
+      "gate-selftest.json": "257ce1772936342e8f0376bfa32f0e548886b1b287df4bc5f725975a0da79d60",
+      "t1-history.json": "8f764974283ddb7699fe494e23a58b44206e06755f1397bcf721e63b61c77112"
+    }
+  },
+  "frozen_inputs": {
+    "corpus": {
+      "repo_file": "wanghao/tools/voice/long_text_cases.json",
+      "sha256": "a62720d8264c6a6ebdce3fa186396fc6f0358bbfe9dc14c4697e7bfc1b2d40ad",
+      "note": "T1 长文本语料 3 篇（A 整理旧物 / B 睡眠习惯 / C 对朋友说），每篇 600–900 汉字，按段切块"
+    },
+    "short_cases": {
+      "groups": {
+        "S": ["S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08"],
+        "P": ["P01", "P02", "P03", "P04", "P05", "P06", "P07", "P08", "P09", "P10", "P11", "P12"],
+        "E": ["E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10", "E11", "E12"],
+        "T": ["T01", "T02", "T03", "T04", "T05", "T06"]
+      },
+      "usage": "S/P/E/T 为工具包语料，不预先生成音频；G0 只固定使用 B/S01、01/E05、13/P01"
+    },
+    "voices": ["B", "01", "13"],
+    "conditions": ["neutral", "calm"]
+  },
+  "environment": {
+    "client": "Windows 11 Pro；仓库 .venv Python 3.11.8；Node v22.24.0 便携版；依赖版本见 deployment.json",
+    "realtime_asr": "FunASR paraformer-zh-streaming@v2.0.4，16 kHz，chunk 600 ms",
+    "lab_tts": "lab_tts_server_queue.py sha256 22a9ddf0aa55741b0f60facc9f9507c3021fd55e6bbc5bf0089813e30ef10112（备份 04df5658d7de4fd33b127d3e1af760a5cb7bcbf68194b67deade78d60ec5b676）；8440；GPU 1；IndexTTS-2.5 base + lora01；已预热约 7 天",
+    "deployment_snapshot": "deployment.json"
+  },
+  "controls": {
+    "offline_regressions": "合成事件与假时钟；不涉及真实 ASR、设备或网络时延；每个回归默认期望已修复，正式验收禁用 --expect=broken",
+    "lab_probe": "一次只发一个 HTTP 请求；服务已预热且队列为空；style=gentle；speech_rate=1.0；经已授权的本机 SSH 隧道访问；地址与凭据不入库",
+    "cancel_repeat": "同一公开测试句；一次一个请求；连续 20 轮；轮次记为 1–20；补丁部署后按首包前、排队中、半句、断开四类各 20 轮复测",
+    "t1_planned": "音色 B,01,13 × 文本 A,B,C × 条件 neutral,calm = 18 组合；段间拼接 250 ms；ASR faster-whisper large-v3；同一 lab 服务快照；严格 gate-t1.py",
+    "listening_planned": "同文本、同音色、同条件配对，匿名随机顺序；偏好 ≥60%，自然度中位数 ≥4/5；听者任务与量表开测前另行冻结"
+  },
+  "rng": {
+    "offline_regressions": "无随机源（合成事件、假时钟），不需要种子",
+    "lab_tts": "服务端采样参数未通过 API 暴露；正式 T1 必须在 evidence.json 记录每次请求参数与服务部署摘要",
+    "listening": "配对顺序与听者编号在开测前冻结，写入 listening.csv 的 scheme 列"
+  },
+  "test_plan": [
+    {
+      "id": "R1",
+      "kind": "offline-regression",
+      "cases": "12 = 2 种事件顺序 × 2 种继续说话 × 3 种视觉状态",
+      "command": ".venv\\Scripts\\python.exe -B <toolkit>\\check-turn.py .",
+      "status": "done",
+      "evidence": ["check-turn-after.json", "before/check-turn-broken.json"],
+      "note": "只证明话轮身份与提交时机逻辑；不是实时时延"
+    },
+    {
+      "id": "R2",
+      "kind": "offline-regression",
+      "cases": "2 种首句延迟：1200 ms、4000 ms",
+      "command": ".venv\\Scripts\\python.exe -B <toolkit>\\check-late.py .",
+      "status": "done",
+      "evidence": ["check-late-after.json", "before/check-late-broken.json"],
+      "note": "只证明整轮降级逻辑与句序"
+    },
+    {
+      "id": "R3",
+      "kind": "offline-regression",
+      "cases": "E01–E12；E07 为正例；E01/E02/E03/E04/E09 不得触发 happy",
+      "command": ".venv\\Scripts\\python.exe -B <toolkit>\\check-style.py .",
+      "status": "done",
+      "evidence": ["check-style-after.json", "before/check-style-broken.json"],
+      "note": "只检查 neutral 请求字段与 emo 选择，不含音频"
+    },
+    {
+      "id": "R4",
+      "kind": "offline-regression",
+      "cases": "句间空档 + 第二路 listening 状态",
+      "command": "%USERPROFILE%\\tools\\node-v22.24.0-win-x64\\node.exe <toolkit>\\replay-gap.mjs .",
+      "status": "done",
+      "evidence": ["replay-gap-after.json", "before/replay-gap-broken.json"],
+      "note": "假播放器；需真实浏览器与扬声器复核"
+    },
+    {
+      "id": "R5",
+      "kind": "unit",
+      "cases": "wanghao/tests/voice",
+      "command": ".venv\\Scripts\\python.exe -m pytest -q wanghao/tests/voice",
+      "status": "done",
+      "result": "55 passed, 1 skipped",
+      "evidence": ["pytest-voice-after.out"]
+    },
+    {
+      "id": "R6",
+      "kind": "unit",
+      "cases": "tests",
+      "command": ".venv\\Scripts\\python.exe -m pytest -q tests",
+      "status": "done",
+      "result": "628 passed",
+      "evidence": ["pytest-app-after.out"]
+    },
+    {
+      "id": "R7",
+      "kind": "unit",
+      "cases": "tests/*.test.mjs + tests/web/*.test.mjs",
+      "command": "node --test tests/*.test.mjs tests/web/*.test.mjs",
+      "status": "done",
+      "result": "19 passed",
+      "evidence": ["node-tests-after.out"]
+    },
+    {
+      "id": "R8",
+      "kind": "self-test",
+      "cases": "probe-lab.py --self-test；test-gate.py 六种异常",
+      "status": "done",
+      "evidence": ["probe-selftest-after.out", "gate-selftest-after.out"]
+    },
+    {
+      "id": "G0a",
+      "kind": "lab-probe",
+      "cases": "B/S01",
+      "command": "python -B <toolkit>\\probe-lab.py . --voice B --case S01 --run",
+      "status": "done",
+      "evidence": ["probe/B-S01.json"]
+    },
+    {
+      "id": "G0b",
+      "kind": "lab-probe",
+      "cases": "01/E05",
+      "command": "python -B <toolkit>\\probe-lab.py . --voice 01 --case E05 --run",
+      "status": "done",
+      "evidence": ["probe/01-E05.json"]
+    },
+    {
+      "id": "G0c",
+      "kind": "lab-probe",
+      "cases": "13/P01",
+      "command": "python -B <toolkit>\\probe-lab.py . --voice 13 --case P01 --run",
+      "status": "done",
+      "evidence": ["probe/13-P01.json"]
+    },
+    {
+      "id": "C0",
+      "kind": "deployment",
+      "cases": "实验室 8440 队列补丁：备份、上传、校验哈希、重启、健康检查",
+      "status": "done",
+      "evidence": ["probe/lab-8440-postpatch-log.txt", "probe/cancel-matrix-summary.json"],
+      "note": "2026-12-16T12:24:32Z；备份 sha256 04df5658…，补丁 sha256 22a9ddf0…"
+    },
+    {
+      "id": "C1",
+      "kind": "cancel",
+      "cases": "首包前取消，20 轮",
+      "status": "done",
+      "evidence": ["probe/cancel-repeat.json", "probe/cancel-repeat-patched.json"]
+    },
+    {
+      "id": "C2",
+      "kind": "cancel",
+      "cases": "排队中取消，20 轮",
+      "status": "done",
+      "evidence": ["probe/cancel-queued-patched.json", "probe/queue-selftest.json", "probe/queue-selftest-before.json"],
+      "note": "部署后 20/20 终结，二次取消 20/20 unknown_or_finished"
+    },
+    {
+      "id": "C3",
+      "kind": "cancel",
+      "cases": "半句取消（客户端首块后），20 轮",
+      "status": "done",
+      "evidence": ["probe/cancel-half-patched.json"],
+      "note": "客户端 20/20 在 110 ms 内返回，取消后音频块 0"
+    },
+    {
+      "id": "C4",
+      "kind": "cancel",
+      "cases": "客户端断开（合成中），20 轮",
+      "status": "done",
+      "evidence": ["probe/cancel-disconnect-patched.json"],
+      "note": "20/20 关闭时任务仍 active，队列最长 4000 ms 清空"
+    },
+    {
+      "id": "D1",
+      "kind": "real-device",
+      "cases": "真实浏览器/麦克风/扬声器打断 60 次",
+      "status": "not_started"
+    },
+    {
+      "id": "D2",
+      "kind": "real-device",
+      "cases": "回声/误停 60 条负例",
+      "status": "not_started"
+    },
+    {
+      "id": "D3",
+      "kind": "real-device",
+      "cases": "字幕与音频起点偏差 ≤120 ms",
+      "status": "not_started"
+    },
+    {
+      "id": "D4",
+      "kind": "real-device",
+      "cases": "长对话 EOT P95 ≤2.2 s",
+      "status": "not_started"
+    },
+    {
+      "id": "D5",
+      "kind": "stability",
+      "cases": "30 分钟双会话、120 次合成",
+      "status": "not_started"
+    },
+    {
+      "id": "F1",
+      "kind": "dual-gpu",
+      "cases": "G1 同版本双实例隔离、G2 模型分流、G3 请求分流、G4 预取对比",
+      "status": "blocked",
+      "blocker": "GPU 0 被实验室他人任务占用（97%），不抢占；需预约窗口",
+      "evidence": ["deployment.json"]
+    },
+    {
+      "id": "T1",
+      "kind": "long-text",
+      "cases": "18 = B,01,13 × A,B,C × neutral,calm",
+      "command": "python -m wanghao.tools.voice.long_text_eval --voices B,01,13 --texts A,B,C --conditions neutral,calm --asr faster-whisper --asr-model large-v3 --out <new run dir>",
+      "status": "not_started",
+      "blocker": "本机未安装 faster_whisper/ctranslate2；需独立 GPU 时段"
+    },
+    {
+      "id": "T2",
+      "kind": "listening",
+      "cases": "语境偏好 ≥60%，自然度中位数 ≥4/5",
+      "status": "not_started",
+      "blocker": "需听者、匿名配对方案与解盲记录"
+    },
+    {
+      "id": "B1",
+      "kind": "booking",
+      "cases": "双卡窗口与听测时段",
+      "status": "not_booked"
+    }
+  ]
+}

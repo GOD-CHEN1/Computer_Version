@@ -1,0 +1,48 @@
+{
+  "server_file": ".audit-tmp\\lab_tts_server_queue.py",
+  "normal": {
+    "bytes": 35280,
+    "pending_after": 0,
+    "cancel_after": {
+      "ok": true,
+      "cancelled": false,
+      "reason": "unknown_or_finished"
+    }
+  },
+  "queued_cancel": {
+    "a_id": true,
+    "b_id": true,
+    "cancel_receipt": {
+      "ok": true,
+      "cancelled": true,
+      "task_id": "9d0b31d0cafd48ac84c785be76ae3ff0"
+    },
+    "b_body_bytes": 0,
+    "b_elapsed_ms": null,
+    "b_error": null,
+    "second_cancel": {
+      "ok": true,
+      "cancelled": true,
+      "task_id": "9d0b31d0cafd48ac84c785be76ae3ff0"
+    },
+    "pending_after": 1,
+    "a_bytes": 35280
+  },
+  "pre_first_packet_cancel": {
+    "cancel_receipt": {
+      "ok": true,
+      "cancelled": true,
+      "task_id": "57fc258314294ce9b9be96c98b962fae"
+    },
+    "body_bytes": 0,
+    "elapsed_ms": null,
+    "error": null,
+    "second_cancel": {
+      "ok": true,
+      "cancelled": false,
+      "reason": "unknown_or_finished"
+    },
+    "pending_after": 1
+  },
+  "health": "{\"ok\":true,\"loaded\":true,\"sample_rate\":22050,\"voices\":{\"B\":{\"name\":\"红红\",\"backend\":\"base\",\"duration_factor\":1.0},\"01\":{\"name\":\"小卡\",\"backend\":\"lora01\",\"duration_factor\":1.2},\"13\":{\"name\":\"小U\",\"backend\":\"base\",\"duration_factor\":1.0}},\"models\":[\"base\",\"lora01\"],\"queue\":{\"depth\":0,\"active\":{\"task_id\":null,\"request_id\":null,\"started\":0.0},\"worker_alive\":true}}"
+}

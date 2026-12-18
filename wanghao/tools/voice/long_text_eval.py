@@ -37,7 +37,7 @@ import time
 import unicodedata
 import wave
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import numpy as np
 
@@ -362,10 +362,11 @@ def synthesize_paragraph(text: str, voice: str, condition: str, dst: Path,
             return wall
         except Exception as exc:  # 连接、超时、5xx 都重试
             last = exc
-            print(f"    ! {dst.name} 第 {attempt}/{retries} 次失败: {exc}", flush=True)
+            print(f"    ! {dst.name} 第 {attempt}/{retries} 次失败: {_safe_error(exc)}",
+                  flush=True)
             if attempt < retries:
                 time.sleep(3.0 * attempt)
-    raise RuntimeError(f"{dst.name}: {last}")
+    raise RuntimeError(f"{dst.name}: {_safe_error(last)}")
 
 
 def build_combined(paragraph_paths: list[Path], dst: Path, gap_ms: float) -> None:
@@ -477,11 +478,55 @@ def _asr_available() -> list[str]:
 
 
 def _model_label(model: str) -> str:
-    """报告里只写模型名/目录名，不把个人绝对路径带进可共享的报告。"""
-    path = Path(model) if model else None
-    if path is not None and (path.is_absolute() or path.exists()):
-        return path.name
+    """报告里只写模型名/目录名，不把个人绝对路径带进可共享的报告。
+
+    Windows 上 ``Path`` 不把 POSIX 绝对路径（``/Users/...``）当作绝对路径，
+    反过来 POSIX 上 ``Path`` 也不识别盘符和 UNC。这里用两种纯路径语义分别
+    判断，再按分隔符风格取最后一段目录名；``组织/模型`` 这类 HF 标识不是
+    绝对路径，原样保留。
+    """
+    if not model:
+        return model
+    text = model.strip()
+    posix = PurePosixPath(text)
+    windows = PureWindowsPath(text)
+    if posix.is_absolute() or windows.is_absolute() or windows.drive:
+        return windows.name if "\\" in text else posix.name
+    try:
+        if Path(text).exists():
+            return Path(text).name
+    except OSError:
+        pass
     return model
+
+
+_PATH_PREFIX = (
+    r"(?:[A-Za-z]:[\\/]|\\\\|"
+    r"/(?:home|Users|root|opt|mnt|media|var|tmp|private|data)(?:/|\\)|"
+    r"~[\\/])"
+)
+_PATH_CHUNK = r"[^\s'\"“”‘’；;，,。)]*"
+# 带引号的路径优先整体替换，允许路径内部含空格；未加引号时只拼接着仍带
+# 分隔符的后续片段，避免把路径后面的普通句子一起吞掉。
+_ABS_PATH = re.compile(
+    rf"(?<![A-Za-z0-9]){_PATH_PREFIX}{_PATH_CHUNK}"
+    rf"(?:\s+(?!{_PATH_PREFIX}){_PATH_CHUNK}[\\/]{_PATH_CHUNK})*"
+)
+_QUOTED_PATH = re.compile(
+    rf'"[^"]*{_PATH_PREFIX}[^"]*"'
+    rf"|'[^']*{_PATH_PREFIX}[^']*'"
+    rf"|“[^”]*{_PATH_PREFIX}[^”]*”"
+    rf"|‘[^’]*{_PATH_PREFIX}[^’]*’"
+)
+
+
+def _scrub_paths(text: str) -> str:
+    """报告与日志里不留个人/挂载绝对路径；错误类型和可操作信息保留。"""
+    return _ABS_PATH.sub("<路径>", _QUOTED_PATH.sub("<路径>", text))
+
+
+def _safe_error(exc: BaseException) -> str:
+    return f"{type(exc).__name__}: {_scrub_paths(str(exc))}"
 
 
 def load_asr(name: str, model: str, language: str = "zh"):
@@ -537,7 +582,7 @@ def resolve_asr(requested: str, model: str = "", language: str = "zh"):
         try:
             transcribe = load_asr(name, model, language)
         except Exception as exc:  # 模型缺失、CUDA/依赖问题等
-            errors.append(f"{name}: {exc}")
+            errors.append(f"{name}: {_safe_error(exc)}")
             continue
         return transcribe, {
             "asr": "ok", "backend": name,
@@ -776,17 +821,17 @@ def main() -> int:
                     row["cer"] = cer("".join(text["paragraphs"]), hypothesis)
                     print(f"    ASR: CER {_fmt_pct(row['cer'])}", flush=True)
                 except Exception as exc:
-                    row["asr_error"] = str(exc)
+                    row["asr_error"] = _safe_error(exc)
                     asr_errors += 1
-                    print(f"    ASR 失败: {exc}", flush=True)
+                    print(f"    ASR 失败: {_safe_error(exc)}", flush=True)
             row["evaluation"] = evaluate(row)
             rows.append(row)
             print(f"    → {row['duration_s']:.1f}s, {row['cps']:.2f} 字/秒, "
                   f"停顿 {row['pause_count']} 次, F0 漂移 {_fmt(row['f0_drift_max_hz'], 1)} Hz, "
                   f"{row['evaluation']['status']}", flush=True)
         except Exception as exc:
-            print(f"    × {key} 失败: {exc}", flush=True)
-            errors.append({"key": key, "error": str(exc)})
+            print(f"    × {key} 失败: {_safe_error(exc)}", flush=True)
+            errors.append({"key": key, "error": _safe_error(exc)})
 
     summary = []
     for voice in voices:

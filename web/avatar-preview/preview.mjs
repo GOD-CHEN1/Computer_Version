@@ -465,6 +465,11 @@ export function mount(bootstrap, send, adapters = {}) {
   liveView = { ...createReplay(), scene: bootstrap.scene_id, mouth: "closed" };
   liveSession = mountSession(bootstrap, send, {
     createPlayer: adapters.createPlayer,
+    // 用户此刻的倾听表情随字幕入队，绑定到该句；播放开始时才切过去。
+    // 关闭动效或页面不可见时不提供，回退到语调基线。
+    expressionFor: () => (motionLevel !== "off" && !document.hidden
+      ? reflex?.pose().expression ?? null
+      : null),
     onView(next, change) {
       liveView = next;
       if (change === "mouth") {
@@ -571,13 +576,15 @@ export function applyEvent(event) {
 export function dispose() {
   connection?.dispose();
   connection = undefined;
+  // 关闭设备会同步触发 onCameraState("off")，它仍需重置表情控制器。
+  devices?.dispose();
+  devices = undefined;
   clearTimeout(blinkTimer);
   clearTimeout(reflexTimer);
   nodAnimation?.cancel();
   reflex = undefined;
   setStageAffect(null);
   stopFrameMeter();
-  devices?.dispose();
   liveSession?.dispose();
   const ambient = document.querySelector("#ambient");
   ambient.checked = false;

@@ -123,12 +123,74 @@ def test_model_label_hides_absolute_path():
     assert m._model_label("large-v3") == "large-v3"
 
 
+def test_model_label_handles_windows_paths_on_any_platform():
+    assert m._model_label(r"C:\models\faster-whisper-large-v3") == "faster-whisper-large-v3"
+    assert m._model_label("C:/models/faster-whisper-large-v3/") == "faster-whisper-large-v3"
+    assert m._model_label(r"C:\models/mixed\faster-whisper-large-v3") == "faster-whisper-large-v3"
+    assert m._model_label(r"\\server\share\models\faster-whisper-large-v3") == "faster-whisper-large-v3"
+    assert m._model_label("/opt/models/whisper-large-v3/") == "whisper-large-v3"
+
+
+def test_model_label_keeps_repository_identifier():
+    assert m._model_label("Systran/faster-whisper-large-v3") == "Systran/faster-whisper-large-v3"
+
+
 def test_resolve_asr_reports_missing_backend(monkeypatch):
     monkeypatch.setattr(m, "_asr_available", lambda: [])
     transcribe, status = m.resolve_asr("auto")
     assert transcribe is None
     assert status["asr"] == "not_run"
     assert "安装" in status["reason"]
+
+
+def test_resolve_asr_scrubs_absolute_paths(monkeypatch):
+    def boom(name, model, language):
+        raise OSError(r"cannot load C:\Users\someone\models\fw from /mnt/data1/home/wh/models")
+    monkeypatch.setattr(m, "load_asr", boom)
+    transcribe, status = m.resolve_asr("faster-whisper")
+    assert transcribe is None
+    reason = status["reason"]
+    assert "C:\\Users" not in reason
+    assert "/mnt/data1" not in reason
+    assert "<路径>" in reason
+    assert "OSError" in reason
+    assert "faster-whisper" in reason
+
+
+def test_scrub_paths_covers_windows_unc_and_home():
+    text = m._scrub_paths(r"C:\models\x \\server\share\y /home/wh/z ~/local/w")
+    assert "C:\\models" not in text
+    assert "server" not in text
+    assert "/home/wh" not in text
+    assert "local" not in text
+    assert text.count("<路径>") == 4
+
+
+def test_scrub_paths_handles_quoted_and_spaced_paths():
+    # 带空格/中文引号的路径要整段替换，不能只洗到第一个空格。
+    cases = [
+        ('cannot load "C:\\Users\\Wang Hao\\My Models\\fw"', "Hao"),
+        ("cannot load 'C:\\Users\\Wang Hao\\My Models\\fw'", "Hao"),
+        ("cannot load “C:\\Users\\Wang Hao\\My Models\\fw”", "Hao"),
+        ("cannot load '/home/wang hao/My Models/fw'", "hao"),
+        (r"cannot load C:\Users\Wang Hao\My Models\fw (missing)", "Hao"),
+    ]
+    for text, leaked in cases:
+        out = m._scrub_paths(text)
+        assert leaked not in out, out
+        assert "My Models" not in out, out
+        assert "<路径>" in out, out
+
+
+def test_synthesize_paragraph_scrubs_failure_paths(monkeypatch, tmp_path):
+    def boom(*args, **kwargs):
+        raise OSError(r"cannot open C:\Users\Wang Hao\My Models\fw")
+    monkeypatch.setattr(m.lab, "synthesize_text", boom)
+    with pytest.raises(RuntimeError) as excinfo:
+        m.synthesize_paragraph("你好。", "B", "neutral", tmp_path / "x.wav", retries=1)
+    message = str(excinfo.value)
+    assert "Hao" not in message and "My Models" not in message
+    assert "<路径>" in message
 
 
 def test_resolve_asr_off_never_touches_imports(monkeypatch):

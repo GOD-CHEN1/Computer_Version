@@ -1,6 +1,7 @@
 """语音输出适配层：逐句参数是否真的交给 TTS、句间静音是否补对位置。"""
 
 import base64
+import struct
 import types
 
 import pytest
@@ -138,3 +139,172 @@ def test_single_sentence_has_no_pause():
     )
     packets = [f for kind, f in emitted if kind == "reply.audio"]
     assert b"".join(base64.b64decode(f["data"]) for f in packets) == b"\x01\x00\x02\x00"
+
+
+def test_first_sentence_error_stops_the_whole_turn():
+    calls = []
+
+    def provider(text, style, cancelled, *, speech_rate, voice=None, extra=""):
+        calls.append(text)
+        if text == "第一句。":
+            raise RuntimeError("tts down")
+        yield b"\x01\x00", 24000
+
+    emitted = []
+    media.synthesize_reply(
+        provider, (("s0", "第一句。"), ("s1", "第二句。"), ("s2", "第三句。")),
+        "neutral", 1.0, lambda: False, lambda kind, **fields: emitted.append((kind, fields)),
+    )
+
+    # 第一句失败后不再请求后两句；所有句子都收到字幕回执。
+    assert calls == ["第一句。"]
+    errors = [f for kind, f in emitted if kind == "session.error"]
+    assert [f["sentence_id"] for f in errors] == ["s0", "s1", "s2"]
+    assert not [f for kind, f in emitted if kind == "reply.audio"]
+
+
+def test_mid_turn_error_keeps_delivered_audio_and_stops_later_sentences():
+    calls = []
+
+    def provider(text, style, cancelled, *, speech_rate, voice=None, extra=""):
+        calls.append(text)
+        if text == "第二句。":
+            raise TimeoutError
+        yield b"\x01\x00", 24000
+
+    emitted = []
+    media.synthesize_reply(
+        provider, (("s0", "第一句。"), ("s1", "第二句。"), ("s2", "第三句。")),
+        "neutral", 1.0, lambda: False, lambda kind, **fields: emitted.append((kind, fields)),
+    )
+
+    # 已播出的第一句保留；失败句和后面的句子只走字幕，不能跳过失败句播第三句。
+    assert calls == ["第一句。", "第二句。"]
+    audio = [f for kind, f in emitted if kind == "reply.audio"]
+    assert audio and audio[-1]["is_last"] and {f["sentence_id"] for f in audio} == {"s0"}
+    errors = [f for kind, f in emitted if kind == "session.error"]
+    assert [f["sentence_id"] for f in errors] == ["s1", "s2"]
+
+
+def _zeros(ms, rate=24000):
+    return b"\x00\x00" * (rate * ms // 1000)
+
+
+def _tone(ms, rate=24000, amplitude=1000):
+    return b"".join(struct.pack("<h", amplitude if i % 2 else -amplitude)
+                    for i in range(rate * ms // 1000))
+
+
+def _samples(pcm):
+    return struct.unpack("<%dh" % (len(pcm) // 2), pcm)
+
+
+def _edges(values):
+    first = next(i for i, v in enumerate(values) if v)
+    last = len(values) - 1 - next(i for i, v in enumerate(reversed(values)) if v)
+    return first, last
+
+
+def _collect(provider, **kwargs):
+    emitted = []
+    media.stream_sentence(
+        provider, "s0", "一句。", "neutral", 1.0, lambda: False,
+        lambda kind, **fields: emitted.append((kind, fields)), **kwargs,
+    )
+    packets = [f for kind, f in emitted if kind == "reply.audio"]
+    packets.sort(key=lambda f: f["seq"])
+    assert packets and packets[-1]["is_last"]
+    return b"".join(base64.b64decode(f["data"]) for f in packets)
+
+
+def test_trim_silence_drops_engine_edges_and_keeps_inner_pause():
+    rate = 24000
+    pcm = (_zeros(300, rate) + _tone(50, rate) + _zeros(250, rate)
+           + _tone(50, rate) + _zeros(400, rate))
+    # 在奇数字节边界切开，确认流式接缝不改变输出。
+    chunks = [(pcm[:2000], rate), (pcm[2000:2002], rate), (pcm[2002:], rate)]
+
+    values = _samples(_collect(_provider(chunks), trim_silence=True))
+
+    # 30 ms 前置 + 50 ms 声 + 250 ms 句内停顿 + 50 ms 声 + 30 ms 尾。
+    assert len(values) == rate * (30 + 50 + 250 + 50 + 30) // 1000
+    first, last = _edges(values)
+    assert first == rate * 30 // 1000
+    assert last == len(values) - 1 - rate * 30 // 1000
+    gap_start = first + rate * 50 // 1000
+    assert all(v == 0 for v in values[gap_start:gap_start + rate * 250 // 1000])
+    assert values[gap_start - 1] != 0
+    assert values[gap_start + rate * 250 // 1000] != 0
+
+
+def test_trim_silence_keeps_quiet_breath_above_the_noise_floor():
+    rate = 24000
+    # 100 ms 噪声（±10，低于阈值 16）应被当作静音；随后 40 ms 气声（±40）要保留。
+    noise = b"".join(struct.pack("<h", 10 if i % 2 else -10)
+                     for i in range(rate * 100 // 1000))
+    pcm = noise + _tone(40, rate, amplitude=40) + _zeros(100, rate) + _tone(50, rate)
+
+    values = _samples(_collect(_provider([(pcm, rate)]), trim_silence=True))
+
+    # 留住的 30 ms 边距是原始底噪（±10），不是硬切成零；气声从 30 ms 处开始。
+    edge = rate * 30 // 1000
+    assert all(abs(v) <= 10 for v in values[:edge])
+    assert max(abs(v) for v in values[edge:edge + rate * 40 // 1000]) == 40
+
+
+def test_trim_silence_inserts_the_pause_after_the_trimmed_lead():
+    rate = 24000
+    pcm = _zeros(300, rate) + _tone(50, rate) + _zeros(400, rate)
+
+    values = _samples(_collect(_provider([(pcm, rate)]),
+                               trim_silence=True, pause_ms=120))
+
+    assert _edges(values)[0] == rate * (120 + 30) // 1000
+
+
+def test_trim_silence_env_switch_reaches_the_reply_path(monkeypatch):
+    monkeypatch.setenv("PSYCHE_TTS_TRIM_SILENCE", "1")
+    rate = 24000
+    pcm = _zeros(300, rate) + _tone(50, rate) + _zeros(400, rate)
+    emitted = []
+
+    media.synthesize_reply(
+        _provider([(pcm, rate)]), (("s0", "只有一句。"),),
+        "neutral", 1.0, lambda: False,
+        lambda kind, **fields: emitted.append((kind, fields)),
+    )
+
+    packets = [f for kind, f in emitted if kind == "reply.audio"]
+    packets.sort(key=lambda f: f["seq"])
+    values = _samples(b"".join(base64.b64decode(f["data"]) for f in packets))
+    first, last = _edges(values)
+    assert first == rate * 30 // 1000
+    assert last == len(values) - 1 - rate * 30 // 1000
+
+
+def test_trim_silence_all_silence_is_not_delivered_as_audio():
+    # 引擎只返回数字静音时，30 ms 边距不能冒充有效语音；整轮应该转字幕，
+    # 不能让下一句在没有首句的情况下单独播出。
+    rate = 24000
+    emitted = []
+    media.synthesize_reply(
+        _provider([(_zeros(1000, rate), rate)]), (("s0", "只有静音。"),),
+        "neutral", 1.0, lambda: False,
+        lambda kind, **fields: emitted.append((kind, fields)),
+        trim_silence=True,
+    )
+    assert not [f for kind, f in emitted if kind == "reply.audio"]
+    assert any(kind == "session.error" and f["code"] == "TTS_UNAVAILABLE"
+               for kind, f in emitted)
+
+
+def test_trim_switch_does_not_follow_cloud_fallback(monkeypatch):
+    monkeypatch.setenv("PSYCHE_TTS_BACKEND", "cloud")
+    monkeypatch.setenv("PSYCHE_TTS_TRIM_SILENCE", "1")
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "x")
+    monkeypatch.setenv("DASHSCOPE_API_HOST", "x")
+    monkeypatch.setattr(media, "find_spec", lambda name: object())
+    monkeypatch.setattr(media.tts, "synthesize", lambda *a, **k: iter(()))
+    monkeypatch.setattr(media.tts, "voices", lambda: [])
+    built = media.Media.from_environment(types.SimpleNamespace(warning=lambda *a, **k: None))
+    assert built.trim_silence is False

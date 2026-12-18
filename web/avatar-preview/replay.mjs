@@ -32,18 +32,42 @@ function sentenceKey(message) {
   return JSON.stringify([message.turn_id, message.sentence_id]);
 }
 
+// 句间空档里 playback 会短暂为 null，但上一轮的句子还没播完。此时另一条
+// listening/waiting 仍不能把界面切走。
+function hasUnfinishedOtherTurn(view, turn) {
+  for (const key of view.sentences.keys()) {
+    try {
+      if (JSON.parse(key)[0] !== turn) return true;
+    } catch {
+      return true;
+    }
+  }
+  return false;
+}
+
 function applyPlayback(view, message) {
-  if (message.turn_id !== view.turn) return;
   const key = sentenceKey(message);
+  const current = message.turn_id === view.turn;
   if (message.state === "started") {
+    // 已经 shown/ended 的句子不会再有音频；迟到的 started 不能复活一个
+    // 没有文本的播放项，否则 playback 会永久停在空句上。
+    if (!current || !view.sentences.has(key)) return;
     view.playback = key;
-    view.caption = view.sentences.get(key) ?? "";
+    view.caption = view.sentences.get(key);
     setState(view, "speaking");
-  } else if (message.state === "shown") {
-    view.caption = view.sentences.get(key) ?? "";
+    return;
+  }
+  const caption = view.sentences.get(key) ?? "";
+  const wasPlaying = view.playback === key;
+  // shown/ended 是这一句的最终交付回执。即使视图已被新一轮切走，也要
+  // 把键删掉：否则“未完成句子”守卫会永久挡住后续轮次的 listening/waiting。
+  view.sentences.delete(key);
+  if (wasPlaying) view.playback = null;
+  if (!current) return;
+  if (message.state === "shown") {
+    view.caption = caption;
     setState(view, "listening");
-  } else if (message.state === "ended" && view.playback === key) {
-    view.playback = null;
+  } else if (message.state === "ended" && wasPlaying) {
     setState(view, "listening");
   }
 }
@@ -65,13 +89,19 @@ export function applyFrame(view, frame) {
 
   switch (message.type) {
     case "turn.state": {
-      // 旧回复还在播时，另一条 listening/waiting 不能把界面切走：它可能是
-      // 用户刚开口、回声或前端还没收到 turn.cancel。preparing 才代表新一轮。
+      // 旧回复还在播时，另一条 listening/waiting/ready 不能把界面切走：它可能是
+      // 用户刚开口、回声、空闲回执或前端还没收到 turn.cancel。preparing 才代表新一轮。
       const otherPlayback = view.playback && view.turn !== turn;
-      if (otherPlayback && ["listening", "waiting", "closing"].includes(message.state)) break;
+      const otherPending = hasUnfinishedOtherTurn(view, turn);
+      if ((otherPlayback || otherPending)
+          && ["listening", "waiting", "ready", "closing"].includes(message.state)) break;
       if (message.state !== "speaking" || (view.turn === turn && view.playback)) {
         view.turn = turn;
-        setState(view, message.state, message.expression);
+        // 服务端在 started 回执后会补发一条不带 expression 的 speaking
+        // 状态；它是状态同步，不是“把表情改回 neutral”的指令。
+        const expression = message.expression
+          ?? (message.state === "speaking" ? view.expression : undefined);
+        setState(view, message.state, expression);
       }
       break;
     }
@@ -83,6 +113,14 @@ export function applyFrame(view, frame) {
       break;
     case "turn.cancel":
       view.cancelled.add(turn);
+      // 取消后这句不会再有 ended/shown；不清掉 key 会让守卫误以为它还在播。
+      for (const key of view.sentences.keys()) {
+        try {
+          if (JSON.parse(key)[0] === turn) view.sentences.delete(key);
+        } catch {
+          view.sentences.delete(key);
+        }
+      }
       if (view.turn === turn) {
         view.playback = null;
         view.caption = "";
