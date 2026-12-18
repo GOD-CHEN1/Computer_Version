@@ -11,6 +11,7 @@ Windows、macOS、Linux 共用这一个入口：
     python start-psyche.py --check         # 只检查 Python 依赖，不启动
     python start-psyche.py --port 8421     # 指定端口（被占用则报错）
     python start-psyche.py --no-creds      # 跳过凭据 CSV，保留环境变量配置
+    python start-psyche.py --offline       # 使用内置文字，禁用外部生成、语音和视觉
 
 也可以直接双击仓库根目录的 start-psyche.cmd（Windows）或
 start-psyche.command（macOS）。
@@ -169,6 +170,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--creds", help="控制台导出的 DashScope 凭据 CSV；不传就自动找桌面 CSV")
     parser.add_argument("--no-creds", action="store_true", help="跳过凭据 CSV，保留环境变量配置")
+    parser.add_argument("--offline", action="store_true", help="仅使用内置文字，不连接生成、语音和视觉服务")
     parser.add_argument("--port", type=int, default=None, help=f"监听端口；默认 {DEFAULT_PORT}，被占用时自动顺延")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--open", dest="open_browser", action="store_true", default=True, help="启动后打开浏览器（默认）")
@@ -179,7 +181,9 @@ def main() -> None:
     if args.check:
         raise SystemExit(0 if check_dependencies() else 1)
 
-    creds = None if args.no_creds else discover_creds(args.creds)
+    if args.offline and args.creds:
+        parser.error("--offline 与 --creds 不可同时使用")
+    creds = None if args.no_creds or args.offline else discover_creds(args.creds)
     try:
         enabled = configure(creds)
     except SystemExit as exc:
@@ -187,7 +191,8 @@ def main() -> None:
         print(f"凭据读取失败：{exc}；将保留环境变量配置继续启动。", file=sys.stderr)
         creds, enabled = None, False
     # ASR 预热失败只影响麦克风，文字输入和摄像头不受影响；app 会自己降级。
-    os.environ.setdefault("VOICE_ASR_BACKEND", "funasr")
+    if not args.offline:
+        os.environ.setdefault("VOICE_ASR_BACKEND", "funasr")
 
     # 先选端口再加载模型：端口被占用时可以立即退出，不用白等 ASR 预热。
     env_port = os.environ.get("PSYCHE_PORT", "").strip()
@@ -203,11 +208,17 @@ def main() -> None:
         print(f"请在项目根目录运行：{sys.executable} -m pip install -r requirements-live.txt", file=sys.stderr)
         raise SystemExit(1) from exc
 
-    print("正在加载应用与语音模型，首次启动可能需要十几秒……", flush=True)
-    application = create_app()
+    if args.offline:
+        from app.media import Media
+        application = create_app({"DIALOGUE_PROVIDER": False, "MEDIA": Media(), "VISION_ENABLED": False})
+    else:
+        print("正在加载应用与语音模型，首次启动可能需要十几秒……", flush=True)
+        application = create_app()
     url = f"http://{args.host}:{port}/web/avatar-preview/index.html?live=1"
     print(f"数字人页：{url}")
-    if enabled and creds is not None:
+    if args.offline:
+        print("离线文字模式，未启用外部生成、语音与视觉。")
+    elif enabled and creds is not None:
         print(f"DashScope 凭据 CSV：已读取 {creds.name}")
     else:
         print("DashScope 凭据 CSV：未读取，保留环境变量配置。")
