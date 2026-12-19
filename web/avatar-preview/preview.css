@@ -28,6 +28,26 @@ select { display: block; width: 100%; margin-top: 4px; }
 }
 .hint { color: var(--text-muted); font-size: .85rem; }
 
+.dayline, .day-place { display: flex; align-items: center; }
+.dayline { gap: 12px; color: var(--text-muted); font-size: .88rem; white-space: nowrap; }
+.day-place { gap: 7px; }
+.day-place strong { color: var(--text-main); font-weight: 600; max-width: 6em; text-overflow: ellipsis; overflow: hidden; }
+.day-date { padding-left: 14px; border-left: 1px solid var(--control-border); }
+.day-clock { font: 500 1.32rem/1.2 "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; color: var(--stage-accent); }
+.dayline:not([data-weather="rain"]) .day-rain,
+.dayline:not([data-weather="cloudy"], [data-weather="rain"]) .day-cloud,
+.dayline:is([data-weather="cloudy"], [data-weather="rain"]) .day-sun { display: none; }
+#day-city-input { width: 100%; min-width: 0; }
+@media (max-width: 960px) {
+  .dayline { order: 3; width: 100%; padding-top: 9px; border-top: 1px solid var(--panel-border); }
+  .day-clock { margin-left: auto; }
+}
+@media (max-width: 440px) {
+  .dayline { gap: 7px; font-size: .78rem; }
+  .day-date { padding-left: 7px; }
+  .day-place strong { max-width: 4em; }
+  .day-clock { font-size: 1.1rem; }
+}
 .page-header {
   position: relative;
   z-index: 10;

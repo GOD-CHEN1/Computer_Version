@@ -1,0 +1,70 @@
+#stage {container-type:inline-size}
+#stage .dayline {
+  position:absolute;top:5%;left:2.6%;z-index:3;gap:10px;
+  width:auto;padding:0;border:0;pointer-events:none;
+  font-size:clamp(10px,1.75cqw,16px);line-height:1.15;
+  font-variant-numeric:tabular-nums;color:#fff;
+}
+.broadcast,.tv-screen,.paper-date,.conditions {display:flex;align-items:center}
+.tv-screen {
+  position:relative;flex-direction:column;align-items:flex-start;justify-content:center;
+  padding:.76em .95em;gap:.32em;min-width:8.7em;border-radius:.64em;
+  background:radial-gradient(ellipse at 10% 94%,#e2a97999,transparent 65%),linear-gradient(145deg,#265374,#6083a5);
+  color:white;overflow:hidden;box-shadow:inset 0 1px 5px #0004;
+}
+.tv-screen::after {position:absolute;inset:0;content:"";background:linear-gradient(135deg,#fff2,transparent 45%);pointer-events:none}
+.conditions {gap:.4em}
+.conditions strong {font-size:.94em;max-width:5em;overflow:hidden;text-overflow:ellipsis;font-weight:550}
+.weather-symbol {font-size:1.3em;color:#ffe7a4;line-height:1}
+#day-weather {font-size:.82em}
+#stage .day-clock {font:550 1.78em/1 "Segoe UI",sans-serif;color:white!important;letter-spacing:.01em;margin:0}
+.broadcast {
+  padding:.41em;gap:.36em;border-radius:1em;
+  background:linear-gradient(120deg,#74513c,#ad7953 60%,#64442f);
+  border:1px solid #492f1c;box-shadow:0 .33em .64em #392a204f,inset 0 .1em .1em #ffe5b888,inset 0 -.14em .12em #21180966;
+}
+.tv-side {display:grid;justify-items:center;gap:.28em;padding-right:.1em}
+.tv-side i {width:1.04em;height:1.04em;border-radius:50%;background:linear-gradient(45deg,#36291d,#5a493b 42%,#efd6a3 44% 54%,#39281f 56%);border:.1em solid #dfbd86;box-shadow:0 .13em .2em #0006}
+.tv-side b {margin-top:.16em;width:.85em;height:1.94em;background:repeating-linear-gradient(#3b281b 0 .12em,transparent .12em .3em)}
+.paper-date {
+  flex-direction:column;background:#fffbef;color:#392d24;border-radius:.42em;
+  box-shadow:0 .18em #dad2c1,0 .25em #fbf6e8,0 .48em .68em #2919094a;
+  transform:rotate(2deg);padding-bottom:.45em;min-width:4em;
+}
+.cal-month {background:#a64732;color:white;border-radius:.42em .42em 0 0;width:100%;text-align:center;padding:.44em .55em .26em;font-weight:600;font-size:.9em}
+.cal-month::before,.cal-month::after {content:"";position:absolute;top:-.24em;width:.26em;height:.68em;background:#493b32;border-radius:1em;box-shadow:inset .1em 0 #fff6}
+.cal-month::before {left:.75em}
+.cal-month::after {right:.75em}
+.cal-number {font:600 2em/1.2 Georgia,serif}
+.cal-week {font-size:.78em}
+#stage[data-setting=outside] .dayline {
+  left:12px;top:12px;background:#11263985;backdrop-filter:blur(18px);
+  border:1px solid #ffffff61;border-radius:16px;box-shadow:inset 0 1px #fff3,0 3px 12px #1d344322
+}
+#stage[data-setting=outside] :is(.paper-date,.tv-side,.tv-screen::after){display:none}
+#stage[data-setting=outside] :is(.broadcast,.tv-screen) {background:none;border:none;box-shadow:none;padding:0;min-width:0}
+#stage[data-setting=outside] .tv-screen {display:grid;grid-template-columns:auto auto;padding:.65em .85em;gap:.3em .6em;align-items:center}
+#stage[data-setting=outside] .day-clock {grid-row:1;grid-column:1/-1;font-size:1.56em}
+#stage[data-setting=outside] .weather-symbol {font-size:1.15em}
+#stage[data-setting=outside] #day-weather {font-size:.9em}
+#stage[data-condition=rain] .tv-screen,#stage[data-condition=cloudy] .tv-screen {background:linear-gradient(155deg,#253b4b,#667f8d)}
+#stage[data-period=night] .tv-screen {background:linear-gradient(140deg,#131d37,#384978)}
+#stage .scenery-layer[data-kind=room]::after {display:none}
+#stage .scenery-layer[data-kind=room] {filter:none}
+#stage .scenery-layer[data-kind=rain] img {object-position:center 29%}
+.weather-source a {color:var(--focus-ring)}
+#weather-info {margin-top:7px}
+@container (max-width:600px){
+  #stage .dayline {flex-direction:column;gap:9px;align-items:flex-start}
+  #stage .paper-date {margin-left:1em}
+  #stage .scenery-badge {max-width:31%;font-size:11px;right:7px;top:9px;padding:4px 8px}
+  #stage[data-setting=outside] .dayline {left:7px;top:9px}
+  #stage[data-setting=outside] .tv-screen {display:flex;align-items:flex-start}
+  #stage[data-setting=outside] .day-clock {order:-1}
+}
+@container (max-width:420px){
+  #stage .dayline {font-size:9.5px;left:5px}
+  .tv-screen {min-width:7.35em;padding:.68em}
+  .broadcast {gap:.22em;padding:.3em}
+  #stage .day-clock {font-size:1.52em}
+}

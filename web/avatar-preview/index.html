@@ -8,6 +8,17 @@
   <link rel="stylesheet" href="/web/avatar-preview/theme/tokens.css">
   <link rel="stylesheet" href="/web/avatar-preview/preview.css">
   <script type="module" src="/web/avatar-preview/preview.mjs"></script>
+  <link rel="stylesheet" href="./landscape.css">
+  <link rel="stylesheet" href="./glass.css">
+  <link rel="stylesheet" href="./weather-stage.css">
+  <link rel="stylesheet" href="./stage-actions.css">
+  <link rel="stylesheet" href="./listening.css">
+  <script type="module" src="./glass.mjs"></script>
+  <script type="module" src="./landscape.mjs"></script>
+  <link rel="stylesheet" href="./room-moments.css">
+  <link rel="stylesheet" href="./conversation-dock.css">
+<link rel="stylesheet" href="./sound-room/panel.css">
+  <link rel="stylesheet" href="./kitten.css">
 </head>
 <body data-mode="preview" data-teacher="off" data-motion="system">
   <header class="page-header">
@@ -15,15 +26,18 @@
       <h1><span class="wordmark">Psyche</span> <span id="character-name">普绪喀</span></h1>
       <p id="connection-status" class="connection-status" role="status">离线预览</p>
     </div>
-    <div class="header-actions">
+    <div class="header-actions"><button type="button" id="sound-entry" hidden>♫ 声音</button><button type="button" id="immersive-toggle" hidden>沉浸</button>
       <a id="user-page-link" href="/user" hidden>用户对话</a>
       <details class="settings">
         <summary>设置</summary>
         <div class="settings-content">
           <div class="settings-grid">
-            <label for="weather-preset">天气
+            <label>显示城市
+              <input type="text" id="day-city-input" maxlength="12" placeholder="昆明" value="昆明" autocomplete="off">
+            </label>
+            <label for="weather-preset">天气来源
               <select id="weather-preset">
-                <option value="clear">晴</option><option value="cloudy">阴</option><option value="rain">雨</option>
+                <option value="auto">跟随当地天气</option><option value="clear">晴</option><option value="cloudy">阴</option><option value="rain">雨</option>
               </select>
             </label>
             <label for="motion-preset">动效
@@ -32,6 +46,11 @@
               </select>
             </label>
           </div>
+          <label class="gaze-pref"><input type="checkbox" id="follow-gaze" checked> 视线跟随</label>
+          <label class="gaze-pref"><input type="checkbox" id="listen-move" checked> 自然姿态与倾听动作</label>
+          <label class="gaze-pref"><input type="checkbox" id="scene-suggest" checked> 根据对话提示环境</label>
+          <p class="hint" id="weather-info"></p>
+          <small class="weather-source">按城市查询 · <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></small>
           <div id="live-settings" class="checks" hidden>
             <label id="voice-option" hidden>音色 <select id="voice-select"></select></label>
             <label><input id="scene-lock" type="checkbox"> 锁定场景</label>
@@ -67,6 +86,17 @@
   <main>
     <section class="stage-panel" aria-label="数字人舞台">
       <div id="stage" data-scene="default" data-weather="clear">
+        <div class="dayline" role="group" aria-label="当地天气与时间">
+          <div class="broadcast">
+            <div class="tv-screen">
+              <div class="conditions"><span class="weather-symbol" aria-hidden="true"></span><strong id="day-city">昆明</strong></div>
+              <span id="day-weather">查询中</span>
+              <time class="day-clock"></time>
+            </div>
+            <div class="tv-side" aria-hidden="true"><i></i><i></i><b></b></div>
+          </div>
+          <div class="paper-date"><span class="cal-month"></span><b class="cal-number"></b><span class="cal-week"></span></div>
+        </div>
         <div class="stage-room"></div>
         <div class="stage-aura" aria-hidden="true"></div>
         <canvas id="avatar" role="img" aria-label="角色和锚点预览"></canvas>
@@ -107,7 +137,7 @@
             <p class="hint">本页记录会在结束对话时清空，不会存入浏览器历史会话。</p>
             <ol id="user-current-messages" class="user-messages" aria-label="本次对话记录" tabindex="0"></ol>
           </details>
-          <button id="end-session" type="button" disabled><span aria-hidden="true">× </span>结束对话</button>
+          <button id="end-session" type="button" disabled><span aria-hidden='true'>× </span>结束对话</button>
           <div id="session-ended" hidden>
             <p id="end-status" role="status"></p>
             <button id="restart-session" class="primary" type="button">重新开始</button>
@@ -116,19 +146,19 @@
         <form id="conversation-form" class="composer" aria-label="发送消息">
           <div class="conversation-row">
             <input id="conversation-input" aria-label="给普绪喀发消息" placeholder="输入你想说的话…" maxlength="500" autocomplete="off" required>
-            <button id="send-text" class="primary" type="submit" disabled>发送</button>
+            <button id="send-text" class="primary" type="submit" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4M5 11l7-7 7 7"/></svg>发送</button>
           </div>
         </form>
         <div class="conversation-controls">
           <div class="checks" role="group" aria-label="音视频设备">
-            <label id="microphone-option" hidden><input id="microphone" type="checkbox"> 麦克风</label>
-            <label id="camera-option" hidden><input id="camera" type="checkbox"> 摄像头</label>
-            <label><input id="speech-output" type="checkbox" disabled> 播报</label>
+            <label id="microphone-option" hidden><input id="microphone" type="checkbox"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0014 0v-2M12 19v3"/></svg>麦克风<i aria-hidden="true"></i></label>
+            <label id="camera-option" hidden><input id="camera" type="checkbox"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4"/></svg>摄像头<i aria-hidden="true"></i></label>
+            <label><input id="speech-output" type="checkbox" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg>播报<i aria-hidden="true"></i></label>
           </div>
           <div class="control-bar" role="group" aria-label="对话操作">
-            <button id="interrupt" type="button" disabled><span aria-hidden="true">■ </span>打断</button>
-            <button id="reconnect" type="button" hidden>重连</button>
-            <button id="memory-toggle" type="button" aria-controls="memory-manager" aria-expanded="false" hidden>我的档案</button>
+            <button id="interrupt" type="button" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" stroke="none"/></svg>打断</button>
+            <button id="reconnect" type="button" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10a8 8 0 10-1 7M20 4v6h-6"/></svg>重连</button>
+            <button id="memory-toggle" type="button" aria-controls="memory-manager" aria-expanded="false" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0116 0"/></svg>我的档案</button>
           </div>
         </div>
         <p id="device-status" class="hint" role="status"></p>
@@ -254,5 +284,18 @@
       </div>
     </section>
   </main>
+<dialog id="sound-panel" aria-label="声音空间">
+<div class="row"><h2>声音空间</h2><button id="sound-close">收起</button></div>
+<small>19 秒试听 · 窗雨、琴声、茶杯、对白、湖水与拆信</small>
+<audio id="sound-demo" controls preload="none" src="./sound-room/sound-preview.wav"></audio>
+<small>第 6 秒起听对白，留意背景声的变化。样音独立播放。</small>
+<hr>
+<div class="row"><strong>实时混音</strong><button id="enable-sound">开启环境声</button></div>
+<div id="mix-presets"><button data-mix="auto">随景</button><button data-mix="rain">窗雨</button><button data-mix="lake">湖畔</button><button data-mix="quiet">静室</button></div>
+<div id="levels"></div>
+<div class="row"><label><input id="auto-duck" type="checkbox" checked> 对话时降低背景声</label><button id="mix-reset">重置</button></div>
+<small id="sound-state" role="status">开启后可调节各声部，收起面板继续聊天。</small>
+</dialog>
+
 </body>
 </html>

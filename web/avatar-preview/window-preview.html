@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>普绪喀</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/web/avatar-preview/theme/tokens.css">
+  <link rel="stylesheet" href="/web/avatar-preview/preview.css">
+  <script type="importmap">{"imports":{"./stage-actions.mjs":"./window-actions.mjs"}}</script><script type="module" src="/web/avatar-preview/preview.mjs"></script>
+  <link rel="stylesheet" href="./landscape.css">
+  <link rel="stylesheet" href="./glass.css">
+  <link rel="stylesheet" href="./weather-stage.css">
+  <link rel="stylesheet" href="./stage-actions.css">
+  <link rel="stylesheet" href="./listening.css">
+  <script type="module" src="./glass.mjs"></script>
+  <script type="module" src="./landscape.mjs"></script>
+  <link rel="stylesheet" href="./room-moments.css">
+  <link rel="stylesheet" href="./conversation-dock.css">
+<style>#stage .tea-desk{width:min(36vw,56vh);left:18%;bottom:1%;aspect-ratio:1.5;background:url(window-desk.png) center/contain no-repeat;filter:drop-shadow(1px 7px 5px #381d182e);z-index:3}
+#stage .tea-desk button{bottom:56%;height:32%;width:19%;border-radius:10px}
+#stage .tea-desk .memo{left:5%}#stage .tea-desk .tea{left:24%}#stage .tea-desk .vinyl{left:44%;width:31%;height:43%}#stage .tea-desk .seal{left:77%}
+#stage .tea-desk button:is(:hover,:focus-visible){background:#fff2;box-shadow:0 0 24px #ffe79d99,inset 0 0 14px #fff7}
+#stage .tea-desk button:is(:hover,:focus-visible)::before{content:attr(aria-label);position:absolute;bottom:108%;left:50%;translate:-50% 0;white-space:nowrap;line-height:1.5;color:white;background:#263f36e6;padding:5px 10px;border-radius:14px;font-size:13px}
+.tea.hot:after{content:"〰";position:absolute;bottom:100%;left:30%;font-size:30px;color:white;animation:mist 1.5s 3}
+@keyframes mist{to{translate:0 -40px;opacity:0}}
+.vinyl[aria-pressed=true]:after{content:"♫";font-size:23px;color:#fff5ce;position:absolute;top:27%;animation:mist 2s infinite}
+#packet{display:block;position:relative;width:280px;height:175px;border:0;border-radius:5px;background:#caaa79;perspective:650px;animation:floatin .55s both;box-shadow:0 18px 60px #19151055;margin:0 auto 38px}
+#packet:after,#packet:before{position:absolute;inset:0;content:"";background:linear-gradient(145deg,#e3c596,#fff0d2);clip-path:polygon(0 0,50% 52%,100% 0,100% 100%,0 100%)}
+#packet:before{background:#f6dfb6;clip-path:polygon(0 0,100% 0,50% 60%);transform-origin:top;z-index:3;transition:transform .5s}
+#packet b{position:absolute;z-index:4;left:50%;top:54%;translate:-50% -50%;font:italic 25px Georgia;padding:6px;width:44px;height:44px;border-radius:50%;background:#993e27;border:3px double #e78764;color:#ffdba6}
+#packet i{position:absolute;inset:8px;background:#fffbec;color:#364b39;font:22px Georgia;padding-top:20px;transition:translate .6s .4s}
+#packet.open:before{transform:rotateX(180deg);z-index:0}#packet.open b{opacity:0}#packet.open i{translate:0 -72%}
+@keyframes floatin{from{opacity:0;transform:translateY(80px) rotate(-7deg)}}
+#stage .tea-desk svg{display:none}
+#stage .tea-desk button{font-size:13px;color:white;overflow:visible;line-height:1}
+#stage .tea-desk button:before{pointer-events:none}
+#stage .tea-desk .memo:before{left:0;translate:0 0}
+#stage .tea-desk .seal:before{left:auto;right:0;translate:0 0}
+#stage .stage-status{pointer-events:none}
+.letter-wrap.sealed{background:none;box-shadow:none;overflow:visible;color:white;text-align:center;width:auto;padding:0}
+.letter-wrap.sealed>:not(.cover){display:none}
+.letter-wrap.sealed::backdrop{background:#15241db0;backdrop-filter:blur(9px)}
+.letter-wrap .cover{display:block}
+.letter-wrap.sealed #packet{padding:0;min-height:0;background:#caaa79;border:0;border-radius:5px}
+.letter-wrap #packet i{font-style:italic}
+.letter-wrap[open]:not(.sealed) article{transform-origin:top;animation:unfold .65s ease-out!important}
+@keyframes unfold{from{transform:perspective(800px) rotateX(-66deg);opacity:.2}}
+body[data-view=live].immersive main{display:flex;flex-direction:column;gap:0}
+body[data-view=live].immersive .stage-panel{flex:1;min-height:0}
+body[data-view=live].immersive .conversation-panel{flex:0 0 min(33dvh,248px);width:min(100%,900px);margin:6px auto 0}
+body[data-view=live].immersive .conversation-panel:has(.memo-sheet:not([hidden]),details[open],#memory-manager:not([hidden])){flex-basis:min(55dvh,410px)}
+body[data-view=live].immersive #stage{border-radius:20px}
+body[data-view=live].immersive .page-header,body[data-view=live].immersive main{max-width:none;width:98%}
+#immersive-toggle{white-space:nowrap;min-width:0;padding:5px 10px}
+@media(max-width:620px){.identity #character-name{display:none}#immersive-toggle{font-size:13px}.header-actions{gap:4px}}
+@media(prefers-reduced-motion:reduce){.letter-wrap #packet,.letter-wrap #packet:before,.letter-wrap #packet i,.letter-wrap[open]:not(.sealed) article{animation:none!important;transition:none}}
+
+/* Keep the two furniture groups on opposite sides of the animated canvas. */
+#stage .tea-desk{transform:none;left:1%;width:min(30cqw,55cqh);bottom:1%;z-index:2}
+#stage .tea-desk.other-side{left:auto;right:1%}
+#stage .object-controls,#stage .object-effect,#stage .dayline{z-index:2}
+#stage :is(#avatar,.avatar-posture){z-index:5;max-width:48%;left:50%}
+#stage:has(.tea-desk:not([hidden])) :is(#avatar,.avatar-posture){left:55%;max-width:45%;z-index:5}
+#stage:has(.tea-desk.other-side:not([hidden])) :is(#avatar,.avatar-posture){left:45%}
+#stage .dayline{left:1.4%;top:3%;transform-origin:left top;transform:scale(var(--fit-day,1))}
+#stage .scenery-badge{right:1%;max-width:20%;top:2%;font-size:clamp(10px,1.2cqw,13px)}
+#stage .object-note:not(:empty){top:2%;bottom:auto;z-index:6;max-width:45%;font-size:12px;padding:5px 9px}
+#stage :is(.stage-status,.mood-entry){z-index:6;bottom:4px;max-width:21%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(10px,1.2cqw,13px);padding:4px 6px;min-height:24px}
+#stage .stage-status{left:1%}
+#stage .mood-entry{right:1%}
+#stage .tea-desk button{min-height:0}
+#stage .tea-desk .seal{z-index:1}
+#stage .tea-desk button:is(:hover,:focus-visible):before{font-size:clamp(10px,1.2cqw,13px);padding:4px 7px}
+#stage .scenery-loading:not([hidden]){z-index:8}
+@container (max-width:600px){
+ #stage .tea-desk{bottom:30px}
+ #stage .tea-desk button{min-height:25px}
+ #stage .tea-desk .tea{width:20%}
+ #stage .dayline{gap:5px}
+ #stage .scenery-badge{padding:4px 6px}
+}
+</style></head>
+<body data-mode="preview" data-teacher="off" data-motion="system">
+  <header class="page-header">
+    <div class="identity">
+      <h1><span class="wordmark">Psyche</span> <span id="character-name">普绪喀</span></h1>
+      <p id="connection-status" class="connection-status" role="status">离线预览</p>
+    </div>
+    <div class="header-actions"><button type="button" id="immersive-toggle" aria-pressed="false">沉浸</button>
+      <a id="user-page-link" href="?live=1&amp;ui=user" hidden>用户对话</a>
+      <details class="settings">
+        <summary>设置</summary>
+        <div class="settings-content">
+          <div class="settings-grid">
+            <label>显示城市
+              <input type="text" id="day-city-input" maxlength="12" placeholder="昆明" value="昆明" autocomplete="off">
+            </label>
+            <label for="weather-preset">天气来源
+              <select id="weather-preset">
+                <option value="auto">跟随当地天气</option><option value="clear">晴</option><option value="cloudy">阴</option><option value="rain">雨</option>
+              </select>
+            </label>
+            <label for="motion-preset">动效
+              <select id="motion-preset">
+                <option value="system">跟随系统</option><option value="reduce">减弱</option><option value="off">关闭</option>
+              </select>
+            </label>
+          </div>
+          <label class="gaze-pref"><input type="checkbox" id="follow-gaze" checked> 视线跟随</label>
+          <label class="gaze-pref"><input type="checkbox" id="listen-move" checked> 自然姿态与倾听动作</label>
+          <label class="gaze-pref"><input type="checkbox" id="scene-suggest" checked> 根据对话提示环境</label>
+          <p class="hint" id="weather-info"></p>
+          <small class="weather-source">按城市查询 · <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></small>
+          <div id="live-settings" class="checks" hidden>
+            <label id="voice-option" hidden>音色 <select id="voice-select"></select></label>
+            <label><input id="scene-lock" type="checkbox"> 锁定场景</label>
+          </div>
+          <fieldset class="ambient-controls">
+            <legend>背景声音</legend>
+            <label><input id="ambient" type="checkbox" disabled> 环境声</label>
+            <div class="settings-grid ambient-options">
+              <label for="ambient-preset">声音
+                <select id="ambient-preset" disabled><option value="auto">跟随场景和天气</option></select>
+              </label>
+              <label for="ambient-volume">音量
+                <input id="ambient-volume" type="range" min="0" max="100" value="60" disabled>
+              </label>
+            </div>
+            <p id="ambient-status" class="hint" role="status" hidden></p>
+          </fieldset>
+          <details class="session-details">
+            <summary>角色设定</summary>
+            <p id="character-description" class="hint"></p>
+            <dl class="metric-grid">
+              <dt>外观</dt><dd id="character-appearance"></dd>
+              <dt>声音</dt><dd id="character-voice"></dd>
+              <dt>回应方式</dt><dd id="character-strategy"></dd>
+            </dl>
+          </details>
+        </div>
+      </details>
+      <button id="teacher-toggle" type="button" aria-controls="developer-inspector" aria-expanded="false" hidden>开发参数</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="stage-panel" aria-label="数字人舞台">
+      <div id="stage" data-scene="default" data-weather="clear">
+        <div class="dayline" role="group" aria-label="当地天气与时间">
+          <div class="broadcast">
+            <div class="tv-screen">
+              <div class="conditions"><span class="weather-symbol" aria-hidden="true"></span><strong id="day-city">昆明</strong></div>
+              <span id="day-weather">查询中</span>
+              <time class="day-clock"></time>
+            </div>
+            <div class="tv-side" aria-hidden="true"><i></i><i></i><b></b></div>
+          </div>
+          <div class="paper-date"><span class="cal-month"></span><b class="cal-number"></b><span class="cal-week"></span></div>
+        </div>
+        <div class="stage-room"></div>
+        <div class="stage-aura" aria-hidden="true"></div>
+        <canvas id="avatar" role="img" aria-label="角色和锚点预览"></canvas>
+        <p id="stage-status" class="stage-status" role="status"></p>
+      </div>
+      <p id="notice" role="status" hidden></p>
+    </section>
+
+    <section class="conversation-panel" aria-label="对话">
+      <div class="conversation-messages">
+        <div id="transcript-row" class="message message-user" hidden>
+          <span class="speaker">你</span>
+          <div>
+            <div id="transcript" role="region" aria-label="你的输入字幕" tabindex="0"></div>
+            <p id="transcript-status" class="hint" role="status" hidden>正在转写…</p>
+          </div>
+        </div>
+        <div class="message">
+          <span class="speaker">普绪喀</span>
+          <div>
+            <p id="caption" aria-live="polite">正在准备对话…</p>
+            <p id="reply-progress" class="hint" role="status" hidden></p>
+            <details id="reply-explanation" class="session-details" hidden>
+              <summary>为什么这样说</summary>
+              <p class="hint">这一轮暂时没有可展示的回复依据。你可以纠正普绪喀，或换一个话题。</p>
+            </details>
+          </div>
+        </div>
+      </div>
+      <div id="live-controls" hidden>
+        <details id="conversation-history" class="session-details conversation-history" hidden>
+          <summary>完整回复</summary>
+          <ol id="conversation-replies" tabindex="0" aria-label="本次对话的完整回复"></ol>
+        </details>
+        <div id="user-tools" hidden>
+          <details class="session-details">
+            <summary>本次对话记录</summary>
+            <p class="hint">本页记录会在结束对话时清空，不会存入浏览器历史会话。</p>
+            <ol id="user-current-messages" class="user-messages" aria-label="本次对话记录" tabindex="0"></ol>
+          </details>
+          <button id="end-session" type="button" disabled>结束对话</button>
+          <div id="session-ended" hidden>
+            <p id="end-status" role="status"></p>
+            <button id="restart-session" class="primary" type="button">重新开始</button>
+          </div>
+        </div>
+        <form id="conversation-form" class="composer" aria-label="发送消息">
+          <div class="conversation-row">
+            <input id="conversation-input" aria-label="给普绪喀发消息" placeholder="输入你想说的话…" maxlength="500" autocomplete="off" required>
+            <button id="send-text" class="primary" type="submit" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4M5 11l7-7 7 7"/></svg>发送</button>
+          </div>
+        </form>
+        <div class="conversation-controls">
+          <div class="checks" role="group" aria-label="音视频设备">
+            <label id="microphone-option" hidden><input id="microphone" type="checkbox"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0014 0v-2M12 19v3"/></svg>麦克风<i aria-hidden="true"></i></label>
+            <label id="camera-option" hidden><input id="camera" type="checkbox"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4"/></svg>摄像头<i aria-hidden="true"></i></label>
+            <label><input id="speech-output" type="checkbox" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg>播报<i aria-hidden="true"></i></label>
+          </div>
+          <div class="control-bar" role="group" aria-label="对话操作">
+            <button id="interrupt" type="button" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" stroke="none"/></svg>打断</button>
+            <button id="reconnect" type="button" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10a8 8 0 10-1 7M20 4v6h-6"/></svg>重连</button>
+            <button id="memory-toggle" type="button" aria-controls="memory-manager" aria-expanded="false" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0116 0"/></svg>我的档案</button>
+          </div>
+        </div>
+        <p id="device-status" class="hint" role="status"></p>
+        <section id="memory-manager" aria-labelledby="memory-title" hidden>
+          <h2 id="memory-title">我的档案</h2>
+          <p class="hint">这里显示你已确认保存的沟通偏好和待跟进事项。你可以修改或撤回。</p>
+          <p id="memory-status" class="hint" role="status"></p>
+          <ul id="memories"></ul>
+          <form id="draft" hidden>
+            <label for="draft-text">待确认的记忆</label>
+            <input id="draft-text" maxlength="300" required>
+            <button type="submit">确认保存</button>
+            <button id="discard" type="button">丢弃</button>
+          </form>
+        </section>
+      </div>
+    </section>
+
+    <aside id="developer-inspector" class="inspector" aria-labelledby="inspector-title" hidden>
+      <div class="inspector-header">
+        <h2 id="inspector-title">开发参数</h2>
+        <button id="inspector-close" type="button">收起</button>
+      </div>
+      <div class="inspector-tabs" role="group" aria-label="参数类别">
+        <button type="button" data-inspector-tab="vision" aria-controls="inspect-vision" aria-pressed="true">视觉</button>
+        <button type="button" data-inspector-tab="dialogue" aria-controls="inspect-dialogue" aria-pressed="false">对话</button>
+        <button type="button" data-inspector-tab="transport" aria-controls="inspect-transport" aria-pressed="false">链路</button>
+        <button type="button" data-inspector-tab="voice" aria-controls="inspect-voice" aria-pressed="false">语音</button>
+      </div>
+      <div class="inspector-content">
+        <div id="inspect-vision" data-inspector-panel="vision">
+          <section id="vision-panel" aria-label="视觉指标" hidden>
+            <p id="vision-summary" class="hint" role="status">摄像头未开启</p>
+            <dl id="vision-metrics" class="metric-grid" aria-label="视觉指标"></dl>
+            <details class="session-details">
+              <summary>摄像头画面</summary>
+              <div id="camera-frame" data-camera="off" aria-busy="false">
+                <video id="observation-video" muted playsinline aria-hidden="true"></video>
+                <p id="camera-placeholder" aria-hidden="true">摄像头未开启</p>
+              </div>
+            </details>
+            <details class="session-details">
+              <summary>模型与动作细节</summary>
+              <dl id="vision-observations" class="metric-grid" aria-label="观察指标"></dl>
+              <dl id="vision-cv" class="metric-grid" aria-label="识别调试数据"></dl>
+              <ol id="vision-events" aria-label="视觉事件记录"></ol>
+            </details>
+            <details id="affect-trend" class="session-details">
+              <summary>最近 12 秒效价趋势</summary>
+              <p id="affect-trend-empty" class="hint">等待新的视觉状态样本</p>
+              <svg id="affect-chart" viewBox="0 0 240 56" role="img" aria-label="最近 12 秒效价趋势" hidden>
+                <path class="trend-midline" d="M0 28H240"></path>
+                <path id="affect-line" class="trend-line" d=""></path>
+              </svg>
+              <p id="affect-trend-caption" class="hint"></p>
+            </details>
+            <details id="affect-full-details" class="session-details">
+              <summary>整段效价趋势</summary>
+              <p id="affect-full-empty" class="hint">等待新的视觉状态样本</p>
+              <svg id="affect-full-chart" viewBox="0 0 240 56" role="img" aria-label="整段效价趋势" hidden>
+                <path class="trend-midline" d="M0 28H240"></path>
+                <path id="affect-full-line" class="trend-line" d=""></path>
+              </svg>
+              <p id="affect-full-caption" class="hint"></p>
+            </details>
+          </section>
+          <p class="hint vision-unavailable">本次会话的视觉模块不可用。</p>
+        </div>
+        <div id="inspect-dialogue" data-inspector-panel="dialogue" hidden>
+          <h3>逐轮证据</h3>
+          <p id="turn-evidence-empty" class="hint">等待第一轮对话</p>
+          <ol id="turn-evidence" aria-label="按对话顺序排列的决策证据"></ol>
+        </div>
+        <div id="inspect-transport" data-inspector-panel="transport" hidden>
+          <dl class="metric-grid">
+            <dt>连接</dt><dd id="transport-status">等待连接</dd>
+            <dt>事件协议</dt><dd id="transport-version">—</dd>
+            <dt>视觉契约</dt><dd id="transport-vision">—</dd>
+          </dl>
+          <output id="assets-status" class="hint">正在读取素材清单…</output>
+          <output id="reflex-output"></output>
+          <h3>事件时间轴</h3>
+          <p id="live-trace-empty" class="hint">还没有调试记录</p>
+          <ol id="live-trace" aria-label="会话调试记录，按记录时间排列" tabindex="0" hidden></ol>
+        </div>
+        <div id="inspect-voice" data-inspector-panel="voice" hidden>
+          <dl class="metric-grid">
+            <dt>语音识别</dt><dd id="voice-asr">—</dd>
+            <dt>语音合成</dt><dd id="voice-tts">—</dd>
+            <dt>播放方式</dt><dd id="voice-playback">仅字幕</dd>
+          </dl>
+          <h3>停声与闭口</h3>
+          <output id="timing-output"></output>
+          <p class="hint timing-empty">等待一次播报打断</p>
+        </div>
+      </div>
+    </aside>
+
+    <section id="offline-controls" class="offline-controls" aria-label="离线预览设置">
+      <label for="scenario">预览模式</label>
+      <select id="scenario" disabled><option value="">手动预览</option></select>
+      <div id="manual-controls" class="select-grid">
+        <label>对话状态<select id="state" disabled></select></label>
+        <label>表情<select id="expression" disabled></select></label>
+        <label>眼睑<select id="eyelid" disabled></select></label>
+        <label>嘴型<select id="mouth" disabled></select></label>
+        <label>场景<select id="scene" disabled></select></label>
+      </div>
+      <div class="checks">
+        <label><input id="anchors" type="checkbox" checked> 显示锚点</label>
+        <label><input id="reference" type="checkbox"> 显示表情参考图</label>
+      </div>
+      <dl id="anchor-coordinates" aria-label="锚点坐标"></dl>
+      <a id="expression-sheet" hidden target="_blank" rel="noopener">查看表情对照板</a>
+      <div id="replay-controls" hidden>
+        <div class="buttons">
+          <button id="play" type="button">自动回放</button>
+          <button id="step" type="button">下一帧</button>
+          <button id="reset" type="button">重置</button>
+        </div>
+        <p id="progress" class="hint" role="status"></p>
+        <ol id="trace" aria-label="协议事件"></ol>
+      </div>
+    </section>
+  </main>
+<script type="module">const $=s=>document.querySelector(s),toggle=$('#immersive-toggle');
+function mode(on){
+ document.body.classList.toggle('immersive',on);
+ toggle.textContent=on?'退出沉浸':'沉浸';
+ toggle.setAttribute('aria-pressed',String(on));
+}
+mode(true);
+toggle.onclick=async()=>{
+ const on=!document.body.classList.contains('immersive');
+ mode(on);
+ try{if(on)await document.documentElement.requestFullscreen();else if(document.fullscreenElement)await document.exitFullscreen()}catch{}
+};
+document.addEventListener('fullscreenchange',()=>mode(!!document.fullscreenElement));
+function enhance(){
+ const desk=$('.tea-desk');
+ if(desk&&!desk.querySelector('.seal')){
+ const seal=document.createElement('button');
+ seal.type='button';seal.className='seal';seal.setAttribute('aria-label','结束并收信');
+ seal.onclick=()=>{const end=$('#end-session');if(end&&!end.disabled)end.click();else seal.setAttribute('aria-label','等待会话连接')};
+ desk.append(seal);
+ }
+ const dialog=$('.letter-wrap[open]:not([data-wrapped])');
+ if(!dialog)return;
+ dialog.dataset.wrapped='1';dialog.classList.add('sealed');
+ const wrap=document.createElement('div');wrap.className='cover';
+ wrap.innerHTML='<button type="button" id="packet" aria-label="拆开回信"><i>Psyche</i><b>P</b></button><span>有一封给你的信，轻触拆开</span>';
+ dialog.append(wrap);
+ const btn=wrap.querySelector('button');btn.focus();
+ btn.onclick=()=>{btn.disabled=true;btn.classList.add('open');setTimeout(()=>{
+ if(!dialog.open)return;wrap.remove();dialog.classList.remove('sealed');dialog.querySelector('button').focus({preventScroll:true});
+ },matchMedia('(prefers-reduced-motion:reduce)').matches?0:1100)};
+}
+new MutationObserver(enhance).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});
+enhance();
+const stageNode=$('#stage');
+let clockNode;
+const fitClock=()=>{
+ if(!clockNode||!clockNode.offsetWidth)return;
+ const room=stageNode.querySelector('.tea-desk.other-side:not([hidden])');
+ const scale=Math.min(1,stageNode.clientWidth*(room?.20:.235)/clockNode.offsetWidth,
+ stageNode.clientHeight*.48/clockNode.offsetHeight);
+ clockNode.style.setProperty('--fit-day',String(scale));
+};
+const clockSize=new ResizeObserver(fitClock);
+clockSize.observe(stageNode);
+function watchClock(){
+ const next=stageNode.querySelector('.dayline');
+ if(next!==clockNode){
+  if(clockNode)clockSize.unobserve(clockNode);
+  clockNode=next;
+  if(next)clockSize.observe(next);
+ }
+ fitClock();
+}
+new MutationObserver(watchClock).observe(stageNode,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
+watchClock();
+</script></body>
+</html>

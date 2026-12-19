@@ -69,7 +69,7 @@ export function createUserClient({ onEnd }) {
     ended = true;
     endButton.hidden = true;
     document.body.dataset.session = "ended";
-    onEnd();
+    const letterReady = Promise.resolve(onEnd(seenInputs.size)).then(() => true, () => false);
     currentMessages.replaceChildren();
     currentMessages.parentElement.hidden = true;
     endedPanel.hidden = false;
@@ -80,13 +80,14 @@ export function createUserClient({ onEnd }) {
     } catch {
       endStatus.textContent = "本页对话已结束，未能确认服务端关闭状态。";
     } finally {
+      if (!(await letterReady)) endStatus.textContent += " 回信未能显示。";
       restartButton.disabled = false;
-      restartButton.focus();
+      if (!document.querySelector(".letter-wrap[open]")) restartButton.focus();
     }
   }
 
   endButton.addEventListener("click", end);
-  restartButton.addEventListener("click", () => location.assign("/user"));
+  restartButton.addEventListener("click", () => location.assign(location.href));
   tools.hidden = false;
 
   return {

@@ -1,12 +1,18 @@
+import {bindMoments, showLetter, composeLetter} from "./room-moments.mjs";
+import {bindStageActions} from "./stage-actions.mjs";
+import {bindKitten} from "./kitten.mjs";
+import {bindPosture} from "./posture.mjs";
+import {bindWeather} from "./weather-stage.mjs";
 import { applyFrame, createReplay } from "./replay.mjs";
 import { mountScene } from "./scene.mjs";
+import { bindListening } from "./listening.mjs";
 import { createConnection } from "./connection.mjs";
 import { bindDevices } from "./devices.mjs";
 import { createLivePanel } from "./live-panel.mjs";
 import { createUserClient } from "./user-ui.mjs";
 import { createVisionPanel } from "./vision-panel.mjs";
 import { mount as mountSession } from "./live-session.mjs";
-import { createMouthRenderer } from "./mouth-renderer.mjs";
+import { createMouthRenderer } from "./natural-mouth.mjs";
 import { audienceCaption, audienceStatus, composeAvatarPose, createReflex } from "./reflex.mjs";
 import { bindAcceptance } from "./acceptance.mjs";
 import { bindInspector } from "./inspector.mjs";
@@ -58,6 +64,7 @@ const stageStatus = document.querySelector("#stage-status");
 const assetsStatus = document.querySelector("#assets-status");
 const motionPreset = document.querySelector("#motion-preset");
 const weatherPreset = document.querySelector("#weather-preset");
+const cityInput = document.querySelector("#day-city-input");
 const teacherToggle = document.querySelector("#teacher-toggle");
 const characterDescription = document.querySelector("#character-description");
 const characterAppearance = document.querySelector("#character-appearance");
@@ -70,6 +77,14 @@ const images = new Map();
 let manifest;
 let cases;
 let sceneView;
+import {bindSound} from "./sound-room.mjs";
+import {bindRoomLayout} from "./room-layout.mjs";
+let stageActions, moments, mixer;
+let posture;
+let removeKitten;
+let attentionState="";
+let typingAt=-5000;
+let listeningUI;
 let view = createReplay();
 let cursor = 0;
 let mismatches = 0;
@@ -123,7 +138,6 @@ function setMotion(value) {
 function setWeather(value) {
   const selected = Object.hasOwn(WEATHER_NAMES, value) ? value : "clear";
   stage.dataset.weather = selected;
-  if (weatherPreset.value !== selected) weatherPreset.value = selected;
   sceneView?.setWeather(selected);
   livePanel?.timeline.config("scene.weather", "天气 · " + WEATHER_NAMES[selected]);
 }
@@ -157,7 +171,8 @@ function applyReflex(mark, sourceNow, receivedAt) {
   if (mark.actions.includes("nod") && typeof canvas.animate === "function") {
     const angle = motionLevel === "reduce" ? 0.45 : 1.4;
     nodAnimation?.cancel();
-    nodAnimation = canvas.animate([
+    if (posture && motionLevel === "full") posture.nod();
+    else nodAnimation = canvas.animate([
       { rotate: "0deg" }, { rotate: angle + "deg" }, { rotate: "0deg" },
     ], { duration: 320, easing: "ease-out" });
   }
@@ -174,7 +189,10 @@ function applyReflex(mark, sourceNow, receivedAt) {
 }
 
 function avatarPose(view) {
-  return composeAvatarPose(view, motionLevel === "off" ? null : reflex?.pose());
+  const pose = composeAvatarPose(view, motionLevel === "off" ? null : reflex?.pose());
+  const tracked=stageActions?.pose(pose) ?? pose;
+  const eyes=posture?.eyes();
+  return eyes ? {...tracked,...eyes} : tracked;
 }
 
 function startFrameMeter() {
@@ -359,15 +377,17 @@ function drawAvatar(pose) {
   const unit = canvas.width / 480;
   const opening = pose.mouthLevel ?? 0;
   const gazeX = Math.round((pose.gazeX ?? 0) * 3 * unit);
-  const gazeY = Math.round((pose.gazeY ?? 0) * 1.5 * unit);
+  const gazeY = pose.state==="closing" ? Math.round((pose.gazeY ?? 0)*6*unit)/4
+    : Math.round((pose.gazeY ?? 0) * 1.5 * unit);
   const faceDrawing = [pose.expression, eyeExpression, pose.eyelid, gazeX, gazeY,
     anchors.checked, reference.checked, images.size].join("/");
-  const drawing = [faceDrawing, pose.mouth, animated ? opening : ""].join("/");
+  const drawing = [faceDrawing, pose.mouth, animated ? [opening,pose.mouthTone,pose.jawLevel] : ""].join("/");
   stage.dataset.mouth = pose.mouth;
   stage.dataset.mouthOpening = String(opening);
   stage.dataset.eyeExpression = eyeExpression;
   stage.dataset.eyelid = pose.eyelid;
   if (drawing === lastDrawing) return;
+  stage.dataset.gaze = gazeX + "," + gazeY;
   lastDrawing = drawing;
 
   if (!images.has(layers.head) && !anchors.checked && !reference.checked) {
@@ -405,7 +425,8 @@ function drawAvatar(pose) {
     }
     lastFaceDrawing = animated ? faceDrawing : undefined;
   }
-  if (animated) mouthRenderer.draw(opening, mouthImage("closed"), mouthImage("wide"), mouthImage(pose.mouth));
+  if (animated) mouthRenderer.draw(opening, mouthImage("closed"), mouthImage("wide"), mouthImage(pose.mouth), pose.mouthTone, pose.jawLevel);
+  posture?.refresh();
 
   if (!anchors.checked) return;
   for (const { x, y } of Object.values(manifest.anchors)) {
@@ -430,6 +451,15 @@ function render() {
   coordinates.hidden = !anchors.checked;
   const previousMouth = stage.dataset.mouth;
   stage.dataset.turn = pose.turn ?? "";
+  if (stageActions && attentionState!==pose.state) {
+    const was=attentionState;
+    attentionState=pose.state;
+    if (posture && document.querySelector("#listen-move").checked &&
+        ["waiting","preparing"].includes(pose.state) && !["waiting","preparing"].includes(was)) {
+      stageActions.attend(Math.random()<.5?-.42:.42,.28,520);
+    } else if (!["waiting","preparing"].includes(pose.state)) stageActions.attend(0,0,0);
+  }
+  listeningUI?.update(pose.state, motionLevel);
   for (const key of Object.keys(controls)) stage.dataset[key] = pose[key];
   const sceneDuration = liveMode || example ? displayed.transitionMs : 240;
   stage.style.transitionDuration = `${sceneDuration}ms`;
@@ -540,15 +570,47 @@ function setupLivePanel() {
   if (userMode) {
     document.body.dataset.interface = "user";
     document.title = "和普绪喀聊聊";
+    const draft = document.querySelector("#conversation-input");
+    const starters = document.createElement("div");
+    starters.className = "chat-starters";
+    starters.setAttribute("role", "group");
+    starters.setAttribute("aria-label", "选一句开场白，可编辑后发送");
+    for (const [label, text] of [
+      ["聊件小事", "今天有件小事，我一直想跟人说说。"],
+      ["问我个有趣的问题", "能问我一个轻松又有点意想不到的问题吗？"],
+      ["先听我说", "我想先说一会儿，等我说完再给建议，好吗？"],
+    ]) {
+      const choice = document.createElement("button");
+      choice.type = "button";
+      choice.textContent = label;
+      choice.onclick = () => {
+        if (!draft.value) draft.value = text;
+        draft.dispatchEvent(new Event("input", { bubbles: true }));
+        draft.focus();
+      };
+      starters.append(choice);
+    }
+    document.querySelector(".conversation-messages").append(starters);
+    draft.addEventListener("input", () => { starters.hidden = Boolean(draft.value); });
+    const firstTurn = () => starters.remove();
+    draft.form.addEventListener("submit", firstTurn, { once: true });
+    document.querySelector("#end-session").addEventListener("click", firstTurn, { once: true });
     userClient = createUserClient({
-      onEnd() {
+      onEnd(turns) {
         dispose();
+        const lines = moments?.finish(turns) ?? composeLetter({ turns, note: "" });
+
         liveView = {
           ...createReplay(), scene: liveView.scene, state: "closing",
           caption: "对话已结束。", mouth: "closed", mouthLevel: 0,
         };
+        // Disconnect devices immediately. Only the local letter waits for the glance.
+        const animate=posture?.farewell();
+        const reveal=()=>showLetter(lines, turns);
+        const ready = animate ? new Promise(resolve => setTimeout(resolve,1930)) : Promise.resolve();
         livePanel.connection("ended", "对话已结束");
         render();
+        return ready.then(reveal);
       },
     });
   }
@@ -576,7 +638,7 @@ export function mount(bootstrap, send, adapters = {}) {
   liveSession?.dispose();
   pause();
   liveMode = true;
-  let now = adapters.now ?? (() => 0);
+  let now = adapters.now ?? (() => performance.now());
   clearTimeout(reflexTimer);
   nodAnimation?.cancel();
   reflex = createReflex({
@@ -601,6 +663,7 @@ export function mount(bootstrap, send, adapters = {}) {
       : null),
     onView(next, change) {
       liveView = next;
+      if (change !== "mouth") moments?.playback(Boolean(next.playback));
       if (change === "mouth") {
         drawAvatar(avatarPose(next));
         return;
@@ -615,6 +678,9 @@ export function mount(bootstrap, send, adapters = {}) {
       if (!userMode) livePanel.timeline.event("收", event, result);
       if (result === "handle" && event.type === "reply.text") livePanel.reply(event.text);
       userClient?.observe(event, result);
+      if (result === "handle" && event.type === "transcript" && event.text) document.querySelector(".chat-starters")?.remove();
+      if (result === "handle" && event.type === "transcript") posture?.heard(event.is_final);
+      if (result === "handle" && event.type === "transcript" && event.is_final) listeningUI?.input(event.text);
       adapters.onEvent?.(event, result);
     },
     onTiming: reportTiming,
@@ -644,6 +710,7 @@ export function mount(bootstrap, send, adapters = {}) {
       onDebug(snapshot) {
         if (!isCurrent()) return;
         const receivedAt = performance.now();
+        stageActions?.face(snapshot);
         const mark = reflex.debug(snapshot, receivedAt);
         applyReflex(mark, now(), receivedAt);
         if (mark?.actions.includes("mouth_pause")) {
@@ -682,9 +749,11 @@ export function mount(bootstrap, send, adapters = {}) {
     startVision,
     nowMs: () => now(),
     onCameraState(state, message) {
+      stageActions?.camera(state === "on" || state === "starting");
       livePanel.timeline.camera(state, message || (state === "on" ? "摄像头已开启"
         : state === "starting" ? "正在打开摄像头" : "摄像头已关闭"));
       if (state === "off" || state === "error") {
+        stageActions?.face(null);
         reflex.reset();
         clearTimeout(reflexTimer);
         nodAnimation?.cancel();
@@ -705,13 +774,16 @@ export function applyEvent(event) {
 }
 
 export function dispose() {
+  removeKitten?.();
+  removeKitten = undefined;
+  mixer?.finish();
+  posture?.stop();
+  listeningUI?.reset();
+  stageActions?.clear();
   devices?.dispose();
   devices = undefined;
   connection?.dispose();
   connection = undefined;
-  // 关闭设备会同步触发 onCameraState("off")，它仍需重置表情控制器。
-  devices?.dispose();
-  devices = undefined;
   clearTimeout(blinkTimer);
   clearTimeout(reflexTimer);
   nodAnimation?.cancel();
@@ -782,9 +854,9 @@ async function initialize() {
   if (typeof motionQuery.addEventListener === "function") motionQuery.addEventListener("change", syncSystemMotion);
   else motionQuery.addListener?.(syncSystemMotion);
   try { setMotion(localStorage.getItem("psyche-avatar-motion") || "system"); } catch { setMotion("system"); }
-  setWeather("clear");
+
   motionPreset.addEventListener("change", () => setMotion(motionPreset.value));
-  weatherPreset.addEventListener("change", () => setWeather(weatherPreset.value));
+
   cases = new Map(examples.map((example) => [example.id, example]));
   if (scenes) sceneView = mountScene({
     room: stage.querySelector(".stage-room"),
@@ -799,6 +871,7 @@ async function initialize() {
       livePanel?.timeline.config("scene.ambient", message);
     },
   });
+  bindWeather(stage, cityInput, weatherPreset, setWeather);
   if (manifest.expression_sheet) {
     sheet.href = new URL(manifest.expression_sheet, manifestUrl).href;
     sheet.hidden = false;
@@ -846,6 +919,54 @@ async function initialize() {
     stepFrame();
   });
   render();
+  await loadAssets();
+  if (liveMode) {
+    // Standalone studies mount their own controls. Only the project page loads this mixer.
+    if (document.querySelector("#sound-entry[hidden]") && document.querySelector("#sound-panel")) {
+      bindRoomLayout(userMode);
+      mixer = bindSound(stage,(enabled,message)=>{
+        ambientEnabled=enabled;
+        livePanel?.timeline.config("scene.ambient",message);
+      });
+    }
+    stageActions = bindStageActions(stage, () => {
+      if (liveView && !anchors.checked && !reference.checked) drawAvatar(avatarPose(liveView));
+    }, () => motionLevel);
+    if (document.querySelector("#sound-panel")) removeKitten = bindKitten(stage, () => motionLevel);
+    moments = bindMoments(stage, stageActions, () => motionLevel, () => {
+      if (!reflex || reflex.hasRecentBlink()) return;
+      reflex.blink();
+      render();
+      scheduleReflexExpiry();
+    }, mixer);
+    posture = bindPosture(canvas, stage, () => {
+      if(liveView && !anchors.checked && !reference.checked)drawAvatar(avatarPose(liveView));
+    });
+    if (posture) {
+      const natural=document.querySelector("#listen-move");
+      function portraitControl(){
+        const active=natural.checked && motionLevel==="full";
+        canvas.tabIndex=active?0:-1;
+        canvas.setAttribute("role",active?"button":"img");
+        canvas.setAttribute("aria-label",active?"和普绪喀打招呼":"数字人普绪喀");
+      }
+      portraitControl();
+      natural.addEventListener("change",portraitControl);
+      motionPreset.addEventListener("change",portraitControl);
+      document.querySelector("#conversation-input").addEventListener("input",event=>{
+        const t=performance.now();
+        if (!event.target.value||!natural.checked||t-typingAt<6500||liveView.state!=="ready") return;
+        typingAt=t;
+        stageActions.attend(-.12,.63,620);
+      });
+      canvas.addEventListener("keydown",event=>{
+        if(natural.checked && ["Enter"," "].includes(event.key))stageActions.center();
+      });
+    }
+    listeningUI = bindListening(stage, key =>
+      stage.dispatchEvent(new CustomEvent("choose-photo", { detail: key })));
+  }
+  render();
   if (liveMode) {
     let memoryView;
     const startCapture = async (options) => {
@@ -873,16 +994,16 @@ async function initialize() {
       },
       onStatus: (state, message) => livePanel.connection(state, message),
       onSend(event) {
+        if (event.type === "input.text") listeningUI?.input(event.text);
         if (!userMode) livePanel.timeline.event("发", event);
       },
       onUnconfirmed: (texts) => livePanel.recoverDraft(texts),
     });
+    if(userMode)posture?.greet();
     if (pageParams.get("acceptance") === "1") checks?.open();
     connection.open();
     window.addEventListener("pagehide", dispose, { once: true });
   }
-  await loadAssets();
-  render();
 }
 
 try {

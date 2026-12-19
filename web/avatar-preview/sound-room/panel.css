@@ -1,0 +1,20 @@
+
+#sound-panel{padding:23px;color:#25433a;width:min(400px,94vw);max-height:90dvh;overflow:auto;border:1px solid #fff9;border-radius:24px;background:linear-gradient(145deg,#fffaf0f7,#e9efe5f5);box-shadow:0 24px 90px #162c2444;backdrop-filter:blur(24px);font:15px system-ui}
+#sound-panel::backdrop{background:#0e211e55;backdrop-filter:blur(4px)}
+#sound-panel h2{font:24px Georgia,"KaiTi";margin:0 0 8px}
+#sound-panel small{color:#586e62;font-size:13px;display:block;line-height:1.7}
+#sound-panel audio{width:100%;height:42px;margin:12px 0 4px}
+#sound-panel button,#sound-entry{border:1px solid #37544925;background:#ffffff99;color:#264b40;border-radius:18px;padding:6px 11px;min-height:34px;font:14px system-ui;cursor:pointer}
+#sound-panel button[aria-pressed=true],#sound-entry.on,#sound-panel #enable-sound{color:white;background:#2b574a}
+#mix-presets{display:flex;gap:4px;margin:14px 0;flex-wrap:wrap}
+#sound-panel .level{display:grid;grid-template-columns:5em 1fr 3em;align-items:center;gap:8px;margin:12px 0}
+#sound-panel input{accent-color:#345e50;min-width:0;width:100%;margin:0}
+#sound-panel output{text-align:right;font-size:13px}
+#sound-panel .row{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#sound-panel hr{border:none;border-top:1px solid #2f483928;margin:16px 0}
+#sound-panel #sound-state{margin-top:10px}
+#sound-panel [type=checkbox]{width:auto}
+@media(max-width:580px){#sound-entry{padding:4px 7px;font-size:12px}.identity .wordmark{font-size:21px}#immersive-toggle{padding:4px 6px}}
+
+#sound-entry[hidden],#immersive-toggle[hidden],.ambient-controls[hidden]{display:none!important}
+@media(max-width:720px){body[data-view=live] .header-actions{flex-wrap:wrap;gap:4px}body[data-view=live] .page-header{flex-wrap:wrap}}
