@@ -34,6 +34,21 @@ A Project Designed for Computer Version Course Coverd by Grade 2026 Group No.1 Y
 
 ## 启动普绪喀
 
+### 本地开发包（推荐，Windows / macOS）
+
+先按 [实验室语音与本地部署最终指南](docs/lab-tts-final-guide.md) 配置实验室语音（IndexTTS-2.5 三音色、逐句情绪、叠字稳定解码与笑声参考音）；安装与自检脚本在 [`devpack/`](devpack/README.md)：
+
+```powershell
+# Windows PowerShell
+powershell -ExecutionPolicy Bypass -File .\devpack\setup.ps1
+```
+
+```bash
+# macOS / Linux
+chmod +x devpack/setup.sh
+./devpack/setup.sh
+```
+
 ### 一键启动（Windows / macOS / Linux）
 
 先安装依赖：
@@ -50,7 +65,7 @@ python -m pip install -r requirements-live.txt
 - 任意系统：`python start-psyche.py`。
 
 默认打开 `http://127.0.0.1:8421/web/avatar-preview/index.html?live=1`；端口被占用时会自动顺延。
-完整说明见 [一键启动与部署](docs/one-click-start.md)。
+完整说明见 [一键启动与部署](docs/one-click-start.md) 与 [本地部署最终指南](docs/lab-tts-final-guide.md)；本次版本范围与项目检查见 [2026-12-19 版本说明](docs/release-2026-12-19.md)。
 
 也可以按 [开发环境说明](docs/development-environment.md) 准备 `.venv` 后手动运行：安装
 `requirements.txt`，再执行 `python -m app`；Windows 的 `start-avatar.cmd` 调用同一入口。

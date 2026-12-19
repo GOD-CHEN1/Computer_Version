@@ -46,6 +46,7 @@ node_modules/
 .env
 .env.*
 !.env.example
+devpack/lab-tts.env
 *.pem
 *.p12
 # DashScope console exports: keep credentials out of git even if copied in.
