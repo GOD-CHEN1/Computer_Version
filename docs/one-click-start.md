@@ -2,6 +2,8 @@
 
 本仓库的正式启动入口是根目录的 `start-psyche.py`，Windows 和 macOS 的双击脚本都只是它的包装。它会启动 Flask + WebSocket + 数字人页，视觉推理仍在浏览器内完成，原始摄像头画面不上传。
 
+> 需要实验室 IndexTTS-2.5 语音（红红 / 小卡 / 小U、逐句情绪、叠字与笑声调校）时，请按 [实验室语音与本地部署最终指南](lab-tts-final-guide.md) 配置 `devpack/lab-tts.env` 或环境变量；只需要文字/摄像头时按本文启动即可。
+
 > 请用 `git clone` 获取仓库，不要下载 GitHub 的 ZIP：ZIP 不会按 `.gitattributes` 转换行尾，Windows 的 `.cmd` 可能拿到 LF 版本而无法正常双击运行。
 
 ## 1. 先准备 Python 依赖
