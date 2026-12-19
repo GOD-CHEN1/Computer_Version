@@ -223,10 +223,33 @@ function setStageAffect(value) {
   affectTimer = setTimeout(() => { delete stage.dataset.affect; }, 1500);
 }
 
-async function readJson(url) {
-  const response = await fetch(url);
+async function readJson(url, options) {
+  const response = await fetch(url, options);
   if (!response.ok) throw new Error(`读取 ${new URL(url, location.href).pathname} 失败（HTTP ${response.status}）`);
   return response.json();
+}
+
+async function optionalAsset(url) {
+  try {
+    return await readJson(url, { signal: AbortSignal.timeout(3000) });
+  } catch (error) {
+    if (!liveMode) throw error;
+    return null;
+  }
+}
+
+function placeholderManifest(catalog) {
+  const empty = (keys) => Object.fromEntries(keys.map((key) => [key, null]));
+  return {
+    canvas: { width: 480, height: 640 },
+    anchors: {
+      head: { x: 240, y: 230 }, left_eye: { x: 205, y: 215 }, right_eye: { x: 275, y: 215 },
+      left_mouth_corner: { x: 220, y: 275 }, right_mouth_corner: { x: 260, y: 275 },
+    },
+    base_layers: {}, eyelids: empty(["open", "half", "closed"]),
+    mouths: empty(["closed", "slightly_open", "wide", "round", "pressed"]),
+    expressions: Object.fromEntries(catalog.types.expression.enum.map((key) => [key, { layers: {} }])),
+  };
 }
 
 async function loadAssets() {
@@ -242,6 +265,7 @@ async function loadAssets() {
     }
   }
   paths.delete(null);
+  paths.delete(undefined);
   if (!paths.size) {
     assetsStatus.textContent = "素材占位 · 可检查锚点与状态";
     return;
@@ -256,7 +280,14 @@ async function loadAssets() {
       }
       const image = new Image();
       image.src = url.href;
-      await image.decode();
+      let timer;
+      try {
+        await Promise.race([image.decode(), new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error("加载超时")), 6000);
+        })]);
+      } finally {
+        clearTimeout(timer);
+      }
       if (image.naturalWidth !== canvas.width || image.naturalHeight !== canvas.height) {
         throw new Error(`画布为 ${image.naturalWidth}×${image.naturalHeight}`);
       }
@@ -330,6 +361,12 @@ function drawAvatar(pose) {
   stage.dataset.mouthOpening = String(opening);
   if (drawing === lastDrawing) return;
   lastDrawing = drawing;
+
+  if (!images.has(layers.head) && !anchors.checked && !reference.checked) {
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    drawPlaceholder(pose);
+    return;
+  }
 
   const mouthImage = (shape) => images.get(expression.mouths?.[shape] ?? manifest.mouths[shape]);
   if (!animated || faceDrawing !== lastFaceDrawing) {
@@ -630,19 +667,19 @@ async function initialize() {
   const [catalog, examples, assets, scenes, character] = await Promise.all([
     readJson("/contracts/events.v1.json"),
     readJson("/contracts/examples.v1.json"),
-    readJson(manifestUrl),
-    readJson(sceneUrl),
-    readJson(characterUrl),
+    optionalAsset(manifestUrl),
+    optionalAsset(sceneUrl),
+    optionalAsset(characterUrl),
   ]);
   if (liveMode) setupLivePanel();
-  manifest = assets;
-  document.querySelector("#character-name").textContent = character.name;
-  characterDescription.textContent = character.personality;
-  characterOpening = character.opening;
-  characterAppearance.textContent = character.appearance;
-  characterVoice.textContent = character.voice;
-  characterStrategy.textContent = character.strategy;
-  document.body.dataset.characterVoice = character.voice_id ?? "";
+  manifest = assets ?? placeholderManifest(catalog);
+  document.querySelector("#character-name").textContent = character?.name ?? "普绪喀";
+  characterDescription.textContent = character?.personality ?? "";
+  characterOpening = character?.opening ?? "";
+  characterAppearance.textContent = character?.appearance ?? "";
+  characterVoice.textContent = character?.voice ?? "";
+  characterStrategy.textContent = character?.strategy ?? "";
+  document.body.dataset.characterVoice = character?.voice_id ?? "";
 
   syncSystemMotion();
   if (typeof motionQuery.addEventListener === "function") motionQuery.addEventListener("change", syncSystemMotion);
@@ -652,7 +689,7 @@ async function initialize() {
   motionPreset.addEventListener("change", () => setMotion(motionPreset.value));
   weatherPreset.addEventListener("change", () => setWeather(weatherPreset.value));
   cases = new Map(examples.map((example) => [example.id, example]));
-  sceneView = mountScene({
+  if (scenes) sceneView = mountScene({
     room: stage.querySelector(".stage-room"),
     toggle: document.querySelector("#ambient"),
     ambientPreset: document.querySelector("#ambient-preset"),
@@ -712,8 +749,6 @@ async function initialize() {
     stepFrame();
   });
   render();
-  await loadAssets();
-  render();
   if (liveMode) {
     let memoryView;
     const startCapture = async (options) => {
@@ -746,6 +781,8 @@ async function initialize() {
     connection.open();
     window.addEventListener("pagehide", dispose, { once: true });
   }
+  await loadAssets();
+  render();
 }
 
 try {
