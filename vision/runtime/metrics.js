@@ -65,6 +65,7 @@ export function computeMetrics(frames, options = {}) {
   const calibrateMs = options.calibrateMs ?? 1500;
   const tracker = createEmotionTracker({
     temporal: options.emotionTemporal === true,
+    speechPolicy: options.emotionSpeechPolicy ?? options.speechPolicy ?? "off",
     intervalMs: options.intervalMs ?? 250,
     stateIntervalMs: options.stateIntervalMs ?? 83,
     onlyOnChange: options.onlyOnChange ?? false,
@@ -98,13 +99,17 @@ export function computeMetrics(frames, options = {}) {
     }
     const quality = frame.quality ?? "good";
 
-    // 只有 blendshape 的帧：合成一张正脸，让行为事件（嘴部/转头）与质量评估都能工作
-    const landmarks = frame.landmarks
-      ?? syntheticLandmarks({
-        yaw: frame.head?.yaw ?? 0,
-        pitch: frame.head?.pitch ?? 0,
-        roll: frame.head?.roll ?? 0,
-      });
+    // 只有 blendshape 的帧：合成一张正脸，让行为事件（嘴部/转头）与质量评估都能工作；
+    // 但显式 landmarks:null（关镜/遮挡）或 quality=unavailable 必须按“无脸”走运行时路径
+    const landmarks = frame.landmarks !== undefined
+      ? frame.landmarks
+      : quality === "unavailable"
+        ? null
+        : syntheticLandmarks({
+            yaw: frame.head?.yaw ?? 0,
+            pitch: frame.head?.pitch ?? 0,
+            roll: frame.head?.roll ?? 0,
+          });
 
     // 行为流水线：校准期也照常跑（calibrateMs=0，不做静默），保证事件统计完整
     const signalObservation = signalPipeline.feed({
@@ -115,19 +120,25 @@ export function computeMetrics(frames, options = {}) {
     });
     if (signalObservation && stoppedAt !== null) afterStop += 1;
     if (signalObservation) {
+      const phase = signalObservation.phase ?? "start";
+      const startMs = signalObservation.start_ms ?? signalObservation.t_ms;
+      // 结束事件必须用 end_ms 算延迟：只取 start_ms 会把 5 s 的收尾延迟算成 100 ms
+      const anchor = phase === "end" ? (signalObservation.end_ms ?? startMs) : startMs;
       signalEvents.push({
         kind: signalObservation.event,
-        state: signalObservation.phase ?? "start",
-        start_ms: signalObservation.start_ms ?? signalObservation.t_ms,
+        state: phase,
+        start_ms: startMs,
+        end_ms: signalObservation.end_ms ?? null,
+        peak_ms: signalObservation.peak_ms ?? null,
         announce_ms: signalObservation.t_ms,
-        latency_ms: signalObservation.t_ms - (signalObservation.start_ms ?? signalObservation.t_ms),
+        latency_ms: signalObservation.t_ms - anchor,
       });
     }
 
     if (calibration && !calibration.done()) {
       calibration.add({
         t_ms: frame.t_ms,
-        face: true,
+        face: frame.face !== undefined ? Boolean(frame.face) : quality !== "unavailable",
         quality,
         faceRatio: frame.faceRatio ?? 0.1,
         brightness: frame.brightness ?? 130,
@@ -162,13 +173,19 @@ export function computeMetrics(frames, options = {}) {
     const key = `${event.kind}:${event.state}`;
     result.events.byKind[key] = (result.events.byKind[key] ?? 0) + 1;
     result.events.total += 1;
-    result.eventList.push({ kind: event.kind, state: event.state, start_ms: event.start_ms, announce_ms: event.announce_ms });
-    if (event.state === "start") {
-      const episodeKey = `${event.kind}:${event.start_ms}`;
-      if (!latencySeen.has(episodeKey)) {
-        latencySeen.add(episodeKey);
-        result.events.latencySamples.push(event.latency_ms);
-      }
+    result.eventList.push({
+      kind: event.kind,
+      state: event.state,
+      start_ms: event.start_ms,
+      end_ms: event.end_ms,
+      peak_ms: event.peak_ms,
+      announce_ms: event.announce_ms,
+    });
+    // 开始与结束各自记延迟（end 用 end_ms），避免“结束晚了 5 s 仍判通过”
+    const episodeKey = `${event.kind}:${event.state}:${event.start_ms}`;
+    if (!latencySeen.has(episodeKey)) {
+      latencySeen.add(episodeKey);
+      result.events.latencySamples.push(event.latency_ms);
     }
   }
 
@@ -217,7 +234,13 @@ export function computeMetrics(frames, options = {}) {
     frames: frames.length,
     baselineFrames: baseline?.frames ?? 0,
     afterStopOutputs: afterStop,
-    pass: { ...result.pass, stop: afterStop === 0 },
+    measured: {
+      stop: stoppedAt !== null,
+      latency: result.events.latencySamples.length > 0,
+      flips: (result.labels?.changes ?? 0) >= 2,
+    },
+    // 没有 stop 标记不能判“通过”，只能是未测（null）
+    pass: { ...result.pass, stop: stoppedAt === null ? null : afterStop === 0 },
   };
 }
 
@@ -233,7 +256,8 @@ export function summarizeStates(states, options = {}) {
   const eventList = [];
   for (const state of states) {
     for (const event of state.events ?? []) {
-      events.push({ ...event, announce_ms: state.t_ms, latency_ms: state.t_ms - event.start_ms });
+      const anchor = event.state === "end" ? (event.end_ms ?? event.start_ms) : event.start_ms;
+      events.push({ ...event, announce_ms: state.t_ms, latency_ms: state.t_ms - anchor });
       eventList.push({
         kind: event.kind,
         state: event.state,
@@ -248,12 +272,28 @@ export function summarizeStates(states, options = {}) {
   const firstT = states.length ? states[0].t_ms : null;
   const lastT = states.length ? states[states.length - 1].t_ms : null;
   const durationMs = options.durationMs ?? (firstT === null ? 0 : lastT - firstT);
-  const latency = events.filter((item) => item.state === "start").map((item) => item.latency_ms);
+  // 开始/结束都要统计延迟（结束用 end_ms），否则“结束晚 5 s”永远看不到
+  const latency = events.map((item) => item.latency_ms);
+  const startLatency = events.filter((item) => item.state === "start").map((item) => item.latency_ms);
+  const endLatency = events.filter((item) => item.state === "end").map((item) => item.latency_ms);
 
   let flips = 0;
   for (let i = 1; i < labelsSeen.length; i += 1) {
     if (labelsSeen[i].label !== labelsSeen[i - 1].label) flips += 1;
   }
+  // 长空档会把平均值压下去：500 ms 内翻 5 次、两秒平均仍只有 0.17。
+  // 同时报“最差滚动 2 s”，并用它做通过判定。
+  const flipsWorst2s = (() => {
+    let worst = 0;
+    for (let end = 0; end < labelsSeen.length; end += 1) {
+      let count = 0;
+      for (let i = end; i > 0 && labelsSeen[end].t_ms - labelsSeen[i - 1].t_ms <= 2000; i -= 1) {
+        if (labelsSeen[i].label !== labelsSeen[i - 1].label) count += 1;
+      }
+      worst = Math.max(worst, count);
+    }
+    return worst;
+  })();
 
   // 静息归零：真实数据里"强度"是相对基线的量，静息时不会到 0（实测中位数约 0.09、
   // p10 约 0.03），所以不能用绝对值判定。这里改用"回到你自己的静息地板"：
@@ -298,12 +338,15 @@ export function summarizeStates(states, options = {}) {
       latencyP50Ms: percentile(latency, 0.5),
       latencyP95Ms: percentile(latency, 0.95),
       latencySamples: latency, // 供 computeMetrics 合并行为事件后重算
+      startLatencySamples: startLatency,
+      endLatencySamples: endLatency,
       truncated: events.filter((item) => item.truncated).length,
     },
     labels: {
       changes: labelsSeen.length,
       flips,
       flipsPer2s: durationMs > 0 ? round2((flips / durationMs) * 2000) : 0,
+      flipsWorst2s,
       sequence: labelsSeen.slice(0, 12).map((item) => item.label),
     },
     intensity: {
@@ -315,7 +358,7 @@ export function summarizeStates(states, options = {}) {
     },
     pass: {
       latency: latency.length === 0 ? null : (percentile(latency, 0.95) ?? 0) <= 300,
-      flips: durationMs > 0 ? (flips / durationMs) * 2000 <= 1 : null,
+      flips: labelsSeen.length >= 2 ? flipsWorst2s <= 1 : null,
       zero: zeroAfterMs === null ? null : zeroAfterMs <= 1500,
     },
   };
@@ -323,10 +366,11 @@ export function summarizeStates(states, options = {}) {
 
 /** 把指标渲染成可直接贴进文档/答辩的 Markdown 表。 */
 export function metricsToMarkdown(metrics, title = "视觉性能基线") {
-  const cell = (value) => (value === true ? "✅" : value === false ? "❌" : "—");
+  const cell = (value) => (value === true ? "✅" : value === false ? "❌" : "未测");
   const rows = [
     ["事件起止延迟 P95", "≤300 ms", `${metrics.events.latencyP95Ms ?? "—"} ms（P50 ${metrics.events.latencyP50Ms ?? "—"} ms）`, cell(metrics.pass.latency)],
-    ["标签翻转率", "≤1 次/2 s", `${metrics.labels.flipsPer2s}`, cell(metrics.pass.flips)],
+    ["标签翻转率（全程平均）", "参考", `${metrics.labels.flipsPer2s} 次/2 s`, "—"],
+    ["标签翻转（最差滚动 2 s）", "≤1 次", `${metrics.labels.flipsWorst2s ?? "—"} 次`, cell(metrics.pass.flips)],
     ["静息后强度归零（口径 A）", "≤1500 ms",
       `${metrics.intensity.zeroAfterRestMs == null ? "—" : Math.round(metrics.intensity.zeroAfterRestMs)} ms（静息地板 ${metrics.intensity.restFloor ?? "—"}）`,
       cell(metrics.pass.zero)],

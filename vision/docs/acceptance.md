@@ -145,3 +145,56 @@ node vision/tools/replay_metrics.mjs --input vision/recordings/synthetic-10min.j
 补测完成后把 `metrics-*.md` 附到 PR #20 评论，并同步本节状态。
 
 录制脚本与环境检查见 `vision/docs/recording-guide.md`（10 分钟脚本、导出方式、交付方式、隐私说明）。
+
+## 6. 12 秒会话聚合 · 真机六场景（2026-12-11；2026-12-19 按入库 JSON 复算）
+
+> 口径：1 Hz 摘要的跨样本 **min / median / max**；`presence_ratio` 为 60 s 窗，
+> `windows.short.*` 为 2 s 窗；`stale_age_s = (updated_at − presence_at) / 1000`。
+> 导出为多轮混合构建：`scene-2/4`（08:16/08:18 UTC）无 quality 字段，`scene-5/1/3/6`（08:26–08:39 UTC）含 quality。
+> 复算命令：`node vision/tools/scene_summary.mjs --dir members/wangjie/evidence --md`。
+
+| # | 场景 | 结果 | 证据（JSON 数值） |
+| --- | --- | --- | --- |
+| 1 | 静坐 | ⚠️ 边界 | 在场 60s min 0.950；2s min 0.947（略低于 95%）；嘴动 0；unavailable max 0.050 |
+| 2 | 说话 | ✅ | 嘴动 60s 中位 0.811（min 0 / max 1），在场 60s min 0.952；quality 未导出（旧构建） |
+| 3 | 中等转头 | ❌ 未达「在场不下降」（部分通过） | 在场 60s 0.649/1.000/1.000，2s 0.348/1.000/1.000；low max 0.359、**unavailable max 0.351**；下降来自 unavailable（人脸部分离画），不是 low 惩罚；需中等幅度重测 |
+| 4 | 低头/离屏 | ✅ | 前 32 样本 presence=0、presence_at=null；后 4 样本回画面（max 0.929） |
+| 5 | 遮挡 | ⚠️ 部分通过 | unavailable 中位 0.365 / max 0.761，low 全 0；presence_at 停更 13.362 s；标签停发/恢复无残留不在摘要中 |
+| 6 | 关镜 | ⚠️ 边界 | 末样本 presence=0、`presence_stale=true`，`stale_age_s` 1.633 s > 1.5 s（1 Hz 粒度不能证明严格 1.5 s 内归零） |
+| — | 视线看屏 | ⚠️ 不可测 | `gaze_on_ratio` 全 0、`gaze_source` 仅 blendshape/null，见 `open-issues/gaze-unusable.md` |
+| 视觉事件回放通过 | ✅（合成 fixture） | `node vision/tools/replay_vision.mjs --input vision/tests/fixtures/replay-demo.jsonl` → PASS；事件/指标/两次指纹（`a8838d676054053a`）一致；仅证明链路可复现，不替代真机，见 `vision/docs/replay-events.md` |
+| 断网/无摄像头降级不影响对话 | ⚠️ 服务端 ✅ / 浏览器待人工 | `pytest tests/integration/test_app.py -q` → 21 passed（含无摄像头、provider 断网、视觉 unavailable）；前端 `devices.mjs` 有降级路径，浏览器人工记录待补；见 `members/wangjie/evidence/2026-12-14-degradation.md` |
+| 视觉不单独触发结束/打断 | ✅ | 摘要无控制字段（单测锁死）+ transport 无 vision→turn 路径（`app/transport.py:620-654`） |
+
+- 数据：`members/wangjie/evidence/scene-1..6*.json`（只含摘要）；
+- 分析：`members/wangjie/evidence/2026-12-11-six-scenes.md`（含逐场景判定与公式）；
+- 复跑：`vision/docs/camera-acceptance-2026-12-11.md`、`vision/tools/scene_summary.mjs`。
+
+## 8. 12-15 整改状态（2026-12-17）
+
+| 整改项 | 状态 | 证据 |
+| --- | --- | --- |
+| §03 线程/校准/失效（四态、五段、心跳、作废在途） | ✅ | 单测 + `vision-state-12s.md` §6 |
+| §04 评测反例（占位点/归一/结束延迟/最差 2s/未测） | ✅ | `table5-eval`、`replay-events.md` §3.1 |
+| §05 时序接线（`emotionTemporal` 布尔开关，主线程与 Worker） | ✅ | `integration.md` 时序模块接入 + `temporal-lk.test.mjs`、`speech-policy.test.mjs`、`replay-metrics.test.mjs` |
+| §06 讲话策略/扩类过滤/冲突降置信 | ✅ | `speech-policy`、`labels-and-affect` 测试 |
+| §06 v2 224 维适配器 | 接口已冻结，**待郭子毅片段包** | `segment-adapter.js` + `integration.md` |
+| §11 三条件回放 | ✅ | `replay_conditions.mjs`、`replay-events.md` §7（撤回走运行时 unavailable 路径：normal 9 / withdraw 7 含 1 条 unavailable 通知；进行中事件 `end+quality_lost` 收尾见测试） |
+| §18 干净 clone/四态 | 部分：clone+服务+测试 ✅；摄像头“已就绪”未测 | `logs/2026-12-16-...` |
+| §09 文献记录 | ✅（2 篇可核来源；三组对照未测） | `members/wangjie/research/2026-12-16-...` |
+| §07 消融/24 段真人试点 | ⬜ 需真人素材与双人标注 | 未测，不补造 |
+| 配对四列互斥 | 陈尧武主责；王杰待验对照 | — |
+
+### 12-18 真机补充
+
+| 项 | 结果 | 证据 |
+| --- | --- | --- |
+| 录制 A（3.5 分钟朗读，无视频/无标注） | **回放 FAIL**：最差 2 s 翻转 2 > 1、归零失败（无静息段） | `recording/2026-12-17/analysis-a.md` |
+| 录制 B（12 分钟，无视频；390–570 s、630–690 s 相机暂停，非连续采集） | 场景级方向符合（静息不误报、说话/微笑/转头/抬眉可检出；转头段覆盖 0.75、抬眉 0.24、收尾 0.35，**不是连续 12 分钟**）；**回放门槛 FAIL：最差 2 s 翻转 4 > 1、归零失败（断帧）** | `evidence/2026-12-17-scene-level.md`、`recording/2026-12-17/analysis-b.md` |
+| 2 分钟录制（有视频）+ 59 窗单人标注 | head_turn_raw_yaw_proxy F1 0.80、mouth F1 0.82、smile_sticky_label_proxy F1 0.76（**代理口径，不是运行时 head_turn / smile_onset 事件准确率**）；brow 28 次误报；gaze 不可用；单人标注无 κ | `evidence/2026-12-17-window-metrics.md` |
+| 配对四列工具 | 提前/按时/超时/未接互斥；抢话率/未接率分分母 | `vision/tools/pairing_metrics.mjs` |
+
+**不能写**：八类准确率（label 未标）、κ（单人）、presence 能力（59 窗全为 1）、
+把 head_turn_raw_yaw_proxy / smile_sticky_label_proxy 写成运行时事件准确率、
+把 12 分钟录制写成连续采集或“回放通过”、把场景 3 写成“在场不下降通过”、
+把场景 6 写成“已证明 1.5 s 内归零”。

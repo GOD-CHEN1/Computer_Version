@@ -1,0 +1,127 @@
+{
+  "recording": "members/wangjie/recording/2026-12-17/rec-still-1626.jsonl",
+  "scenes": [
+    {
+      "name": "rest-0-60",
+      "t_start_ms": 0,
+      "t_end_ms": 60000,
+      "frames": 654,
+      "coverage": 0.9478260869565217,
+      "jawMean": 0.03671865443425073,
+      "smileMean": 0,
+      "browMean": 0.2518807339449543,
+      "yawMean": 0.365072808288024,
+      "events": {
+        "brow_flash": 3
+      },
+      "expect": {
+        "smile": 0,
+        "mouth": 0,
+        "head": 0
+      }
+    },
+    {
+      "name": "talk-60-210",
+      "t_start_ms": 60000,
+      "t_end_ms": 210000,
+      "frames": 1688,
+      "coverage": 0.9785507246376811,
+      "jawMean": 0.1736629146919428,
+      "smileMean": 0.026783471563981042,
+      "browMean": 0.2715254739336491,
+      "yawMean": 0.45135813792078916,
+      "events": {
+        "brow_flash": 13,
+        "lip_press": 1,
+        "smile_onset": 2,
+        "mouth_motion": 137,
+        "unavailable": 1
+      },
+      "expect": {
+        "mouth": 1
+      }
+    },
+    {
+      "name": "smile-210-270",
+      "t_start_ms": 210000,
+      "t_end_ms": 270000,
+      "frames": 687,
+      "coverage": 0.9956521739130435,
+      "jawMean": 0.21636826783114985,
+      "smileMean": 0.4525371179039292,
+      "browMean": 0.1751135371179038,
+      "yawMean": 0.5978641274329902,
+      "events": {
+        "smile_onset": 23,
+        "lip_press": 7,
+        "mouth_motion": 42
+      },
+      "expect": {
+        "smile": 1
+      }
+    },
+    {
+      "name": "turn-270-360",
+      "t_start_ms": 270000,
+      "t_end_ms": 360000,
+      "frames": 773,
+      "coverage": 0.7468599033816425,
+      "jawMean": 0.12802069857697293,
+      "smileMean": 0.10485899094437298,
+      "browMean": 0.20933764553686923,
+      "yawMean": 2.273211999355387,
+      "events": {
+        "lip_press": 4,
+        "smile_onset": 8,
+        "brow_flash": 9,
+        "blink": 2,
+        "mouth_motion": 40,
+        "head_turn": 16,
+        "unavailable": 2
+      },
+      "expect": {
+        "head": 1
+      }
+    },
+    {
+      "name": "brow-570-630",
+      "t_start_ms": 570000,
+      "t_end_ms": 630000,
+      "frames": 165,
+      "coverage": 0.2391304347826087,
+      "jawMean": 0.03208484848484846,
+      "smileMean": 0.0002727272727272728,
+      "browMean": 0.38683030303030297,
+      "yawMean": 0.5333574352683952,
+      "events": {
+        "brow_flash": 6,
+        "blink": 1,
+        "unavailable": 2,
+        "mouth_motion": 1
+      },
+      "expect": {
+        "brow": 1
+      }
+    },
+    {
+      "name": "end-690-750",
+      "t_start_ms": 690000,
+      "t_end_ms": 750000,
+      "frames": 241,
+      "coverage": 0.3492753623188406,
+      "jawMean": 0.02990041493775931,
+      "smileMean": 0.00006224066390041494,
+      "browMean": 0.21953112033195002,
+      "yawMean": 1.1486704320291565,
+      "events": {
+        "brow_flash": 1,
+        "blink": 1,
+        "unavailable": 1,
+        "head_turn": 9
+      },
+      "expect": {
+        "mouth": 0
+      }
+    }
+  ]
+}

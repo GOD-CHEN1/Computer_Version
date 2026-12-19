@@ -1,0 +1,15 @@
+{"t_start_ms": 0, "t_end_ms": 2000, "presence": 1, "gaze_on": 1, "head_turn": 0, "mouth_active": 0, "smile": 0, "brow": 0, "label": "neutral"}
+{"t_start_ms": 2000, "t_end_ms": 4000, "presence": 1, "gaze_on": 1, "head_turn": 0, "mouth_active": 0, "smile": 0, "brow": 0, "label": "neutral"}
+{"t_start_ms": 4000, "t_end_ms": 6000, "presence": 1, "gaze_on": 1, "head_turn": 0, "mouth_active": 0, "smile": 0, "brow": 0, "label": "neutral"}
+{"t_start_ms": 6000, "t_end_ms": 8000, "presence": 1, "gaze_on": 1, "head_turn": 0, "mouth_active": 0, "smile": 1, "brow": 0, "label": "happiness"}
+{"t_start_ms": 8000, "t_end_ms": 10000, "presence": 1, "gaze_on": 1, "head_turn": 0, "mouth_active": 0, "smile": 1, "brow": 0, "label": "happiness"}
+{"t_start_ms": 10000, "t_end_ms": 12000, "presence": 1, "gaze_on": 1, "head_turn": 0, "mouth_active": 0, "smile": 0, "brow": 0, "label": "neutral"}
+{"t_start_ms": 12000, "t_end_ms": 14000, "presence": 1, "gaze_on": 1, "head_turn": 0, "mouth_active": 0, "smile": 0, "brow": 1, "label": "surprise"}
+{"t_start_ms": 14000, "t_end_ms": 16000, "presence": 1, "gaze_on": 1, "head_turn": 0, "mouth_active": 0, "smile": 0, "brow": 1, "label": "surprise"}
+{"t_start_ms": 16000, "t_end_ms": 18000, "presence": 1, "gaze_on": 1, "head_turn": 0, "mouth_active": 0, "smile": 0, "brow": 0, "label": "neutral"}
+{"t_start_ms": 18000, "t_end_ms": 20000, "presence": 1, "gaze_on": 1, "head_turn": 0, "mouth_active": 0, "smile": 1, "brow": 0, "label": "happiness"}
+{"t_start_ms": 20000, "t_end_ms": 22000, "presence": 1, "gaze_on": 1, "head_turn": 0, "mouth_active": 0, "smile": 1, "brow": 0, "label": "happiness"}
+{"t_start_ms": 22000, "t_end_ms": 24000, "presence": 1, "gaze_on": 1, "head_turn": 0, "mouth_active": 0, "smile": 0, "brow": 0, "label": "neutral"}
+{"t_start_ms": 24000, "t_end_ms": 26000, "presence": 1, "gaze_on": 1, "head_turn": 0, "mouth_active": 1, "smile": 0, "brow": 0, "label": "neutral"}
+{"t_start_ms": 26000, "t_end_ms": 28000, "presence": 1, "gaze_on": 1, "head_turn": 0, "mouth_active": 1, "smile": 0, "brow": 0, "label": "neutral"}
+{"t_start_ms": 28000, "t_end_ms": 30000, "presence": 1, "gaze_on": 1, "head_turn": 0, "mouth_active": 0, "smile": 0, "brow": 0, "label": "neutral"}

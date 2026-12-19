@@ -71,18 +71,29 @@ export function estimateAffect(map) {
   const valence = clamp(-1, 1, (positive - negative) / Math.max(0.25, evidence + 0.25));
   const arousal = clamp01(arousalRaw);
 
-  // 置信度 = 证据强度（0.1 起步，避免"完全无表情"被判成高置信的中性）
-  const confidence = round3(clamp01(0.1 + 0.9 * Math.min(1, evidence + arousalRaw)));
+  // 正负证据同时很强：净效价接近 0，但"强度"不等于"结论可信"。
+  // 这种情况降置信，并把两侧证据都列出来，避免把矛盾包装成高置信的中性。
+  const conflict = positive >= 0.2 && negative >= 0.2
+    && Math.abs(positive - negative) < 0.5 * (positive + negative);
+  let confidence = clamp01(0.1 + 0.9 * Math.min(1, evidence + arousalRaw));
+  if (conflict) confidence *= 0.45;
+
+  const evidenceList = [
+    ...topEvidence(map, POSITIVE).map((item) => ({ ...item, side: "positive" })),
+    ...topEvidence(map, NEGATIVE).map((item) => ({ ...item, side: "negative" })),
+    // 只有张口也会抬高唤醒度：把唤醒来源列出来，不能出现“ arousal 0.5、解释为空”
+    ...topEvidence(map, AROUSAL).map((item) => ({ ...item, side: "arousal" })),
+  ]
+    .filter((item, index, list) => list.findIndex((other) => other.key === item.key) === index)
+    .slice(0, 3);
 
   return {
     valence: round3(valence),
     arousal: round3(arousal),
-    confidence,
+    confidence: round3(confidence),
     source: AFFECT_SOURCE,
-    evidence: [
-      ...topEvidence(map, POSITIVE).map((item) => ({ ...item, side: "positive" })),
-      ...topEvidence(map, NEGATIVE).map((item) => ({ ...item, side: "negative" })),
-    ].slice(0, 3),
+    conflict,
+    evidence: evidenceList,
   };
 }
 

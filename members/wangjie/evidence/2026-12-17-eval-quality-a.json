@@ -1,0 +1,78 @@
+{
+  "recording": "members/wangjie/recording/2026-12-17/rec-quality-1644.jsonl",
+  "labels": "members/wangjie/recording/2026-12-17/labels-quality-a.jsonl",
+  "windowMs": 2000,
+  "windows": 59,
+  "scoredWindows": 59,
+  "perField": {
+    "presence": {
+      "tp": 59,
+      "fp": 0,
+      "fn": 0,
+      "tn": 0,
+      "accuracy": 1,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    "gaze_on": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 47,
+      "tn": 12,
+      "accuracy": 0.2033898305084746,
+      "precision": null,
+      "recall": 0,
+      "f1": null
+    },
+    "head_turn_raw_yaw_proxy": {
+      "tp": 10,
+      "fp": 4,
+      "fn": 1,
+      "tn": 44,
+      "accuracy": 0.9152542372881356,
+      "precision": 0.7142857142857143,
+      "recall": 0.9090909090909091,
+      "f1": 0.8,
+      "truthField": "head_turn"
+    },
+    "mouth_active": {
+      "tp": 14,
+      "fp": 2,
+      "fn": 4,
+      "tn": 39,
+      "accuracy": 0.8983050847457628,
+      "precision": 0.875,
+      "recall": 0.7777777777777778,
+      "f1": 0.823529411764706
+    },
+    "smile_sticky_label_proxy": {
+      "tp": 8,
+      "fp": 1,
+      "fn": 4,
+      "tn": 46,
+      "accuracy": 0.9152542372881356,
+      "precision": 0.8888888888888888,
+      "recall": 0.6666666666666666,
+      "f1": 0.761904761904762,
+      "truthField": "smile"
+    },
+    "brow": {
+      "tp": 1,
+      "fp": 28,
+      "fn": 0,
+      "tn": 30,
+      "accuracy": 0.5254237288135594,
+      "precision": 0.034482758620689655,
+      "recall": 1,
+      "f1": 0.06666666666666667
+    }
+  },
+  "labelAccuracy": null,
+  "confusion": {},
+  "proxies": {
+    "head_turn_raw_yaw_proxy": "raw-yaw 代理：按帧上 head.yaw 绝对值 >= 2 的静态阈值逐帧多数表决；不是运行时 head_turn 事件检测器（个人 yaw 基线/滚动参考/两帧起判/滞回）的准确率",
+    "smile_sticky_label_proxy": "sticky-label 代理：沿用最近一次 happiness 标签；不是运行时 smile_onset 事件检测器的准确率"
+  },
+  "note": "2026-12-19 按 evaluate_vision.mjs 代理命名同步：仅重命名字段并补充 proxies/truthField，统计数值未变；原始录制与标注文件在本地未入库。"
+}

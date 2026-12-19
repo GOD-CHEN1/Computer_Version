@@ -67,7 +67,7 @@ function makeFrame(t, patch, extras, random) {
     brightness: 130 + Math.round(random() * 6 - 3),
     faceRatio: 0.11,
     values,
-    gaze: { gazeX: extras.gazeX ?? 0.03, gazeY: 0.02 },
+    gaze: { gazeX: extras.gazeX ?? 0.03, gazeY: 0.02, source: "iris" },
     head: { yaw: extras.yaw ?? 0.5, pitch: extras.pitch ?? 0.0, roll: extras.roll ?? 0.0 },
   };
 }

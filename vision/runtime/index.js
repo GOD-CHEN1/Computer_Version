@@ -19,6 +19,15 @@ import { createPipeline } from "./pipeline.js";
 import { eyeGaze, faceBox, headPose } from "./signals.js";
 import { createBudgetGovernor, createFrameScheduler } from "./scheduler.js";
 import { createEmotionTracker } from "./emotion.js";
+import { createSessionWindow } from "./aggregate.js";
+import { createVisionStateReporter } from "./aggregate-sample.js";
+// 版本号模块由构建脚本生成；缺失时降级为 "dev"，不能因为它 404 就让整页脚本挂掉
+let WORKER_VERSION = "dev";
+try {
+  ({ WORKER_VERSION } = await import("./worker.version.js"));
+} catch {
+  // 静默降级：缓存破不了但功能可用
+}
 
 export const DEFAULT_OPTIONS = {
   /** @mediapipe/tasks-vision 版本与 wasm 根路径 */
@@ -82,12 +91,23 @@ export const DEFAULT_OPTIONS = {
   emotionStateIntervalMs: 83,
   /** 非中性标签低于该概率就不发，避免噪声被当成情绪 */
   emotionMinScore: 0.4,
+  /** 时序证据（郭子毅）：布尔 true 开启；默认 false，不改变默认行为。主线程与 Worker 都支持 */
   emotionTemporal: false,
   /** 可注入的表情分类器（见 emotion-model.js）。null = 规则版。
    *  真实模型依赖 ESM 运行时，只能跑主线程（useWorker:false）。 */
   emotionClassifier: null,
+  /** 讲话时口部策略：off / mask / downweight（主线程与 Worker 帧消息同源） */
+  emotionSpeechPolicy: "off",
+  /** 当前是否在播报语音：布尔或返回布尔的函数；主线程与 Worker 取同一帧同源值 */
+  speaking: false,
   /** 弱证据（emission_status=unknown）时的回调：不进 model_result，但可给调试面板/日志 */
   onEmotion: null,
+  /** 会话级聚合摘要回调（12 s 口径）；传入即启用，主线程与 Worker 同一条聚合逻辑 */
+  onVisionState: null,
+  /** 聚合摘要节流间隔（毫秒）：主线程与 Worker 共用同一默认值 */
+  visionStateIntervalMs: 1000,
+  /** 聚合窗口配置 { shortMs, midMs, longMs }；不传用默认 2s/12s/60s */
+  visionStateWindows: undefined,
 };
 
 
@@ -168,7 +188,9 @@ export function createEmotionFromConfig(config = {}) {
     intervalMs: config.emotionIntervalMs,
     stateIntervalMs: config.emotionStateIntervalMs,
     minScore: config.emotionMinScore,
+    // 只认布尔 true；默认 false，避免改变默认 metrics 回放
     temporal: config.emotionTemporal === true,
+    speechPolicy: config.emotionSpeechPolicy,
     classifier: normalizeClassifier(config.emotionClassifier),
     onClassifierError: config.onClassifierError ?? config.onError ?? null,
   });
@@ -206,6 +228,42 @@ export async function startVision(videoElement, onObservation, options = {}) {
  * 实测帧率统计：processed 是"真正跑完推理的帧数"，不是 rAF 次数。
  * 基线要求记录 10–15 FPS 的实测值，以及 GPU/CPU delegate 的对比。
  */
+export function readSpeaking(config) {
+  if (typeof config.speaking === "function") return config.speaking() === true;
+  return config.speaking === true;
+}
+
+/** Worker init 消息的配置（单独导出便于测试接线；emotionTemporal 只认布尔 true） */
+export function workerInitConfig(config) {
+  return {
+    moduleUrl: config.moduleUrl,
+    umdUrlLocal: config.umdUrlLocal,
+    umdUrlRemote: config.umdUrlRemote,
+    wasmRoot: config.wasmRoot,
+    modelUrl: config.modelUrl,
+    delegate: config.delegate,
+    numFaces: config.numFaces,
+    probeSize: config.probeSize,
+    thresholds: config.thresholds,
+    calibrateMs: config.calibrateMs,
+    driftThresholds: config.driftThresholds,
+    driftFrames: config.driftFrames,
+    emotion: config.emotion,
+    emotionIntervalMs: config.emotionIntervalMs,
+    emotionStateIntervalMs: config.emotionStateIntervalMs,
+    emotionMinScore: config.emotionMinScore,
+    emotionTemporal: config.emotionTemporal === true,
+    emotionSpeechPolicy: config.emotionSpeechPolicy,
+    visionState: Boolean(config.onVisionState),
+    visionStateIntervalMs: config.visionStateIntervalMs,
+    visionStateWindows: config.visionStateWindows,
+    // 只有页面要用调试面板时才让 Worker 每帧回传判据，避免无谓的消息量
+    debug: Boolean(config.onDebug),
+    // 页面要录基线报告时，让 Worker 把 12 Hz 过程量也回传
+    stateStream: Boolean(config.onEmotion),
+  };
+}
+
 function createStats(config, clock, levelOf = null) {
   const state = { processed: 0, errors: 0, last: clock(), startedAt: clock() };
   const timer = setInterval(() => {
@@ -250,6 +308,8 @@ async function startOnMainThread(videoElement, onObservation, config, clock) {
     driftThresholds: config.driftThresholds,
     driftFrames: config.driftFrames,
     onCalibration: (result) => {
+      // 校准结束后强制首条标签（防止校准期的 lastLabel 让稳定输入只剩一条分类）
+      emotion?.forceNextLabel?.();
       // 校准产出的 52 维基线直接喂给强度计算（只留内存）
       emotion?.setBaseline(result?.baseline ?? null);
       config.onCalibration?.(result);
@@ -267,6 +327,15 @@ async function startOnMainThread(videoElement, onObservation, config, clock) {
   // MediaPipe 的 blendshape 已经在 result 里，不再额外加载分类器；
   // 规则版只输出 model_result，不改变嘴部/转头事件。
   const emotion = createEmotionFromConfig(config);
+  // 会话级聚合：只累计计数与时间戳，不保存原始帧/关键点；
+  // 每 visionStateIntervalMs 输出一次摘要（12 s 口径见 docs/vision-state-12s.md）。
+  const sessionReporter = config.onVisionState
+    ? createVisionStateReporter({
+        window: createSessionWindow(config.visionStateWindows),
+        intervalMs: config.visionStateIntervalMs,
+        onState: config.onVisionState,
+      })
+    : null;
   const probe = document.createElement("canvas");
   probe.width = config.probeSize;
   probe.height = config.probeSize;
@@ -319,15 +388,16 @@ async function startOnMainThread(videoElement, onObservation, config, clock) {
       };
       if (config.onFrame) config.onFrame(frame, result);
       pipeline.feed(frame);
-      if (emotion && !frame.blendshapes && config.emotionTemporal === true && !config.emotionClassifier) emotion.reset();
+      // 质量门槛用同一帧的判据：低光/人脸太小/偏头时不发表情标签。
+      const snapshot = pipeline.debug();
+      // 真实模型需要原图与脸框；规则版会忽略这两个字段。gaze/head 供 FR1 事件与过程量使用。
+      const extras = face
+        ? { source: videoElement, box: faceBox(face), gaze: eyeGaze(face), head: headPose(face), plan,
+            speaking: readSpeaking(config), qualityReasons: snapshot.reasons ?? [] }
+        : { qualityReasons: snapshot.reasons ?? [] };
+      let model = null;
       if (emotion && frame.blendshapes) {
-        // 质量门槛用同一帧的判据：低光/人脸太小/偏头时不发表情标签。
-        const snapshot = pipeline.debug();
-        // 真实模型需要原图与脸框；规则版会忽略这两个字段。gaze/head 供 FR1 事件与过程量使用。
-        const extras = face
-          ? { source: videoElement, box: faceBox(face), gaze: eyeGaze(face), head: headPose(face), plan }
-          : {};
-        const model = emotion.update(frame.blendshapes, frame.t_ms, snapshot.quality, extras);
+        model = emotion.update(frame.blendshapes, frame.t_ms, snapshot.quality, extras);
         // 契约第 2 版允许 unknown 带空 labels。运行时只在有候选时推送分类，
         // 过程量走独立的 onEmotion 回调。
         if (model) {
@@ -337,6 +407,18 @@ async function startOnMainThread(videoElement, onObservation, config, clock) {
           }
           config.onEmotion?.({ ...model, quality: snapshot.quality });
         }
+      }
+      // 会话聚合与 emotion/model 解耦：无脸/unavailable/emotion:false 也喂样本
+      if (sessionReporter) {
+        sessionReporter.push({
+          tMs: frame.t_ms,
+          face,
+          quality: snapshot.quality,
+          snapshot,
+          model,
+          gazeX: extras.gaze?.gazeX ?? null,
+          gazeSource: model?.gaze?.source ?? extras.gaze?.source ?? null,
+        });
       }
     } catch (error) {
       // 单帧失败不终止循环：切后台/切设备时 MediaPipe 会短暂抛错
@@ -407,11 +489,18 @@ async function startOnMainThread(videoElement, onObservation, config, clock) {
 /* ------------------------------------------------------------------ Worker 模式 */
 
 async function startWithWorker(videoElement, onObservation, config, clock) {
-  const worker = new Worker(new URL("./worker.classic.js", import.meta.url));
+  // 带内容哈希的 URL：重建后自动破缓存（浏览器会缓存 classic worker 脚本）
+  const workerUrl = new URL("./worker.classic.js", import.meta.url);
+  workerUrl.searchParams.set("v", WORKER_VERSION);
+  const worker = new Worker(workerUrl);
   worker.addEventListener("error", (event) => {
     config.onError?.(`Worker 脚本错误：${event.message || "无法加载 worker.js"}`);
   });
-  const stats = createStats(config, clock);
+  // Worker 每帧回传的调度档位（level）；main 上这个变量漏声明，
+  // 收到 tick 消息时会抛 ReferenceError: workerLevel is not defined，
+  // 表现为"打开摄像头后页面脚本错误、Worker 模式没有任何数据"。
+  let workerLevel = 0;
+  const stats = createStats(config, clock, () => workerLevel);
 
   let stopped = false;
   let rafId = 0;
@@ -420,14 +509,17 @@ async function startWithWorker(videoElement, onObservation, config, clock) {
   const frameInterval = 1000 / Math.max(1, config.fps);
   const canUseVideoFrame = typeof globalThis.VideoFrame === "function";
 
+  let workerReady = false;
   const ready = new Promise((resolve, reject) => {
     const onMessage = (event) => {
       const message = event.data;
       if (!message) return;
       if (message.type === "ready") {
+        workerReady = true;
         resolve();
       } else if (message.type === "error") {
-        config.onError?.(message.message);
+        // 初始化失败只 reject，onError 统一由下面的 catch（回退主线程）回调一次，
+        // 避免通用 message 分支和 catch 重复调用 onError
         reject(new Error(message.message));
       }
     };
@@ -443,9 +535,13 @@ async function startWithWorker(videoElement, onObservation, config, clock) {
       config.onDebug?.(message.debug, null);
     } else if (message.type === "calibration") {
       config.onCalibration?.(message.result);
+    } else if (message.type === "calibrationStale") {
+      config.onCalibrationStale?.(message.reasons ?? []);
     } else if (message.type === "state") {
       // Worker 侧 12 Hz 过程量（页面录制/证据面板用）
       config.onEmotion?.(message.state);
+    } else if (message.type === "visionState") {
+      config.onVisionState?.(message.summary);
     } else if (message.type === "stage") {
       config.onStage?.(message.name, message.ms, message.totalMs);
     } else if (message.type === "tick") {
@@ -456,36 +552,13 @@ async function startWithWorker(videoElement, onObservation, config, clock) {
       (config.onClassifierError ?? config.onError)?.(message.message);
     } else if (message.type === "error") {
       stats.countError();
-      config.onError?.(message.message);
+      // 初始化失败（!workerReady）由 ready 的 reject → catch 统一回调一次，
+      // 这里只处理运行期错误，避免同一次失败触发两次 onError
+      if (workerReady) config.onError?.(message.message);
     }
   });
 
-  worker.postMessage({
-    type: "init",
-    config: {
-      moduleUrl: config.moduleUrl,
-      umdUrlLocal: config.umdUrlLocal,
-      umdUrlRemote: config.umdUrlRemote,
-      wasmRoot: config.wasmRoot,
-      modelUrl: config.modelUrl,
-      delegate: config.delegate,
-      numFaces: config.numFaces,
-      probeSize: config.probeSize,
-      thresholds: config.thresholds,
-      calibrateMs: config.calibrateMs,
-      driftThresholds: config.driftThresholds,
-      driftFrames: config.driftFrames,
-      emotion: config.emotion,
-      emotionIntervalMs: config.emotionIntervalMs,
-      emotionStateIntervalMs: config.emotionStateIntervalMs,
-      emotionTemporal: config.emotionTemporal === true,
-      emotionMinScore: config.emotionMinScore,
-      // 只有页面要用调试面板时才让 Worker 每帧回传判据，避免无谓的消息量
-      debug: Boolean(config.onDebug),
-      // 页面要录基线报告时，让 Worker 把 12 Hz 过程量也回传
-      stateStream: Boolean(config.onEmotion),
-    },
-  });
+  worker.postMessage({ type: "init", config: workerInitConfig(config) });
 
   try {
     await ready;
@@ -500,7 +573,8 @@ async function startWithWorker(videoElement, onObservation, config, clock) {
     }
     worker.terminate();
     stats.dispose();
-    return startOnMainThread(videoElement, onObservation, config, clock);
+    // 回退后真实运行在主线程：stats.onStats 不能继续报 useWorker:true
+    return startOnMainThread(videoElement, onObservation, { ...config, useWorker: false }, clock);
   }
 
   /** 取帧并转移所有权；同一时刻只允许一帧在途，防止 Worker 队列堆积。 */
@@ -516,10 +590,10 @@ async function startWithWorker(videoElement, onObservation, config, clock) {
     try {
       if (canUseVideoFrame) {
         const frame = new VideoFrame(videoElement, { timestamp: Math.round(now * 1000) });
-        worker.postMessage({ type: "frame", t_ms: now, bitmap: frame }, [frame]);
+        worker.postMessage({ type: "frame", t_ms: now, bitmap: frame, speaking: readSpeaking(config) }, [frame]);
       } else {
         const bitmap = await createImageBitmap(videoElement);
-        worker.postMessage({ type: "frame", t_ms: now, bitmap }, [bitmap]);
+        worker.postMessage({ type: "frame", t_ms: now, bitmap, speaking: readSpeaking(config) }, [bitmap]);
       }
     } catch {
       inFlight = false; // 取帧失败（切后台等），下一帧再试

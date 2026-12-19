@@ -199,7 +199,7 @@ cd ..
   `lookingAtCamera` 可作“看回镜头”的补充证据；不新增事件类型，只进调试快照。
 - **自适应静息基线**：不同人静息的 blendshape 差异很大（实测可达 0.1–0.2），所以起判点按最近 600 ms 的
   25% 分位动态抬高（mouthRise 0.07，上限 mouthFloorMax 0.25）；不动时不再报 mouth_motion。
-- **unavailable 防抖**：人脸偶尔丢一两帧很常见，只有人脸稳定 ≥ aceStableMs(600ms) 才重新武装，
+- **unavailable 防抖**：人脸偶尔丢一两帧很常见，只有人脸稳定 ≥ faceStableMs(600ms) 才重新武装，
   且两次上报至少间隔 unavailableCooldownMs(1500ms)。
 - **滑动窗口**（M5）：`windowMs` 默认 600 ms（落在基线 0.5–1 s 内），调试快照给 `window.mean` 与
   `window.activeRatio`，让“仍在续说”可解释；判定仍用 EMA + 连续帧消抖。
@@ -237,7 +237,7 @@ cd ..
 
 ### 个人基线与条件漂移（第 2 步）
 
-- calibrate.js 在 1.5 s 窗口内对**好帧**的 52 维逐维取中位数，聚合成四区域后产出 aseline
+- calibrate.js 在 1.5 s 窗口内对**好帧**的 52 维逐维取中位数，聚合成四区域后产出 baseline
   （{frames, values, regions}），**只留内存、不落库**（文档 §0.4 隐私硬约束）；
 - emotion.setBaseline(baseline) 把它接到强度计算：同一帧在“静息就高”的人身上强度更低；
 - isDrifted(sample, calibration) 监测三类变化：光照（|Δ亮度|>35）、姿态（|Δyaw|>0.3）、
@@ -344,7 +344,7 @@ await startVision(video, onObservation, {
 | --- | --- |
 | 真实模型只能主线程 | worker 是 classic 脚本，不能动态 import ONNX 运行时；**请显式写 `useWorker: false`**。省略时会自动切主线程并 `onNotice`，显式写 `true` 会抛错 |
 | 推理错误必须可见 | 异步分类器 reject 时走 `onClassifierError`（未传则回退 `onError`），由 `createEmotionFromConfig` 统一接线 |
-| 预处理必须与 ision/training/common.py 一致 | 224×224 / bilinear / RGB / ÷255 / ImageNet mean-std；ision/tests/test_preprocess_parity.py 会跨语言比对，任一边改了都会 fail |
+| 预处理必须与 vision/training/common.py 一致 | 224×224 / bilinear / RGB / ÷255 / ImageNet mean-std；vision/tests/test_preprocess_parity.py 会跨语言比对，任一边改了都会 fail |
 | `label_version` | 视觉契约第 2 版可在 `model_result` 中携带，兼容旧服务端时由组帧器裁掉 |
 
 preprocess.js 提供 cropFaceTo224()（按脸框扩成正方形再缩放）与 	oNCHWTensor()（NCHW + 归一化），

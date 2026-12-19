@@ -1,0 +1,194 @@
+{
+  "input": "vision/tests/fixtures/replay-demo.jsonl",
+  "withdrawAt": 4000,
+  "conditions": {
+    "off": {
+      "condition": "off",
+      "frames": 0,
+      "events": [],
+      "eventCount": 0,
+      "pass": {
+        "latency": null,
+        "flips": null,
+        "zero": false,
+        "zeroBasis": "intensity-to-rest-floor",
+        "stop": null
+      },
+      "measured": {
+        "stop": false,
+        "latency": false,
+        "flips": false
+      },
+      "latency": {
+        "startP95": null,
+        "endP95": null
+      },
+      "flipsWorst2s": 0,
+      "adoption": {
+        "adopted": false,
+        "reason": "vision_disabled"
+      }
+    },
+    "normal": {
+      "condition": "normal",
+      "frames": 98,
+      "events": [
+        {
+          "kind": "smile_onset",
+          "state": "start",
+          "start_ms": 1660,
+          "end_ms": null,
+          "at_ms": 1826
+        },
+        {
+          "kind": "smile_onset",
+          "state": "end",
+          "start_ms": 1660,
+          "end_ms": null,
+          "at_ms": 2407
+        },
+        {
+          "kind": "brow_flash",
+          "state": "start",
+          "start_ms": 2739,
+          "end_ms": null,
+          "at_ms": 2822
+        },
+        {
+          "kind": "brow_flash",
+          "state": "end",
+          "start_ms": 2739,
+          "end_ms": null,
+          "at_ms": 2988
+        },
+        {
+          "kind": "blink",
+          "state": "start",
+          "start_ms": 3237,
+          "end_ms": null,
+          "at_ms": 3320
+        },
+        {
+          "kind": "blink",
+          "state": "end",
+          "start_ms": 3237,
+          "end_ms": null,
+          "at_ms": 3486
+        },
+        {
+          "kind": "gaze_aversion",
+          "state": "start",
+          "start_ms": 3818,
+          "end_ms": null,
+          "at_ms": 4067
+        },
+        {
+          "kind": "gaze_aversion",
+          "state": "end",
+          "start_ms": 3818,
+          "end_ms": null,
+          "at_ms": 4482
+        },
+        {
+          "kind": "head_turn",
+          "state": "start",
+          "start_ms": 4565,
+          "end_ms": null,
+          "at_ms": 4565
+        }
+      ],
+      "eventCount": 9,
+      "pass": {
+        "latency": true,
+        "flips": true,
+        "zero": true,
+        "zeroBasis": "intensity-to-rest-floor",
+        "stop": true
+      },
+      "measured": {
+        "stop": true,
+        "latency": true,
+        "flips": true
+      },
+      "latency": {
+        "startP95": 249,
+        "endP95": 0
+      },
+      "flipsWorst2s": 1,
+      "adoption": {
+        "adopted": true,
+        "reason": "vision_available"
+      }
+    },
+    "withdraw": {
+      "condition": "withdraw",
+      "frames": 98,
+      "events": [
+        {
+          "kind": "smile_onset",
+          "state": "start",
+          "start_ms": 1660,
+          "end_ms": null,
+          "at_ms": 1826
+        },
+        {
+          "kind": "smile_onset",
+          "state": "end",
+          "start_ms": 1660,
+          "end_ms": null,
+          "at_ms": 2407
+        },
+        {
+          "kind": "brow_flash",
+          "state": "start",
+          "start_ms": 2739,
+          "end_ms": null,
+          "at_ms": 2822
+        },
+        {
+          "kind": "brow_flash",
+          "state": "end",
+          "start_ms": 2739,
+          "end_ms": null,
+          "at_ms": 2988
+        },
+        {
+          "kind": "blink",
+          "state": "start",
+          "start_ms": 3237,
+          "end_ms": null,
+          "at_ms": 3320
+        },
+        {
+          "kind": "blink",
+          "state": "end",
+          "start_ms": 3237,
+          "end_ms": null,
+          "at_ms": 3486
+        }
+      ],
+      "eventCount": 6,
+      "pass": {
+        "latency": true,
+        "flips": true,
+        "zero": true,
+        "zeroBasis": "intensity-to-rest-floor",
+        "stop": true
+      },
+      "measured": {
+        "stop": true,
+        "latency": true,
+        "flips": true
+      },
+      "latency": {
+        "startP95": 166,
+        "endP95": 0
+      },
+      "flipsWorst2s": 1,
+      "adoption": {
+        "adopted": false,
+        "reason": "vision_withdrawn"
+      }
+    }
+  }
+}

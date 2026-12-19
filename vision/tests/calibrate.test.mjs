@@ -53,7 +53,7 @@ test("太暗 → low；脸太小或侧过去 → unavailable", () => {
   assert.equal(far.verdict, "unavailable");
   assert.equal(far.guidance.distance, "far");
 
-  const turned = summarize([sample({ yaw: 0.6 })]);
+  const turned = summarize([sample({ yaw: 10 })]);
   assert.equal(turned.verdict, "unavailable");
   assert.equal(turned.guidance.headPose, "turned");
 });

@@ -6,6 +6,7 @@ import {
   VISION_EVENTS_V2,
   assertVisionFrame,
   toAffectStateFrame,
+  toVisionFrame,
 } from "../runtime/emit.js";
 import { createEmotionTracker } from "../runtime/emotion.js";
 
@@ -50,4 +51,57 @@ test("toAffectStateFrame：缺 affect / 数值越界 / unavailable 都要报错"
   const unavailable = stateAt();
   unavailable.quality = "unavailable";
   assert.throws(() => toAffectStateFrame(unavailable, { sessionId: "S", seq: 0 }), /unavailable/);
+});
+
+test("toAffectStateFrame：无人脸/无虹膜时 tracker 的 gaze/head=null 会被省略（回归 #52 F1）", () => {
+  const state = stateAt();
+  assert.equal(state.gaze, null, "前置：单帧 smile 时没有 gaze/head");
+  assert.equal(state.head, null);
+  const frame = toAffectStateFrame(state, { sessionId: "S-test", seq: 0 });
+  assert.equal("gaze" in frame, false, "gaze=null 不得写入 affect_state 帧");
+  assert.equal("head" in frame, false, "head=null 不得写入 affect_state 帧");
+  // 有值时仍然保留
+  const withData = toAffectStateFrame(
+    { ...state, gaze: { gazeX: 0.1, gazeY: 0.2, source: "iris" }, head: { yaw: 5 } },
+    { sessionId: "S-test", seq: 1 },
+  );
+  assert.deepEqual(withData.gaze, { gazeX: 0.1, gazeY: 0.2, source: "iris" });
+  assert.deepEqual(withData.head, { yaw: 5 });
+});
+
+test("assertVisionFrame：affect_state 显式 gaze/head=null 或非对象必须拒绝（与服务端 parse_frame 一致）", () => {
+  const base = toAffectStateFrame(stateAt(), { sessionId: "S", seq: 0 });
+  assert.throws(
+    () => assertVisionFrame({ ...base, gaze: null }, { allowedEvents: VISION_EVENTS_V2 }),
+    /gaze 不能为 null/,
+  );
+  assert.throws(
+    () => assertVisionFrame({ ...base, head: null }, { allowedEvents: VISION_EVENTS_V2 }),
+    /head 不能为 null/,
+  );
+  assert.throws(
+    () => assertVisionFrame({ ...base, gaze: 1 }, { allowedEvents: VISION_EVENTS_V2 }),
+    /gaze 必须是对象/,
+  );
+  assert.throws(
+    () => assertVisionFrame({ ...base, head: [] }, { allowedEvents: VISION_EVENTS_V2 }),
+    /head 必须是对象/,
+  );
+  // 省略字段是合法的
+  assert.doesNotThrow(() => assertVisionFrame(base, { allowedEvents: VISION_EVENTS_V2 }));
+});
+
+test("v2 帧：gaze/head/blink/affect 为 null 时省略字段（契约 object 不接受 null）", () => {
+  const frame = toVisionFrame(
+    {
+      t_ms: 100, event: "model_result", confidence: 0.8, quality: "good",
+      labels: [{ label_id: "neutral", score: 0.8 }], model_version: "fer8-v2",
+      gaze: null, head: null, blink: null, affect: null, events: null,
+    },
+    { sessionId: "s1", seq: 1 },
+    { contractVersion: 2 },
+  );
+  for (const key of ["gaze", "head", "blink", "affect", "events"]) {
+    assert.equal(key in frame, false, `不应写入 ${key}: null`);
+  }
 });

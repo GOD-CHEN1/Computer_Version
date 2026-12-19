@@ -63,10 +63,11 @@ test("pipeline 在 calibrateMs 到点后回调一次 onCalibration（M2）", () 
   const reports = [];
   const pipeline = createPipeline({ calibrateMs: 200, onCalibration: (result) => reports.push(result) });
   const base = { landmarks: centeredFace(), blendshapes: blend([["jawOpen", 0.01]]), brightness: 130 };
-  for (let t = 0; t <= 400; t += 50) pipeline.feed({ ...base, t_ms: t });
+  // 200 ms 窗口 + 40 ms 步进 → 6 帧，达到默认 minFrames=6
+  for (let t = 0; t <= 400; t += 40) pipeline.feed({ ...base, t_ms: t });
   assert.equal(reports.length, 1, "应只上报一次");
   assert.equal(reports[0].verdict, "good");
-  assert.ok(reports[0].frames >= 4);
+  assert.ok(reports[0].frames >= 6);
 
   pipeline.feed({ ...base, t_ms: 500 });
   assert.equal(reports.length, 1, "上报后不再重复");

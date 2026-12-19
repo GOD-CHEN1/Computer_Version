@@ -14,6 +14,8 @@
 var visionLandmarker = null;
 var visionPipeline = null;
 var visionEmotion = null;
+// 会话级聚合（P0-1）：只累计计数，不保存原始帧；与主线程共用同一个 reporter 封装
+var visionReporter = null;
 var visionScheduler = null;
 var visionGovernor = null;
 var visionProbe = null;
@@ -70,9 +72,11 @@ async function visionInit(config) {
     thresholds: config.thresholds,
     calibrateMs: config.calibrateMs || 0,
     onCalibration: function (result) {
+      // 校准结束后强制第一条标签：否则校准期的 lastLabel 会让稳定输入只剩一条分类
+      if (visionEmotion) visionEmotion.forceNextLabel();
       self.postMessage({ type: "calibration", result: result });
-      // 52 维基线喂给强度计算（若表情模块已建好）
-      if (visionEmotion && result && result.baseline) visionEmotion.setBaseline(result.baseline);
+      // 52 维基线喂给强度计算（若表情模块已建好）；重采失败时清空旧基线，与主线程一致
+      if (visionEmotion) visionEmotion.setBaseline(result && result.baseline ? result.baseline : null);
     },
     onCalibrationStale: function (reasons) {
       self.postMessage({ type: "calibrationStale", reasons: reasons });
@@ -85,8 +89,10 @@ async function visionInit(config) {
   visionEmotion = config.emotion === false ? null : createEmotionTracker({
     intervalMs: config.emotionIntervalMs,
     stateIntervalMs: config.emotionStateIntervalMs || config.emotionIntervalMs,
+    // 与主线程同源：emotionTemporal 布尔 true 才开启时序证据
     temporal: config.emotionTemporal === true,
     minScore: config.emotionMinScore,
+    speechPolicy: config.emotionSpeechPolicy,
     // 异步分类器（若主线程把错误转发进来）不能静默：回传主线程由页面展示
     onClassifierError: function (error) {
       self.postMessage({ type: "classifierError", message: String((error && error.message) || error) });
@@ -95,6 +101,15 @@ async function visionInit(config) {
   // 若校准在表情模块创建之前就已产出（极短窗口），补一次
   if (visionEmotion && visionPipeline.baseline) visionEmotion.setBaseline(visionPipeline.baseline);
   // 分时调度（与主线程同一套语义）：正常每帧全跑，超预算才丢姿态/手势
+  visionReporter = config.visionState
+    ? createVisionStateReporter({
+        window: createSessionWindow(config.visionStateWindows || { shortMs: 2000, midMs: 12000, longMs: 60000 }),
+        intervalMs: config.visionStateIntervalMs || 1000,
+        onState: function (summary) {
+          self.postMessage({ type: "visionState", summary: summary });
+        },
+      })
+    : null;
   visionScheduler = createFrameScheduler({ schedule: config.schedule });
   visionGovernor = createBudgetGovernor({
     budgetMs: config.budgetMs || (1000 / Math.max(6, config.fps || 12)) * 1.3,
@@ -180,23 +195,42 @@ self.onmessage = async function (event) {
       };
       visionPipeline.feed(frame);
       if (visionEmotion && !frame.blendshapes && visionConfig.emotionTemporal === true) visionEmotion.reset();
+      var snapshot = visionPipeline.debug();
+      var head = null;
+      try { head = headPose(face); } catch (e) { head = null; }
+      var gaze = null;
+      try { gaze = eyeGaze(face); } catch (e) { gaze = null; }
+      var extras = {
+        gaze: gaze,
+        head: head,
+        plan: plan,
+        speaking: message.speaking === true,
+        qualityReasons: snapshot.reasons || [],
+      };
+      var model = null;
       if (visionEmotion && frame.blendshapes) {
-        var snapshot = visionPipeline.debug();
-        var head = null;
-        try { head = headPose(face); } catch (e) { head = null; }
-        var gaze = null;
-        try { gaze = eyeGaze(face); } catch (e) { gaze = null; }
-        var model = visionEmotion.update(frame.blendshapes, tMs, snapshot.quality, {
-          gaze: gaze,
-          head: head,
-          plan: plan,
+        model = visionEmotion.update(frame.blendshapes, tMs, snapshot.quality, extras);
+      }
+      // 会话聚合与 emotion/model 解耦：无脸/unavailable/emotion:false 也喂样本
+      if (visionReporter) {
+        var gazeX = gaze && Number.isFinite(gaze.gazeX) ? gaze.gazeX : null;
+        visionReporter.push({
+          tMs,
+          face,
+          quality: snapshot.quality,
+          snapshot,
+          model,
+          gazeX,
+          gazeSource: model && model.gaze ? model.gaze.source : (gaze ? gaze.source : null),
         });
+      }
+      if (model) {
         // 弱证据不发 model_result（labels 必须非空；未知结果不触发分类反馈）
         // 12 Hz 过程量回传：页面录制基线报告需要（只在页面传了 onEmotion 时才开）
-        if (model && visionConfig && visionConfig.stateStream) {
+        if (visionConfig && visionConfig.stateStream) {
           self.postMessage({ type: "state", state: Object.assign({}, model, { quality: snapshot.quality }) });
         }
-        if (model && model.emit_model_result && model.labels.length > 0) {
+        if (model.emit_model_result && model.labels.length > 0) {
           var payload = {
             t_ms: model.t_ms,
             labels: model.labels,
@@ -205,7 +239,7 @@ self.onmessage = async function (event) {
           };
           var extended = [
             "regions", "asym", "intensity", "affect", "events", "blink", "gaze", "head",
-            "emission_status", "label_version", "source",
+            "emission_status", "label_version", "source", "baseline_frames",
           ];
           for (var i = 0; i < extended.length; i++) {
             if (model[extended[i]] !== undefined) payload[extended[i]] = model[extended[i]];
