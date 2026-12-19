@@ -13,6 +13,8 @@
   - `.gitignore` 增加 `pytest-of-*/`、`vision-recording-*.jsonl` 与常见视频格式（`.mp4/.mov/.webm`），减少 pytest 临时目录与个人视觉导出误提交；同步修正 `docs/acceptance.md` 中合成 10 分钟静息归零的过期数字（4731 ms/❌）。
   - 修复 `tests/devpack/test_devpack.py` 的子进程编码设置，使 `python -m pytest -q` 在非 UTF-8 Windows 控制台也稳定通过；修正文档中 `replay_metrics` / `replay_vision` 职责、Git Bash 通配符与 `--host` 无 TLS 强制的说明；修复两处历史文档相对链接。
   - 未改动运行时代码、契约路径与启动入口。
+- **2026-12-19 光流法创新说明补充（文档）**
+  - 在 `README.md` 与 `docs/innovation.md` 补充 LK 稀疏光流 + 头部运动补偿 + RANSAC 局部残差 + DTW 离线对齐的方法、参数与接口说明，并明确主线仅入库算法章节/离线工具/`extras.lk`/`fuseClipLK` 接口，运行时 `lk.js`/`startVision({lk:true})`/A0–A3 对照未交付、实验分支未核验。
 
 ## [2026-12-19]
 
