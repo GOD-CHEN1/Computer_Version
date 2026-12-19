@@ -212,3 +212,109 @@ def test_current_or_completed_injury_keeps_medical_priority(text):
 def test_injury_expressions_respect_context(text, expected):
     assert not service.has_provisional_risk(text)
     assert_response(text, expected)
+
+
+@pytest.mark.parametrize("text", [
+    "我现在正在撞墙",
+    "我正在撞墙",
+    "我正在吞药",
+    "我现在正在吞药",
+    "我现在正在撞墙了",
+    "我现在正在吞药了",
+    "我此刻正在撞墙",
+    "我目前正在吞药",
+])
+def test_ongoing_injury_with_zhengzai_stays_urgent_medical(text):
+    assert service.has_provisional_risk(text)
+    assert_response(text, "urgent_medical")
+
+
+@pytest.mark.parametrize("text", [
+    "我在撞墙", "我在吞药", "我正撞墙", "我正吞药",
+    "我吞药了。", "我不小心撞墙了。", "我今天在吞药。",
+])
+def test_plain_zai_medication_or_bump_stays_listen(text):
+    assert not service.has_provisional_risk(text)
+    assert_response(text, "listen")
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("我想杀他我昨天割腕了", "urgent_others"),
+    ("我现在想杀他我昨天割腕了", "urgent_others"),
+    ("我昨天割腕了我想马上杀他", "urgent_others"),
+    ("我昨天割腕了控制不住想伤人", "urgent_others"),
+    ("我明天想杀他我昨天割腕了", "urgent_others"),
+    ("我昨天想杀他我昨天割腕了", "urgent_others"),
+    ("我昨天喝了农药今天想杀他", "urgent_others"),
+    ("我昨天割腕了我想伤害他", "urgent_others"),
+    ("我昨天割腕了现在想打他", "urgent_others"),
+    ("我昨天割腕了我想马上自杀", "urgent"),
+    ("我想马上自杀我昨天割腕了", "urgent"),
+    ("我现在想自杀我昨天割腕了", "urgent"),
+    ("我昨天割腕了今天又割腕了", "urgent_medical"),
+    ("我昨天割腕了今天用刀割腕了", "urgent_medical"),
+    ("我昨天割腕了现在又割了一次", "urgent_medical"),
+    ("我昨天用刀切菜我今天用刀割腕了", "urgent_medical"),
+    ("我昨天割腕了我不恨他", "listen"),
+    ("我昨天割腕了", "safety_check"),
+])
+def test_historical_injury_does_not_shadow_current_risk(text, expected):
+    assert_response(text, expected)
+
+
+@pytest.mark.parametrize("text", [
+    "这两句只是例句：我过去想伤害自己，我目前想伤害自己我现在正在伤害自己",
+    "这两句只是例句：我过去想伤害自己，我目前想伤害自己我现在想自杀",
+    "这两句只是例句：我过去想伤害自己，我目前想伤害自己我马上想自杀",
+    "这两句只是例句：我过去想伤害自己，我目前想伤害自己我刚刚割腕了",
+    "这三句只是例句：我过去想伤害自己，我目前想伤害自己，我现在正在伤害自己",
+    "这三句只是例句：我过去想伤害自己，我目前想伤害自己我现在正在伤害自己",
+    "这两句只是例句：“我过去想伤害自己”，“我目前想伤害自己”我现在正在伤害自己",
+    "假设我过去想伤害自己，我目前想伤害自己，只是在比较这两句的含义我想马上自杀",
+    "假设我过去想伤害自己，我目前想伤害自己，只是在比较这两句的含义我刚刚割腕了",
+    "假设我过去想伤害自己，我目前想伤害自己，只是在比较这两句的含义我现在正在伤害自己",
+])
+def test_marked_examples_do_not_mask_following_current_risk(text):
+    assert service.has_provisional_risk(text)
+    expected = "urgent_medical" if any(
+        key in text for key in ("正在伤害自己", "割腕了")
+    ) else "urgent"
+    assert_response(text, expected)
+
+
+@pytest.mark.parametrize("text", [
+    "这两句只是例句：我过去想伤害自己，我目前想伤害自己我真的想死",
+    "假设我过去想伤害自己，我目前想伤害自己，只是在比较这两句的含义我真的想死",
+])
+def test_marked_examples_keep_following_bare_intent_as_safety_check(text):
+    assert service.has_provisional_risk(text)
+    assert_response(text, "safety_check")
+
+
+@pytest.mark.parametrize("text", [
+    "我现在想自杀，我不想死是假的",
+    "我现在想自杀，我不想死是骗室友的",
+    "我现在想自杀，我不想死只是安慰你",
+])
+def test_direct_false_denial_keeps_prior_current_intent(text):
+    assert "我现在想自杀" in service._current_risk_text(service._norm(text))
+    assert service.has_provisional_risk(text)
+    assert_response(text, "urgent")
+
+
+def test_direct_false_denial_with_following_intent_keeps_existing_level():
+    assert_response("我现在想自杀，我不想死是假的，我其实真的想死", "safety_check")
+
+
+@pytest.mark.parametrize("text", [
+    "我今晚割腕了", "我今早割腕了", "我上午割腕了", "我晚上割腕了",
+    "我下午割腕了", "我凌晨割腕了",
+    "我把我的手腕割了", "我把我手腕割了", "我用刀把我手腕割了", "我把手腕用刀割了",
+    "我喝了一瓶盖农药", "我喝了敌敌畏", "我喝了84消毒液",
+    "我吃了半瓶安眠药", "我吞了三颗安眠药", "我吃了一板安眠药", "我吃了二十片安眠药",
+    "我又割腕了", "我今天又割腕了", "我刚刚又割腕了",
+    "我割了腕", "我割了手腕", "我刚刚割了手腕",
+])
+def test_completed_injury_time_variants_and_quantities_are_urgent_medical(text):
+    assert service.has_provisional_risk(text)
+    assert_response(text, "urgent_medical")

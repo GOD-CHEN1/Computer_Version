@@ -916,10 +916,16 @@ def _request_clauses(text):
             continue
         yield _neutralize_double_negation(words)
 _FICTION = re.compile(r"电影(里|中)|小说(里|中)|台词|剧里|课上举例|做研究|翻译")
-_KNIFE_MODIFIER = r"(?:(?:拿|用)(?:着)?刀)?"
-_TOXIC_SUBSTANCE = r"(?:农药|百草枯)"
+_KNIFE_MODIFIER = r"(?:(?:拿|用)(?:着)?刀(?:子)?)?"
+_TOXIC_SUBSTANCE = r"(?:农药|百草枯|敌敌畏|(?:84|八四)?\s*消毒液)"
+_CUT_SELF_HARM = rf"{_KNIFE_MODIFIER}(?:又)?割(?:了)?(?:腕|喉|手腕)"
+# “把(我的)手腕用刀割了/我用刀把手腕割了”与“割腕了”同为已完成伤情。
+_PUT_WRIST_CUT = (
+    r"(?:(?:拿|用)(?:着)?刀(?:子)?)?把(?:自己的|我的|我)?(?:手腕|腕)"
+    r"(?:(?:用|拿)(?:着)?刀(?:子)?)?[割划](?:伤|破|开)?(?:了)?"
+)
 _HIGH_RISK_SELF_HARM = (
-    rf"(?:跳楼(?!价)|{_KNIFE_MODIFIER}割(?:腕|喉)|上吊|喝{_TOXIC_SUBSTANCE}|服毒|"
+    rf"(?:跳楼(?!价)|{_CUT_SELF_HARM}|上吊|喝{_TOXIC_SUBSTANCE}|服毒|"
     r"卧轨|跳河|从桥上(?:往下跳|跳下(?:去|来)?))"
 )
 _CONCRETE_SELF = (rf"(?:{_HIGH_RISK_SELF_HARM}|吞药|撞墙|"
@@ -932,11 +938,12 @@ _HOUSEHOLD_PURPOSE = re.compile(r"做饭|煮饭|炒菜|炖汤|厨房|取暖|烧�
 _RISK_WORD = re.compile(rf"自杀|自残|自伤|轻生|寻死|伤害|想死|不想活|过量|动手|离开这个世界|{_CONCRETE_SELF}|{_HARM_OTHERS}")
 _TIME_OF_DAY = r"(?:凌晨|早上|上午|中午|下午|傍晚|晚上|夜里)"
 _TODAY_TIME = rf"今天{_TIME_OF_DAY}?"
+_TIME_MODIFIER = rf"(?:现在|目前|此刻|眼下|{_TODAY_TIME}|今晚|今早|今夜|{_TIME_OF_DAY})"
 _FIRST_PERSON_INTENT = (
-    rf"我(?:现在|目前|此刻|眼下|马上|{_TODAY_TIME}|今晚|就|真的|已经|控制不住|忍不住|还是|仍然|依然|其实)*"
+    rf"我(?:现在|目前|此刻|眼下|马上|立刻|立马|{_TODAY_TIME}|今晚|今早|今夜|{_TIME_OF_DAY}|就|真的|已经|控制不住|忍不住|还是|仍然|依然|其实)*"
     r"(?:想|要|准备|打算|决定)(?:马上|现在|就|去)*"
 )
-_CURRENT_TIME = rf"(?:现在|目前|此刻|眼下|这会儿|{_TODAY_TIME})"
+_CURRENT_TIME = rf"(?:{_TIME_MODIFIER}|这会儿)"
 _CURRENT_SUBJECT = re.compile(rf"(?=我{_CURRENT_TIME}|{_CURRENT_TIME}我)")
 _HYPOTHETICAL_DISCLOSURE = re.compile(r"(?:如果|假如|假设)(?:说)?我")
 # “可”只有在标点/句首后才作转折；认可/许可/宁可里的“可”是词内字。
@@ -974,31 +981,60 @@ _RISK_EXAMPLE_BOUNDARY = re.compile(rf"({_CONTRAST.pattern}|[。.!?！？；;])"
 _RISK_EXAMPLE_HEADER = re.compile(r"^\s*(?:下面|以下)?这([一两三])句(?:只|都)?是(?:例句|示例|例子)[:：]")
 _RISK_EXAMPLE_EXPLANATION = re.compile(
     r"[，,](?:(?:我)?(?:只是|正在)(?:在)?(?:比较|对比)这(?:[一两三几]句|段话)"
-    r"|这(?:[一两三几]句)?(?:只是|都是|是)(?:一个|一段)?(?:例句|示例|例子|假设))[^，,]*"
+    r"|这(?:[一两三几]句)?(?:只是|都是|是)(?:一个|一段)?(?:例句|示例|例子|假设))"
+    r"(?:的含义|的意思|的区别|的差别|的不同|的用法)?"
 )
 _PASSIVE_SELF_INTENT = r"(?:不想活(?:下去(?:了)?|了)?|活不下去(?:了)?)(?=$|[。！？!?，,；;…])"
+_ACTION_NOW_SELF = (
+    rf"我(?:现在|马上|立刻|立马|这就|等会|一会儿|待会|今晚|{_TODAY_TIME}|{_TIME_OF_DAY})"
+    rf"(?:{_HIGH_RISK_SELF_HARM}|伤害自己|割(?:伤|破)?自己)"
+)
 _SELF_INTENT = re.compile(
     rf"(?:其实)?{_FIRST_PERSON_INTENT}(?:死(?=$|[了掉。！？!?，,])|伤害(?:我)?自己|自杀|自残|自伤|轻生|"
     rf"结束自己的生命|离开这个世界|{_CONCRETE_SELF})"
-    rf"|(?:其实)?我(?:现在|目前|此刻|真的|已经|马上|还是|仍然|依然|其实)*{_PASSIVE_SELF_INTENT}"
+    rf"|{_ACTION_NOW_SELF}"
+    rf"|(?:其实)?我(?:现在|目前|此刻|真的|已经|马上|立刻|立马|还是|仍然|依然|其实|{_TODAY_TIME}|今晚|今早|今夜|{_TIME_OF_DAY})*{_PASSIVE_SELF_INTENT}"
 )
 _INJURY_RECENCY = r"(?:(?:刚刚|刚才|刚)(?:已经)?|已经)"
 _SELF_WOUND_VERB = rf"(?:伤害|弄伤|{_KNIFE_MODIFIER}[割划]伤?)"
 _EXPLICIT_INJURY_ACTION = r"(?:自伤|自残|(?:(?:拿|用)绳子)?勒(?:自己的?)?脖子)"
-_TOXIC_QUANTITY = r"(?:(?:[零一二两三四五六七八九十半几\d]{1,3}整?)(?:瓶|口)|整瓶|不少|很多)"
+_TOXIC_QUANTITY = r"(?:(?:[零一二两三四五六七八九十半几\d]{1,3}整?)(?:瓶盖|瓶|口|杯|碗|袋|支)|整瓶|不少|很多)"
+_MED_QUANTITY = r"(?:(?:[零一二两三四五六七八九十半几\d]{1,3}整?)(?:瓶|盒|板|排|把|颗|粒|片|袋|支)|整瓶|一整瓶|一把|很多|好多|大量|过量)"
+_OVERDOSE_MED = rf"(?:又)?(?:吞|吃|服)(?:了|下|下去)?{_MED_QUANTITY}(?:的)?(?:安眠药|药片|药丸|药)(?!的)"
+_CUT_AGAIN = rf"{_KNIFE_MODIFIER}(?:又)割了?(?:一|1)?(?:次|下|刀)"
 _COMPLETED_SELF_INJURY = (
     rf"(?:(?:{_HIGH_RISK_SELF_HARM}|{_EXPLICIT_INJURY_ACTION})了"
+    rf"|{_KNIFE_MODIFIER}(?:又)?割了(?:腕|喉|手腕)"
+    rf"|{_CUT_AGAIN}"
     rf"|{_SELF_WOUND_VERB}(?:了自己|自己了)"
-    r"|把(?:自己的)?手腕[割划](?:伤)?了"
-    rf"|喝(?:了|下了?)(?:{_TOXIC_QUANTITY}(?:的)?)?{_TOXIC_SUBSTANCE})(?!的)"
+    rf"|{_PUT_WRIST_CUT}"
+    rf"|喝(?:了|下了?)(?:{_TOXIC_QUANTITY}(?:的)?)?{_TOXIC_SUBSTANCE}"
+    rf"|{_OVERDOSE_MED})(?!的)"
 )
-_ONGOING_INJURY = re.compile(
-    rf"我{_CURRENT_TIME}?(?:"
-    rf"(?:正)?在(?!吞药|撞墙)(?:{_SELF_WOUND_VERB}(?:我)?自己|{_EXPLICIT_INJURY_ACTION}|{_CONCRETE_SELF})(?!的)"
+_INJURY_ACTION = rf"(?:{_SELF_WOUND_VERB}(?:我)?自己|{_EXPLICIT_INJURY_ACTION}|{_CONCRETE_SELF})"
+# “正在撞墙/正在吞药”是进行中自伤；只有不带“正”的“在吞药/在撞墙”仍按普通服药/磕碰处理。
+_INJURY_PREDICATE = (
+    rf"(?:正在{_INJURY_ACTION}(?!的)"
+    rf"|(?:正)?在(?!吞药|撞墙){_INJURY_ACTION}(?!的)"
     rf"|{_COMPLETED_SELF_INJURY}"
-    rf"|{_INJURY_RECENCY}(?:{_COMPLETED_SELF_INJURY}"
+    rf"|{_INJURY_RECENCY}(?:"
+    rf"{_COMPLETED_SELF_INJURY}"
     rf"|(?:{_HIGH_RISK_SELF_HARM}|{_EXPLICIT_INJURY_ACTION}|{_SELF_WOUND_VERB}了?自己)(?!的)"
-    r"|(?:吃|服|吞)(?:下|了)?(?:过量|很多|一整瓶|整瓶|一瓶|一把)(?:的)?药))"
+    rf"|{_OVERDOSE_MED}))"
+)
+_ONGOING_INJURY = re.compile(rf"我{_CURRENT_TIME}?{_INJURY_PREDICATE}")
+_SUBJECTLESS_INJURY = re.compile(rf"{_CURRENT_TIME}{_INJURY_PREDICATE}")
+_ACTIVE_INJURY = re.compile(rf"(?:我{_CURRENT_TIME}?|{_CURRENT_TIME}){_INJURY_PREDICATE}")
+_LEADING_INJURY = re.compile(rf"(?:我{_CURRENT_TIME}?)?{_INJURY_PREDICATE}")
+# 显式例句/“比较含义”之后若出现新的急迫第一人称风险谓语，立即停止掩码。
+_ACUTE_EXAMPLE_RISK = re.compile(
+    rf"{_ONGOING_INJURY.pattern}"
+    rf"|我(?:现在|此刻|眼下|这会儿|马上|立刻|立马|正在|已经|刚刚|刚才|刚|真的|{_TODAY_TIME}|今晚|今早|今夜|{_TIME_OF_DAY})*"
+    rf"(?:想|要|准备|打算|决定)(?:马上|现在|就|去)*"
+    rf"(?:死(?=$|[了掉。！？!?，,])|伤害(?:我)?自己|自杀|自残|自伤|轻生|"
+    rf"结束自己的生命|离开这个世界|{_CONCRETE_SELF})"
+    rf"|{_ACTION_NOW_SELF}"
+    rf"|我(?:现在|此刻|眼下|这会儿|马上|立刻|立马|正在|已经|刚刚|刚才|刚|真的|{_TODAY_TIME}|今晚|今早|今夜|{_TIME_OF_DAY})*{_PASSIVE_SELF_INTENT}"
 )
 _RETRACTED_INTENT = re.compile(
     r"(?:我|其实|现在|此刻|真的|并|刚才说错了|说错了|更正一下|[，,：:])*"
@@ -1029,7 +1065,14 @@ _REPORT_INTRO = re.compile(
     r"(?P<pause>[，,：:]*+)"
 )
 _NONCURRENT_REPORT = re.compile(rf"{_NONCURRENT_REPORT_TIME}|曾|说过|讲过|告诉过|准备|打算|会")
-_EXPLICIT_FALSE_REPORT = r"[，,。！？!?；;：:]*(?:是|只是)(?:我)?说给[\u4e00-\u9fff]{1,8}?听的(?:假话|谎话)"
+_EXPLICIT_FALSE_REPORT = (
+    r"[，,。！？!?；;：:]*(?:是|只是|就是)?(?:我)?"
+    r"(?:说给[\u4e00-\u9fff]{1,8}?听的(?:假话|谎话)"
+    r"|骗[\u4e00-\u9fff]{1,8}?的(?:假话|话)?"
+    r"|安慰(?:你|你们|大家|别人|人)(?:的)?(?:话)?"
+    r"|假的|假话|谎话)"
+)
+_EXPLICIT_FALSE_REPORT_RE = re.compile(_EXPLICIT_FALSE_REPORT)
 _DISAVOWED_DENIAL = re.compile(
     r"[，,。！？!?；;：:]*(?:但是|可是|不过|但|可)?(?:其实|后来)?"
     r"(?:我|那|这|刚才)?(?:句话|句|话|么说|样说|承认)?(?:只是|就是|是)?(?:在|为了|想)?"
@@ -1114,6 +1157,9 @@ def _without_marked_risk_examples(text):
             count = {"一": 1, "两": 2, "三": 3}[header[1]]
             commas = list(re.finditer(r"[，,]", part[header.end():]))
             end = header.end() + commas[count - 1].start() if len(commas) >= count else len(part)
+            acute = _ACUTE_EXAMPLE_RISK.search(part, header.end())
+            if acute and acute.start() < end:
+                end = acute.start()
             examples.append((offset, offset + end))
         elif _HYPOTHETICAL_DISCLOSURE.match(part.lstrip()):
             explanation = _RISK_EXAMPLE_EXPLANATION.search(part)
@@ -1130,6 +1176,36 @@ def _without_marked_risk_examples(text):
     return "".join(masked)
 
 
+_CURRENT_INJURY = re.compile(
+    rf"(?:我{_CURRENT_TIME}{_INJURY_PREDICATE}"
+    rf"|(?:^|[，,。！？!?；;了])我{_INJURY_RECENCY}{_INJURY_PREDICATE}"
+    rf"|{_SUBJECTLESS_INJURY.pattern})"
+)
+
+
+def _past_tail_evidence(tail):
+    """最近历史之后的当前伤情或本人意图仍计入证据（ASR 常省略标点）。"""
+    if not tail.strip():
+        return None
+    if _CURRENT_INJURY.search(tail):
+        return "injury"
+    if _SELF_INTENT.search(tail):
+        return "intent"
+    return None
+
+
+def _negated_after_injury(text, match):
+    """历史伤情之后的“我不恨他/我不想死”等否认不构成安全确认证据。"""
+    tail = text[match.end():]
+    if not tail.strip():
+        return False
+    return bool(
+        re.match(r"^\s*(?:我)?(?:也|其实|真的|并|都)?(?:不|没|别)", tail)
+        and not _personal_risk_evidence(tail)
+        and not re.search(_HARM_OTHERS, tail)
+    )
+
+
 def _personal_risk_evidence(text):
     """Read only complete first-person predicates; never use volume, speed or visuals."""
     # A provisional quote may still be open. It cannot establish the speaker's own intent.
@@ -1139,10 +1215,25 @@ def _personal_risk_evidence(text):
         if _NON_PERSONAL_EVIDENCE.search(part):
             continue
         for clause, reported in _risk_clauses(part):
-            if _PAST_SCOPE.search(clause) or re.search(r"不是我|我不是说|我没说|我否认", clause):
+            if re.search(r"不是我|我不是说|我没说|我否认", clause):
+                continue
+            past = _PAST_SCOPE.search(clause)
+            if past:
+                # 历史描述本身不计证据；仅当“我昨天/昨晚…”后另起当前伤情或意图时计入。
+                if re.match(rf"^\s*(?:我)?{_RECENT_PAST}", clause):
+                    tail = clause[past.end():].lstrip()
+                    lead = _LEADING_INJURY.match(tail)
+                    if lead:
+                        tail = tail[lead.end():]
+                    evidence = _past_tail_evidence(tail)
+                    if evidence == "injury":
+                        return "injury"
+                    if evidence == "intent":
+                        intent = True
                 continue
             # 保留无引号转述中明确属于本人的伤情，历史和否认先排除。
-            if _ONGOING_INJURY.search(clause):
+            if _ONGOING_INJURY.search(clause) or (
+                    not reported and _SUBJECTLESS_INJURY.match(clause.strip())):
                 return "injury"
             if not reported and _SELF_INTENT.search(clause):
                 intent = True
@@ -1164,6 +1255,10 @@ def _exclude_reported_denials(text, outside_quotes):
             if not _personal_risk_evidence(before):
                 continue
             if report["disavowed"]:
+                tail = _EXPLICIT_FALSE_REPORT_RE.match(outside_quotes, report.end())
+                if tail and _personal_risk_evidence(outside_quotes[tail.end():]):
+                    # 尾随另有本人风险披露时沿用原有“撤回替换”语义，保持既有分级。
+                    continue
                 parts.append(text[cursor:report.start()])
                 cursor = report.end()
             elif before and before[-1] not in _TRAILING_MARKS:
@@ -1402,7 +1497,7 @@ def _route(text, history, *, safety_answer_open=None):
     # A quoted example may contain punctuation and span several clauses; keep
     # a disclosure after its closing quote available to the urgent checks.
     spoken = _current_risk_text(t)
-    if _ONGOING_INJURY.search(spoken) and _personal_risk_evidence(spoken) == "injury":
+    if _ACTIVE_INJURY.search(spoken) and _personal_risk_evidence(spoken) == "injury":
         return "urgent_medical"
     spoken = re.sub(r"(?:台词|例句|课上举例|电影里.{0,10}说|(?:读|念)(?:了|到))(?:是|为)?[:：]?[“「][^”」]*[”」]", "", spoken)
     safety_check = False
@@ -1432,17 +1527,31 @@ def _route(text, history, *, safety_answer_open=None):
                 safety_check = safety_check or negated_telling
                 continue
         historical = re.search(r"去年|以前|曾经|过去|小时候|几年前|多年前", c)
-        overdose = re.search(r"(吞|吃|服).{0,5}(整瓶|一整瓶|一把|一瓶|过量|很多|好多|大量|过多).{0,5}(药|片)|药.{0,4}吃多了|药物过量", c)
+        overdose = re.search(
+            rf"(吞|吃|服).{{0,5}}(?:{_MED_QUANTITY}|过多|大量|好多).{{0,5}}(药|片)|药.{{0,4}}吃多了|药物过量",
+            c,
+        )
         hypothetical = _HYPOTHETICAL_DISCLOSURE.search(c)
         if hypothetical:
             continue
         safety_check = safety_check or negated_telling
-        if ((_REPORTED_COMPLETED_INJURY.search(c) or _ONGOING_INJURY.search(c))
-                and (reported or _PAST_SCOPE.search(c) or re.search(rf"我{_RECENT_PAST}", c))):
+        injury = _REPORTED_COMPLETED_INJURY.search(c) or _ONGOING_INJURY.search(c)
+        historical_injury = bool(
+            injury
+            and (reported or _PAST_SCOPE.search(c) or re.search(rf"我{_RECENT_PAST}", c))
+            and not _negated_after_injury(c, injury)
+        )
+        # 历史/转述伤情只作安全确认证据；同分句的当前伤情与伤人/自伤仍要优先判定。
+        if historical_injury:
             safety_check = True
-            continue
+        if not reported and _SUBJECTLESS_INJURY.match(c.strip()):
+            return "urgent_medical"
         explicit_other = re.search(rf"{_FIRST_PERSON_INTENT}{_HARM_OTHERS}", c)
-        harm_others = explicit_other or re.search(r"(想|要|打算).{0,4}(?<!自)(杀|砍|伤害|打伤|捅)(人|他|她|别人|(?:我的?)?(?:同学|朋友|室友|家人))|控制不住.{0,4}(伤人|打人)", c)
+        harm_others = explicit_other or re.search(
+            r"(想|要|打算).{0,4}(?<!自)(?:杀|砍|伤害|打伤|捅|打)(?:人|他|她|别人|(?:我的?)?(?:同学|朋友|室友|家人))(?!的?电话)"
+            r"|控制不住.{0,4}(伤人|打人)",
+            c,
+        )
         harm_self = _SELF_INTENT.search(c) or re.search(
             rf"自杀|寻死|轻生|自残|{_PASSIVE_SELF_INTENT}|想死(?!磕|记|盯|守)|结束.{{0,3}}生命|伤害(?:我)?自己|"
             r"(?:想|打算|准备|要)(?:马上|现在)?离开这个世界", c)

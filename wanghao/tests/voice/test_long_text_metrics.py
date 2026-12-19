@@ -239,6 +239,38 @@ def test_scrub_paths_hides_local_path_inside_url_path(value):
     )
 
 
+@pytest.mark.parametrize("text", [
+    "see https://docs.example.org/private/help",
+    "https://docs.example.org/data/123",
+    "https://docs.example.org/help?next=/docs",
+    "见https://docs.example.org/models/-//v2",
+    "见（https://docs.example.org/private/help）",
+    "https://docs.example.org/home/guide",
+    "https://docs.example.org/Users/foo/guide",
+    "https://docs.example.org/private/help?x=1#y",
+    "https://docs.example.org/en/docs/guide?model=small&lang=zh#top",
+    "[help](https://docs.example.org/models/fw)",
+])
+def test_scrub_paths_preserves_public_help_links(text):
+    assert m._scrub_paths(text) == text
+
+
+def test_scrub_paths_hides_forward_unc_in_url_path_and_volumes_paths():
+    assert m._scrub_paths("https://docs.example.org/open//server/share/model") == (
+        "https://docs.example.org/open/<路径>"
+    )
+    assert m._scrub_paths("https://docs.example.org/open/%5C%5Cserver%5Cshare%5Cmodel") == (
+        "https://docs.example.org/open/<路径>"
+    )
+    assert m._scrub_paths("https://docs.example.org/open/%2FVolumes%2Fprivate%2Ffw") == (
+        "https://docs.example.org/open/<路径>"
+    )
+    assert m._scrub_paths("cannot load /Volumes/MyPassport/models/fw") == "cannot load <路径>"
+    assert m._scrub_paths(
+        "https://docs.example.org/help?model=%2FVolumes%2Fprivate%2Ffw&next=/docs"
+    ) == "https://docs.example.org/help?model=<路径>&next=/docs"
+
+
 def test_synthesize_paragraph_scrubs_failure_paths(monkeypatch, tmp_path):
     def boom(*args, **kwargs):
         raise OSError(r"cannot open C:\Users\Wang Hao\My Models\fw")
