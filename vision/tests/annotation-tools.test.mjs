@@ -62,7 +62,7 @@ test("合并标注：null（未标）不参与一致性计算", () => {
 });
 const here = dirname(fileURLToPath(import.meta.url));
 const annotateHtml = readFileSync(join(here, "..", "tools", "annotate.html"), "utf8");
-const annotateScript = annotateHtml.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? "";
+const annotateScript = (annotateHtml.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? "").replace(/\r\n/g, "\n");
 
 test("标注页：重建前二次确认，提示写明已填标注会丢失，取消则不改表", () => {
   assert.match(annotateScript, /window\.confirm\(/);
