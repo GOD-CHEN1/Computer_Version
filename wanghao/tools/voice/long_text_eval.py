@@ -38,6 +38,7 @@ import unicodedata
 import wave
 from datetime import datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
+from urllib.parse import unquote_plus
 
 import numpy as np
 
@@ -490,8 +491,11 @@ def _model_label(model: str) -> str:
     text = model.strip()
     posix = PurePosixPath(text)
     windows = PureWindowsPath(text)
-    if posix.is_absolute() or windows.is_absolute() or windows.drive:
-        return windows.name if "\\" in text else posix.name
+    if windows.drive:
+        return windows.name or "本地模型"
+    if posix.is_absolute():
+        name = windows.name if "\\" in text else posix.name
+        return name or "本地模型"
     try:
         if Path(text).exists():
             return Path(text).name
@@ -501,8 +505,8 @@ def _model_label(model: str) -> str:
 
 
 _PATH_PREFIX = (
-    r"(?:[A-Za-z]:[\\/]|\\\\|"
-    r"/(?:home|Users|root|opt|mnt|media|var|tmp|private|data)(?:/|\\)|"
+    r"(?:[A-Za-z]:[\\/]|\\\\|(?<!:)//(?=[^/\s])|"
+    r"/(?:home|Users|root|opt|mnt|media|var|tmp|private|data|srv|Volumes)(?:/|\\)|"
     r"~[\\/])"
 )
 _PATH_CHUNK = r"[^\s'\"“”‘’；;，,。)]*"
@@ -520,9 +524,74 @@ _QUOTED_PATH = re.compile(
 )
 
 
+# Match help links even when adjacent Chinese text precedes them, before the
+# filesystem regex joins space-separated path components. Keep surrounding text.
+_HTTP_LINK = re.compile(r"""(https?://[^\s<>'"“”‘’)\]）]+)""", re.I)
+_LOCAL_ROOTS = r"(?:home|Users|root|opt|mnt|media|var|tmp|private|data|srv|Volumes)"
+# Inside a URL only clear local-path shapes: drive paths, encoded/backslash
+# roots, UNC shares, and percent-encoded local paths. Public route segments
+# such as /private/help, /data/123 or /Users/foo/guide are preserved.
+_LOCAL_URL_PATH = re.compile(
+    rf"(?:[A-Za-z](?::|%3a)(?:[/\\]|%2f|%5c)"
+    rf"|(?:\\|%5c){{2}}"
+    r"|(?<!:)//[^/\s?#]+/[^/\s?#]+"
+    rf"|%2f{_LOCAL_ROOTS}(?:%2f|%5c)"
+    r"|(?:%2f){2}"
+    r"|%(?:25)+(?:2f|5c)).*",
+    re.I,
+)
+_LOCAL_VALUE_PATH = re.compile(
+    rf"^(?:[A-Za-z](?::|%3a)(?:[/\\]|%2f|%5c)"
+    r"|\\\\"
+    r"|//[^/\s]+/.+"
+    rf"|/{_LOCAL_ROOTS}(?:/|$)"
+    r"|~(?:/|$))",
+    re.I,
+)
+
+
+def _scrub_link_field(match):
+    raw = match[0]
+    decoded = unquote_plus(raw).strip()
+    if (_LOCAL_VALUE_PATH.match(decoded) or _ABS_PATH.search(decoded)
+            or re.search(r"%(?:25|2f|5c|3a)", decoded, re.I)):
+        return "<路径>"
+    return raw
+
+
+def _scrub_url(url: str) -> str:
+    scheme, delimiter, rest = url.partition("://")
+    head, hash_mark, fragment = rest.partition("#")
+    head, query_mark, query = head.partition("?")
+    host, slash, path = head.partition("/")
+    path = slash + path
+    if scheme.lower() == "file":
+        path = "<路径>" if path else path
+    elif not host:
+        if re.match(rf"^(?:/|%2f)(?:[A-Za-z]:|{_LOCAL_ROOTS})(?:[/\\]|%2f|%5c|$)", path, re.I):
+            path = "<路径>"
+    else:
+        path = _LOCAL_URL_PATH.sub(
+            lambda m: "/<路径>" if m[0].startswith("//") and not path.startswith("//") else "<路径>",
+            path,
+        )
+    if query:
+        # '=' is allowed inside a value, including a local filename.
+        query = re.sub(r"(?<==)[^&#;]+|[^?&#;=]+", _scrub_link_field, query)
+    return scheme + delimiter + host + path + query_mark + query + hash_mark + fragment
+
+
 def _scrub_paths(text: str) -> str:
     """报告与日志里不留个人/挂载绝对路径；错误类型和可操作信息保留。"""
-    return _ABS_PATH.sub("<路径>", _QUOTED_PATH.sub("<路径>", text))
+    parts = _HTTP_LINK.split(text)
+    for i, part in enumerate(parts):
+        if i % 2 == 0:
+            parts[i] = _ABS_PATH.sub("<路径>", _QUOTED_PATH.sub("<路径>", part))
+        else:
+            # Keep public links and their separators while hiding embedded
+            # local paths, including //server/share and encoded query values.
+            parts[i] = _scrub_url(part)
+    return "".join(parts)
 
 
 def _safe_error(exc: BaseException) -> str:

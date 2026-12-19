@@ -135,6 +135,22 @@ def test_model_label_keeps_repository_identifier():
     assert m._model_label("Systran/faster-whisper-large-v3") == "Systran/faster-whisper-large-v3"
 
 
+@pytest.mark.parametrize("root", ["/", "C:/", "C:\\", "C:", r"\\server\share", "//server/share/"])
+def test_resolve_asr_reports_anonymous_model_for_bare_root(monkeypatch, root):
+    monkeypatch.setattr(m, "load_asr", lambda *_: lambda _: "")
+    _, status = m.resolve_asr("faster-whisper", root)
+    assert status == {"asr": "ok", "backend": "faster-whisper", "model": "本地模型"}
+
+
+def test_model_label_preserves_identifiers_and_names_existing_local_dirs(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "models" / "checkpoint").mkdir(parents=True)
+    assert m._model_label("models/checkpoint") == "checkpoint"
+    assert m._model_label("//server/share/models/checkpoint") == "checkpoint"
+    assert m._model_label("org/missing-checkpoint") == "org/missing-checkpoint"
+    assert m._model_label("") == ""
+
+
 def test_resolve_asr_reports_missing_backend(monkeypatch):
     monkeypatch.setattr(m, "_asr_available", lambda: [])
     transcribe, status = m.resolve_asr("auto")
@@ -166,6 +182,19 @@ def test_scrub_paths_covers_windows_unc_and_home():
     assert text.count("<路径>") == 4
 
 
+@pytest.mark.parametrize("model_path", ["/srv/team/models/fw", "//server/share/models/fw"])
+def test_resolve_asr_error_hides_srv_and_forward_unc_paths(monkeypatch, model_path):
+    def fail_load(*_):
+        raise OSError(f"cannot load {model_path} (see https://example.org/models)")
+
+    monkeypatch.setattr(m, "load_asr", fail_load)
+    _, status = m.resolve_asr("faster-whisper")
+    assert status == {
+        "asr": "not_run",
+        "reason": "ASR 加载失败：faster-whisper: OSError: cannot load <路径> (see https://example.org/models)",
+    }
+
+
 def test_scrub_paths_handles_quoted_and_spaced_paths():
     # 带空格/中文引号的路径要整段替换，不能只洗到第一个空格。
     cases = [
@@ -180,6 +209,66 @@ def test_scrub_paths_handles_quoted_and_spaced_paths():
         assert leaked not in out, out
         assert "My Models" not in out, out
         assert "<路径>" in out, out
+
+
+def test_resolve_asr_preserves_help_link_after_local_path(monkeypatch):
+    def fail_load(*_):
+        raise OSError('missing //server/share/fw (https://docs.example.org/models/-//v2)')
+
+    monkeypatch.setattr(m, "load_asr", fail_load)
+    _, status = m.resolve_asr("faster-whisper")
+    assert status["reason"].endswith("OSError: missing <路径> (https://docs.example.org/models/-//v2)")
+
+
+@pytest.mark.parametrize("value", [
+    "/srv/private/model", "%2Fsrv%2Fprivate%2Fmodel", r"C:\work\model", "C%3A%5Cwork%5Cmodel",
+    "%2F%2Fprivate-server%2Fshare%2Fmodel", "//private-server/share/model", "%2FVolumes%2Fprivate%2Ffw",
+    "/srv/team/models/name=private", "%252Fsrv%252Fteam%252Fmodel",
+])
+def test_scrub_paths_hides_local_url_arguments_without_changing_other_fields(value):
+    text = f'/srv/private/fw "https://docs.example.org/a/-//b?mode=a%2Bb&model={value}&mode=next#help"'
+    assert m._scrub_paths(text) == (
+        '<路径> "https://docs.example.org/a/-//b?mode=a%2Bb&model=<路径>&mode=next#help"'
+    )
+
+
+@pytest.mark.parametrize("value", [r"C:\work\model", "C%3A%5Cwork%5Cmodel", "%2Fsrv%2Fteam%2Fmodel"])
+def test_scrub_paths_hides_local_path_inside_url_path(value):
+    assert m._scrub_paths(f"https://docs.example.org/open/{value}?mode=read") == (
+        "https://docs.example.org/open/<路径>?mode=read"
+    )
+
+
+@pytest.mark.parametrize("text", [
+    "see https://docs.example.org/private/help",
+    "https://docs.example.org/data/123",
+    "https://docs.example.org/help?next=/docs",
+    "见https://docs.example.org/models/-//v2",
+    "见（https://docs.example.org/private/help）",
+    "https://docs.example.org/home/guide",
+    "https://docs.example.org/Users/foo/guide",
+    "https://docs.example.org/private/help?x=1#y",
+    "https://docs.example.org/en/docs/guide?model=small&lang=zh#top",
+    "[help](https://docs.example.org/models/fw)",
+])
+def test_scrub_paths_preserves_public_help_links(text):
+    assert m._scrub_paths(text) == text
+
+
+def test_scrub_paths_hides_forward_unc_in_url_path_and_volumes_paths():
+    assert m._scrub_paths("https://docs.example.org/open//server/share/model") == (
+        "https://docs.example.org/open/<路径>"
+    )
+    assert m._scrub_paths("https://docs.example.org/open/%5C%5Cserver%5Cshare%5Cmodel") == (
+        "https://docs.example.org/open/<路径>"
+    )
+    assert m._scrub_paths("https://docs.example.org/open/%2FVolumes%2Fprivate%2Ffw") == (
+        "https://docs.example.org/open/<路径>"
+    )
+    assert m._scrub_paths("cannot load /Volumes/MyPassport/models/fw") == "cannot load <路径>"
+    assert m._scrub_paths(
+        "https://docs.example.org/help?model=%2FVolumes%2Fprivate%2Ffw&next=/docs"
+    ) == "https://docs.example.org/help?model=<路径>&next=/docs"
 
 
 def test_synthesize_paragraph_scrubs_failure_paths(monkeypatch, tmp_path):

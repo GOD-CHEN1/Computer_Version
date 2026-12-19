@@ -49,6 +49,7 @@ def replay(monkeypatch, script, *, legacy=False, registry=None):
         def __init__(self, sid, transcript, **callbacks):
             self.callbacks = dict(callbacks, final=lambda s: transcript(s.input_id, s.text, True),
                                   gap=lambda _: callbacks["on_error"]("AUDIO_GAP", "gap", True),
+                                  unavailable=lambda _: callbacks["on_error"]("ASR_UNAVAILABLE", "offline", True),
                                   segment=callbacks.get("on_segment"),
                                   speech=lambda active: callbacks["on_speech"](active, clock[0], .5))
 
@@ -133,3 +134,29 @@ def test_gap_discards_pending_final_and_its_late_segment(monkeypatch):
     sent = replay(monkeypatch, events)
     assert not finals(sent)
     assert any(m.get("code") == "AUDIO_GAP" for _, m in sent)
+
+
+@pytest.mark.parametrize("delayed_segment", [False, True])
+def test_pending_final_preserves_order_before_later_segment(monkeypatch, delayed_segment):
+    first = SegmentInfo("first", "我不会伤害自己。", 1000, 0, 1000, 1700)
+    second = SegmentInfo("second", "但我现在想自杀。", 200, 2100, 2300, 2400)
+    events = [(0, [("speech", True)]), (1700, [("final", first)]),
+              (2100, [("speech", True)]),
+              (2400, [("final", second), ("segment", second), ("speech", False)])]
+    if delayed_segment:
+        events.append((2550, [("segment", first)]))
+    events.extend([(2701, None), (6000, None)])
+    sent = replay(monkeypatch, events)
+    assert [text for _, text in finals(sent)] == [first.text + second.text]
+    # 颠倒两句会把用户最后说明的当前危险当成已经撤回。
+    assert transport.service._route(finals(sent)[0][1], []) == "urgent"
+
+
+def test_asr_unavailable_preserves_pending_final_once(monkeypatch):
+    events = [(0, [("speech", True)]), (1700, [("final", A)]),
+              (1800, [("unavailable", None)]),
+              (1900, [("segment", A), ("final", A)]),
+              (6000, None), (8000, None)]
+    sent = replay(monkeypatch, events)
+    assert [text for _, text in finals(sent)] == [A.text]
+    assert [m["code"] for _, m in sent if m["type"] == "session.error"] == ["ASR_UNAVAILABLE"]
