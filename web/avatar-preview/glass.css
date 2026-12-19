@@ -1,0 +1,143 @@
+:root {
+  --h: 32;
+  --h2: 56;
+  --glint: 22%;
+  --text-main: hsl(var(--h) 42% 13%);
+  --text-muted: hsl(var(--h) 27% 25%);
+  --panel-border: hsl(var(--h) 42% 30% / .17);
+  --control-border: #ffffff9c;
+  --panel-surface: hsl(var(--h) 45% 97% / .94);
+  --control-surface: hsl(var(--h) 70% 87% / .75);
+  --stage-accent: hsl(var(--h) 52% 30%);
+  --focus-ring: hsl(var(--h) 65% 28%);
+  --page-surface: hsl(var(--h) 45% 85%);
+  --sheen: #ffffff91;
+  --edge: #ffffffa8;
+  --button: #ffffff50;
+  --glow: #ffffff80;
+  --tint: hsl(var(--h) 62% 92% / .32);
+  --shadow: hsl(var(--h) 48% 16% / .16);
+  --veil: hsl(var(--h) 70% 90% / .31);
+  --second: hsl(var(--h2) 85% 74% / .56);
+}
+:root[data-glass=night] {
+  color-scheme: dark;
+  --page-surface:hsl(var(--h) 30% 13%);
+  --text-main:#fff;
+  --text-muted:hsl(var(--h) 48% 90%);
+  --panel-border:#fff3;
+  --control-border:#ffffff4f;
+  --panel-surface:hsl(var(--h) 32% 12% / .96);
+  --control-surface:hsl(var(--h) 40% 36% / .9);
+  --stage-accent:hsl(var(--h) 77% 81%);
+  --primary-ink:hsl(var(--h) 42% 11%);
+  --focus-ring:hsl(var(--h) 75% 84%);
+  --sheen:hsl(var(--h) 38% 9% / .72);
+  --edge:#ffffff54;
+  --button:#ffffff14;
+  --glow:#ffffff36;
+  --tint:hsl(var(--h) 43% 27% / .48);
+  --shadow:#0004;
+  --veil:hsl(var(--h) 44% 13% / .34);
+  --second:hsl(var(--h2) 58% 45% / .44);
+}
+body {padding:16px 0 0;min-height:100vh}
+.glass-backdrop,.glass-wash,.glass-wash::before,.glass-wash::after {position:absolute;inset:0;pointer-events:none}
+.glass-backdrop {position:fixed;z-index:-1;overflow:hidden}
+.glass-wash {isolation:isolate;background:var(--page-surface);animation:glass-in .8s ease both}
+.glass-wash::before {content:"";inset:-50px;background:var(--photo) center/cover;filter:blur(25px) saturate(1.6)}
+.glass-wash::after {
+  content:"";
+  background:
+    radial-gradient(ellipse 55% 55% at 6% 10%,var(--glow),transparent 85%),
+    radial-gradient(ellipse 65% 55% at 93% 91%,var(--second),transparent),
+    radial-gradient(ellipse 60% 80% at 0% 92%,hsl(var(--h) 77% 60% / .48),transparent),
+    var(--veil);
+}
+@keyframes glass-in {from{opacity:0}to{opacity:1}}
+.page-header,.conversation-panel,.inspector,.offline-controls,.settings-content,.scenery-choice {
+  border-radius:26px;
+  border:1px solid var(--edge);
+  border-bottom-color:var(--control-border);
+  background:
+    radial-gradient(ellipse 42% 55px at var(--glint) 0%,var(--glow),transparent),
+    linear-gradient(129deg,var(--button),transparent 45%,var(--tint)),
+    var(--sheen);
+  backdrop-filter:blur(26px) saturate(145%);
+  -webkit-backdrop-filter:blur(26px) saturate(145%);
+  box-shadow:inset 0 1px 1px var(--edge),inset 1px 0 3px var(--edge),
+    inset 0 -2px 5px var(--button),0 12px 36px -10px var(--shadow);
+}
+.page-header {padding:12px 18px;margin-bottom:14px;gap:10px 14px}
+.wordmark {font-size:1.95rem}
+.day-place strong,.day-clock,.choice-body p,.choice-body .keep-room,.choice-body small {color:var(--text-main)!important}
+.connection-status[data-state=online]::before {background:#20975d;box-shadow:0 0 0 4px #34b88723}
+.settings-content,.inspector,.scenery-choice {background-color:var(--panel-surface);border-radius:22px}
+.settings-content {max-height:72vh;overflow-y:auto}
+.scenery-choice::backdrop {background:var(--shadow);backdrop-filter:blur(10px)}
+.scenery-choice a,.header-actions a {color:var(--focus-ring)}
+main {gap:14px}
+#stage {border-radius:26px;outline:1px solid var(--edge);box-shadow:0 8px 24px var(--shadow)}
+#stage::after {content:"";pointer-events:none;position:absolute;inset:0;z-index:7;border-radius:inherit;
+  box-shadow:inset 0 1px 2px #fff9, inset 0 0 0 4px #fff2,inset 0 -3px 7px #fff4}
+#stage:not([data-weather=rain]) .scenery-layer::after {
+  inset:-5% -25%;
+  background:radial-gradient(ellipse 24% 14% at 35% 51%,#ffffff1a,transparent),
+             radial-gradient(ellipse 17% 11% at 69% 55%,#ffffff14,transparent);
+}
+#stage:not([data-weather=rain]) .scenery-layer:is([data-kind=night],[data-kind=urban],[data-kind=room])::after {display:none}
+#stage .scenery-badge,.stage-status {
+  color:#172735;background:#ffffffe0;backdrop-filter:blur(14px) saturate(160%);
+  border:1px solid #fffc;box-shadow:0 3px 12px #0001,inset 0 1px 2px #fff;
+  font-size:.8rem;border-radius:30px;padding:6px 12px
+}
+.stage-status::before {background:#267a62}
+.conversation-messages {padding:16px 20px 10px}
+.message .speaker {font-weight:600;color:var(--focus-ring)}
+#reply-progress {color:var(--text-muted)}
+.composer {padding:13px 16px 3px}
+.conversation-controls {padding:10px 16px 0}
+#device-status {padding:7px 20px 13px}
+button:not(.primary),.settings > summary,.conversation-controls .checks label,.control-bar button,
+select,input:not([type=checkbox],[type=range]) {
+  border-radius:18px;background-color:var(--button);border:1px solid var(--control-border);
+  box-shadow:inset 0 1px 1px var(--edge),0 3px 8px -5px var(--shadow);
+}
+select option {background-color:var(--panel-surface)}
+.settings > summary,#teacher-toggle,#end-session {font-size:.88rem;padding:7px 14px}
+.settings > summary {display:flex;align-items:center;gap:7px}
+.settings > summary::before {content:"";width:16px;height:16px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M2 5h3m4 0h5M2 11h6m4 0h2'/%3E%3Ccircle cx='7' cy='5' r='2'/%3E%3Ccircle cx='10' cy='11' r='2'/%3E%3C/svg%3E") center/contain}
+#conversation-input {background:var(--button);padding:10px 17px;border-radius:24px;
+  box-shadow:inset 0 2px 7px -3px var(--shadow),0 1px var(--edge)}
+button.primary,.choice-body .capture-view {
+  border-radius:23px;min-width:82px;
+  background:linear-gradient(150deg,#ffffff20,transparent 65%),var(--stage-accent);
+  color:var(--primary-ink);border:1px solid var(--edge);
+  box-shadow:inset 0 2px 3px #ffffff50,0 5px 14px -4px var(--shadow)
+}
+.conversation-controls .checks label {display:flex;align-items:center;gap:5px;padding:6px 11px;cursor:pointer}
+.conversation-controls .checks input {margin:0}
+.conversation-controls .checks label:has(:checked) {background:var(--control-surface)}
+.control-bar button {padding:6px 12px}
+.scenery-loading button {background:#0003;color:#fff}
+.scenery-choice .pick-photo button:hover {background:var(--control-surface)}
+.scenery-choice .pick-photo button {border-radius:14px}
+@media(max-width:960px){
+  .page-header {padding:12px 15px}
+  .dayline {border-color:var(--panel-border);padding-top:8px}
+}
+@media(max-width:600px){
+  body {padding-top:9px}
+  main {gap:10px}
+  .page-header {margin-bottom:10px}
+  .page-header,.conversation-panel,#stage {border-radius:20px}
+  .identity,.header-actions {gap:8px}
+  .wordmark {font-size:1.55rem}
+  .conversation-messages,.composer,.conversation-controls {padding-inline:11px}
+  .conversation-controls .checks label {padding:5px 8px}
+}
+@media(prefers-reduced-motion:reduce){.glass-wash{animation:none}}
+body:is([data-motion=off],[data-motion=reduce]) .glass-wash {animation:none}
+@media(prefers-reduced-transparency:reduce){
+  .page-header,.conversation-panel,.inspector,.offline-controls,.settings-content,.scenery-choice {background:var(--panel-surface);backdrop-filter:none}
+}

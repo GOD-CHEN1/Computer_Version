@@ -1,0 +1,37 @@
+import {bindPosture} from "../../web/avatar-preview/posture.mjs";
+import assert from "node:assert/strict";
+let t=0, frame, pose={},visible=false;
+const el={setAttribute(){},addEventListener(){},after(){},observe(){},clientWidth:315,width:1086,height:1448,classList:{add(){visible=true},remove(){visible=false}}};
+const gl=new Proxy({getUniformLocation:(_,x)=>x,getProgramParameter:()=>true,uniform4f:(k,...v)=>pose[k]=v},{get:(o,k)=>o[k]??(()=>{})});
+const dom={...el,getContext:()=>gl};
+globalThis.performance={now:()=>t};
+globalThis.requestAnimationFrame=f=>{frame=f;return 1};globalThis.cancelAnimationFrame=()=>frame=null;
+globalThis.MutationObserver=globalThis.ResizeObserver=class {observe(){}};
+const pref={...el,checked:true};
+globalThis.document={...el,body:{dataset:{motion:"full"}},createElement:()=>dom,querySelector:()=>pref};
+const data={state:"ready",mouthOpening:0,gaze:"0,0"};
+const layer=bindPosture(el,{dataset:data});
+function run(ms){for(let i=0;i<ms;i+=34){t+=34;frame(t);assert.ok([...pose.expression,...pose.neck].every(Number.isFinite))}}
+run(500);layer.greet();
+assert.deepEqual(layer.eyes(),{eyelid:"open",gazeX:0,gazeY:0});
+run(980);assert.ok(pose.expression[3]>.9);assert.equal(layer.eyes().eyelid,"open");
+run(780);assert.equal(layer.eyes().eyelid,"closed");
+run(1700);assert.ok(pose.expression[3]<.01);assert.equal(layer.eyes(),null);
+data.state="listening";layer.heard(false);run(480);layer.heard(false);run(490);layer.heard(true);run(400);assert.ok(pose.neck[2]>.006);
+data.state="speaking";data.mouthOpening=.78;run(310);assert.ok(pose.expression[1]>.7);
+data.state="interrupted";run(230);assert.ok(pose.expression[1]<.01);
+data.state="ready";data.gaze="6,0";run(620);assert.ok(pose.expression[0]>.007);
+pref.checked=false;run(34);assert.equal(visible,false);console.log("greet, settle, listen, jaw, interrupt, turn, disable OK");
+
+assert.equal(layer.farewell(),false);
+pref.checked=true;data.state="closing";
+assert.equal(layer.farewell(),true);
+run(1250);
+assert.ok(pose.neck.every(x=>x===0));
+assert.equal(layer.eyes().gazeY,1);
+assert.ok(pose.expression[3]>.7);
+run(780);assert.equal(layer.eyes().gazeY,0);
+run(2040);assert.equal(visible,true);run(68);
+assert.equal(visible,false);assert.equal(layer.eyes(),null);
+document.body.dataset.motion="reduce";
+assert.equal(layer.farewell(),false);

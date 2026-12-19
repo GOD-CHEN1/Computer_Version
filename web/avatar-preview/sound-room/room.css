@@ -1,0 +1,65 @@
+#stage .tea-desk{width:min(36vw,56vh);left:18%;bottom:1%;aspect-ratio:1.5;background:url(desk.png) center/contain no-repeat;filter:drop-shadow(1px 7px 5px #381d182e);z-index:3}
+#stage .tea-desk button{bottom:56%;height:32%;width:19%;border-radius:10px}
+#stage .tea-desk .memo{left:5%}#stage .tea-desk .tea{left:24%}#stage .tea-desk .vinyl{left:44%;width:31%;height:43%}#stage .tea-desk .seal{left:77%}
+#stage .tea-desk button:is(:hover,:focus-visible){background:#fff2;box-shadow:0 0 24px #ffe79d99,inset 0 0 14px #fff7}
+#stage .tea-desk button:is(:hover,:focus-visible)::before{content:attr(aria-label);position:absolute;bottom:108%;left:50%;translate:-50% 0;white-space:nowrap;line-height:1.5;color:white;background:#263f36e6;padding:5px 10px;border-radius:14px;font-size:13px}
+.tea.hot:after{content:"〰";position:absolute;bottom:100%;left:30%;font-size:30px;color:white;animation:mist 1.5s 3}
+@keyframes mist{to{translate:0 -40px;opacity:0}}
+.vinyl[aria-pressed=true]:after{content:"♫";font-size:23px;color:#fff5ce;position:absolute;top:27%;animation:mist 2s infinite}
+#packet{display:block;position:relative;width:280px;height:175px;border:0;border-radius:5px;background:#caaa79;perspective:650px;animation:floatin .55s both;box-shadow:0 18px 60px #19151055;margin:0 auto 38px}
+#packet:after,#packet:before{position:absolute;inset:0;content:"";background:linear-gradient(145deg,#e3c596,#fff0d2);clip-path:polygon(0 0,50% 52%,100% 0,100% 100%,0 100%)}
+#packet:before{background:#f6dfb6;clip-path:polygon(0 0,100% 0,50% 60%);transform-origin:top;z-index:3;transition:transform .5s}
+#packet b{position:absolute;z-index:4;left:50%;top:54%;translate:-50% -50%;font:italic 25px Georgia;padding:6px;width:44px;height:44px;border-radius:50%;background:#993e27;border:3px double #e78764;color:#ffdba6}
+#packet i{position:absolute;inset:8px;background:#fffbec;color:#364b39;font:22px Georgia;padding-top:20px;transition:translate .6s .4s}
+#packet.open:before{transform:rotateX(180deg);z-index:0}#packet.open b{opacity:0}#packet.open i{translate:0 -72%}
+@keyframes floatin{from{opacity:0;transform:translateY(80px) rotate(-7deg)}}
+#stage .tea-desk svg{display:none}
+#stage .tea-desk button{font-size:13px;color:white;overflow:visible;line-height:1}
+#stage .tea-desk button:before{pointer-events:none}
+#stage .tea-desk .memo:before{left:0;translate:0 0}
+#stage .tea-desk .seal:before{left:auto;right:0;translate:0 0}
+#stage .stage-status{pointer-events:none}
+.letter-wrap.sealed{background:none;box-shadow:none;overflow:visible;color:white;text-align:center;width:auto;padding:0}
+.letter-wrap.sealed>:not(.cover){display:none}
+.letter-wrap.sealed::backdrop{background:#15241db0;backdrop-filter:blur(9px)}
+.letter-wrap .cover{display:block}
+.letter-wrap.sealed #packet{padding:0;min-height:0;background:#caaa79;border:0;border-radius:5px}
+.letter-wrap #packet i{font-style:italic}
+.letter-wrap[open]:not(.sealed) article{transform-origin:top;animation:unfold .65s ease-out!important}
+@keyframes unfold{from{transform:perspective(800px) rotateX(-66deg);opacity:.2}}
+body[data-view=live].immersive main{display:flex;flex-direction:column;gap:0}
+body[data-view=live].immersive .stage-panel{flex:1;min-height:0}
+body[data-view=live].immersive .conversation-panel{flex:0 0 min(33dvh,248px);width:min(100%,900px);margin:6px auto 0}
+body[data-view=live].immersive .conversation-panel:has(.memo-sheet:not([hidden]),details[open],#memory-manager:not([hidden])){flex-basis:min(55dvh,410px)}
+body[data-view=live].immersive #stage{border-radius:20px}
+body[data-view=live].immersive .page-header,body[data-view=live].immersive main{max-width:none;width:98%}
+#immersive-toggle{white-space:nowrap;min-width:0;padding:5px 10px}
+@media(max-width:620px){.identity #character-name{display:none}#immersive-toggle{font-size:13px}.header-actions{gap:4px}}
+body:is([data-motion=reduce],[data-motion=off]) .letter-wrap :is(#packet,#packet i,article),
+body:is([data-motion=reduce],[data-motion=off]) .letter-wrap #packet:before{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){.letter-wrap #packet,.letter-wrap #packet:before,.letter-wrap #packet i,.letter-wrap[open]:not(.sealed) article{animation:none!important;transition:none}}
+
+/* Keep the two furniture groups on opposite sides of the animated canvas. */
+#stage .tea-desk{transform:none;left:1%;width:min(30cqw,55cqh);bottom:1%;z-index:2}
+#stage .tea-desk.other-side{left:auto;right:1%}
+#stage .object-controls,#stage .object-effect,#stage .dayline{z-index:2}
+#stage :is(#avatar,.avatar-posture){z-index:5;max-width:48%;left:50%}
+#stage:has(.tea-desk:not([hidden])) :is(#avatar,.avatar-posture){left:55%;max-width:45%;z-index:5}
+#stage:has(.tea-desk.other-side:not([hidden])) :is(#avatar,.avatar-posture){left:45%}
+#stage .dayline{left:1.4%;top:3%;transform-origin:left top;transform:scale(var(--fit-day,1))}
+#stage .scenery-badge{right:1%;max-width:20%;top:2%;font-size:clamp(10px,1.2cqw,13px)}
+#stage .object-note:not(:empty){top:2%;bottom:auto;z-index:6;max-width:45%;font-size:12px;padding:5px 9px}
+#stage :is(.stage-status,.mood-entry){z-index:6;bottom:4px;max-width:21%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(10px,1.2cqw,13px);padding:4px 6px;min-height:24px}
+#stage .stage-status{left:1%}
+#stage .mood-entry{right:1%}
+#stage .tea-desk button{min-height:0}
+#stage .tea-desk .seal{z-index:1}
+#stage .tea-desk button:is(:hover,:focus-visible):before{font-size:clamp(10px,1.2cqw,13px);padding:4px 7px}
+#stage .scenery-loading:not([hidden]){z-index:8}
+@container (max-width:600px){
+ #stage .tea-desk{bottom:30px}
+ #stage .tea-desk button{min-height:25px}
+ #stage .tea-desk .tea{width:20%}
+ #stage .dayline{gap:5px}
+ #stage .scenery-badge{padding:4px 6px}
+}

@@ -183,7 +183,7 @@ cp devpack/lab-tts.env.example devpack/lab-tts.env
 - Linux：`./start-psyche.sh`；
 - 任意系统：`python start-psyche.py`。
 
-默认打开[用户对话页](http://127.0.0.1:8421/user)（[答辩演示页](http://127.0.0.1:8421/demo) 可查看开发参数与会话时间轴）；端口占用时自动顺延到 8422–8440（显式 `--port`/`PSYCHE_PORT` 被占用则报错）。完整说明见 [一键启动与部署](docs/one-click-start.md)。
+默认打开 [用户对话页](http://127.0.0.1:8421/user)，[答辩演示页](http://127.0.0.1:8421/demo) 可查看开发参数和验收面板；端口占用时自动顺延到 8422–8440（显式 `--port`/`PSYCHE_PORT` 被占用则报错）。
 
 | 参数 | 作用 |
 | --- | --- |

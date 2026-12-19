@@ -79,12 +79,12 @@ export function createPlayer({ onPlayback, onLevel, onError, onTiming = () => {}
       onPlayback(sentence.turn, sentence.sentence, "started", clock.toWall(sentence.firstSignal));
     }
     if (active !== sentence) return;
-    let level;
+    let level, tone;
     while (sentence.levels.length && sentence.levels[0].observedTo <= clock.at) {
-      level = sentence.levels.shift().level;
+      ({ level, tone } = sentence.levels.shift());
     }
     if (sentence.started && level !== undefined) {
-      onLevel(sentence.turn, sentence.sentence, level, performance.now());
+      onLevel(sentence.turn, sentence.sentence, level, performance.now(), tone);
     }
     if (sentence.final && clock.at >= sentence.endAt + 0.015) {
       active = null;
