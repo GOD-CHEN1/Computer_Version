@@ -8,6 +8,7 @@ import { mount as mountSession } from "./live-session.mjs";
 import { createMouthRenderer } from "./mouth-renderer.mjs";
 import { createReflex, audienceStatus } from "./reflex.mjs";
 import { bindInspector } from "./inspector.mjs";
+import { bindPortraits } from "./portraits.mjs";
 
 const manifestUrl = new URL("/assets/avatar/manifest.json", location.href);
 const sceneUrl = new URL("/assets/scene/manifest.json", location.href);
@@ -82,6 +83,7 @@ let devices;
 let lastDrawing;
 let lastFaceDrawing;
 let mouthRenderer;
+let portraits;
 let ambientEnabled = false;
 let blinkTimer;
 let reflexTimer;
@@ -258,6 +260,7 @@ async function loadAssets() {
     ...Object.values(manifest.eyelids),
     ...Object.values(manifest.mouths),
   ]);
+  const primary = new Set(paths);
   for (const { reference: image, layers, eyelids = {}, mouths = {} } of Object.values(manifest.expressions)) {
     paths.add(image);
     for (const layer of [layers, eyelids, mouths]) {
@@ -272,7 +275,8 @@ async function loadAssets() {
   }
 
   const problems = [];
-  await Promise.all([...paths].map(async (path) => {
+  async function readLayer(path) {
+    let timeout;
     try {
       const url = new URL(path, manifestUrl);
       if (url.origin !== location.origin || !url.pathname.startsWith("/assets/avatar/")) {
@@ -291,11 +295,30 @@ async function loadAssets() {
       if (image.naturalWidth !== canvas.width || image.naturalHeight !== canvas.height) {
         throw new Error(`画布为 ${image.naturalWidth}×${image.naturalHeight}`);
       }
-      images.set(path, image);
+      return image;
     } catch (error) {
       problems.push(`${path}（${error.message}）`);
+    } finally {
+      clearTimeout(timeout);
     }
-  }));
+  }
+  // Reserve connections for dialogue and the chosen avatar. Publish the base
+  // face as one set so live updates cannot display half-decoded layers.
+  async function batch(files) {
+    const queue = files.values();
+    const decoded = new Map();
+    async function worker() {
+      for (const path of queue) {
+        const image = await readLayer(path);
+        if (image) decoded.set(path, image);
+      }
+    }
+    await Promise.all(Array.from({ length: 4 }, worker));
+    for (const [path, image] of decoded) images.set(path, image);
+    render();
+  }
+  await batch([...paths].filter(path => primary.has(path)));
+  await batch([...paths].filter(path => !primary.has(path)));
 
   const loaded = `已载入 ${images.size} 张素材`;
   assetsStatus.textContent = problems.length ? `${loaded} · 检查 ${problems.join("、")}` : loaded;
@@ -349,7 +372,17 @@ function drawPlaceholder(pose) {
 }
 
 function drawAvatar(pose) {
-  const expression = manifest.expressions[pose.expression];
+  if (portraits?.active() && (canvas.dataset.look === "custom" || (!anchors.checked && !reference.checked))) {
+    lastDrawing = lastFaceDrawing = undefined;
+    stage.dataset.mouth = pose.mouth;
+    stage.dataset.mouthOpening = String(pose.mouthLevel ?? 0);
+    portraits.draw(context, pose);
+    return;
+  }
+  portraits?.invalidate();
+  const requested = manifest.expressions[pose.expression];
+  const expression = requested.layers.head && !images.has(requested.layers.head)
+    ? manifest.expressions.neutral : requested;
   const layers = { ...manifest.base_layers, ...expression.layers };
   const animated = Boolean(liveMode && mouthRenderer && !anchors.checked && !reference.checked && images.has(layers.head));
   const unit = canvas.width / 480;
@@ -748,6 +781,7 @@ async function initialize() {
     timer = setInterval(stepFrame, 380);
     stepFrame();
   });
+  portraits = bindPortraits({ canvas, render, appearance: characterAppearance });
   render();
   if (liveMode) {
     let memoryView;

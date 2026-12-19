@@ -1,0 +1,42 @@
+# 数字人形象与镜头设置
+
+从项目根目录安装 requirements-live.txt，使用现有的 start-psyche.py 启动。联调页右上角选择「设置」，或在联调页地址末尾加上 #looks。#create 直达 3D 创建页。点击「开发参数」可打开舞台右栏，收起后恢复全宽。小于 820 像素时面板在对话区下方。
+
+## 操作
+
+- 默认使用原版普绪喀的女生形象和表情图层。三张写实形象均采用头肩近景，镜头初值 72。设置中的镜头距离从远到近连续可调。写实形象共享这项偏好。
+- 男生、小女孩预设使用正面二维肖像、眨眼和基于播报开合度的嘴部动画。原角色的开发锚点和参考图仍以原版素材为准。形象与音色、人格及会话分开设置。
+- 点击「创建角色」进入独立的 HumanForge 3D 编辑器。需支持 WebGL 2 的浏览器。可选男女、19 种发型以及无发、11 种发色、13 种肤色、9 种瞳色、12 种眉形、33 套服装和 6 双鞋，也可以调整脸型、眼鼻、耳朵、嘴唇、年龄和体型。服装优先展示匹配的版型，部分服装支持换色。少数头饰会隐藏头发。切换发型时会移除遮挡头发的头饰。
+- 拖动模型或用方向键左右旋转。服装和体型自动切到全身，点击「查看近景」可返回。双击回正，支持撤销最近 30 步操作。随机、重置和男女切换只修改草稿。保存后主画面显示 3D 角色并根据会话状态驱动眼睑、表情和嘴部。此浏览器的当前站点只保存一个角色的参数，下一次保存会覆盖上一个。退出编辑器不会自动保存未确认的修改。3D 资产在首次创建或恢复已保存角色时加载。
+- 使用本人或获授权的正面照。选择图片后可缩放，拖动或用方向键将嘴唇对准虚线并调节宽度，也可关闭嘴部动画。点击生成才会发送裁剪图。返回的拱形肖像只用于当前页，可以移除。刷新后恢复上次保存的非照片形象。没有上传照片训练、换脸、声音克隆或外部模型调用。
+- 插画形象在折叠区。眨眼、口型和视线使用浏览器绘图。若本机阻止站点存储，预设和参数仅当次使用。
+
+## 照片接口
+
+同源浏览器先打开首页建立会话，再 POST /api/avatars/generate。请求使用当前会话 Cookie 和同源 Origin。请求体直接使用 JPEG、PNG 或 WebP 的二进制数据，Content-Type 与实际格式匹配。接口不接受路径、URL 或 multipart。上限 5 MiB、1600 万像素，短边至少 128 px，仅支持静态图片。界面接受 8 MiB、2400 万像素以内的本地图片，并先在浏览器裁剪为 768 × 960 的 JPEG。
+
+响应为 768 × 960 的透明 PNG，使用 no-store。Flask 在内存中处理，应用不写入文件、对话或记忆库。部署在其他服务上时，需同时检查代理缓存和请求日志。未登录返回 401，非同源返回 403，超限返回 413，格式不支持返回 415，解码失败或尺寸不足返回 422。
+
+## 本地 3D 依赖
+
+- 使用 [HumanForge](https://github.com/abdulrehman043/humanforge) 0.9.0 的运行时和编辑器选项，Three.js 0.180.0 渲染。中文控件和会话接入见 web/avatar-preview/ 下的 sculpt.mjs、human.mjs 及 portraits.mjs。未使用自拍分析模块。发型和服装跨版型组合时可能相互穿插。
+- MakeHuman / MPFB2 角色数据来源为 HumanForge 下的 assets/human，复制至 web/avatar-preview/forge/human。只分发当前渲染路径用到的 1K 皮肤贴图，不打包 2K 皮肤及法线贴图。[资产清单与许可](../web/avatar-preview/forge/LICENSE.ASSETS.md) 标注 CC0，运行时代码许可随包附带。原始 GitHub main 压缩包 SHA-256 为 1d631eca25a863a79038a0098dc7553f34e689d17ede6e6975bff90c2dfae5af。
+- 站点使用本地构建产物，不需要安装 npm 依赖即可启动。重建时，将 web/avatar-preview/forge/entry.js 复制到独立的空目录，运行以下命令，移除生成文件行尾空格和制表符后，把 runtime.mjs 放回 forge 目录。更新时同步检查第三方许可和素材清单。
+
+```sh
+npm install --legacy-peer-deps --ignore-scripts humanforge@0.9.0 three@0.180.0 fflate@0.8.4 esbuild@0.25.12
+npx --no-install esbuild entry.js --bundle --format=esm --minify --outfile=runtime.mjs
+```
+
+## 素材来源
+
+- 女生沿用仓库 assets/avatar/psyche-v1。男生和小女孩使用内置 ImageGen 文生图生成原创虚构人物，PNG 透明底，1086 × 1448。两张图置于 web/avatar-preview/characters。具体提示词见下文。
+- 插画使用 [DiceBear Avataaars](https://www.dicebear.com/styles/avataaars/) 的 Pablo Stanley 作品，由 [DiceBear](https://github.com/dicebear/dicebear) 9.2.4 离线生成。SVG 移除了静态眼、眉和嘴部，运行时由播放器绘制。设计与代码许可见 [AVATAAARS-LICENSE.txt](../web/avatar-preview/characters/AVATAAARS-LICENSE.txt)。
+
+### lin.png
+
+Production-ready single portrait asset for a digital human. True photorealistic, original fictional East Asian person. Vertical 3:4 portrait with genuinely transparent background, PNG with alpha, no backdrop, no shadow. Eye-level camera, exactly straight ahead and centered, looking into camera, level head and shoulders, upright posture. Soft friendly listening expression, eyes open, mouth fully closed in very slight reassuring smile, no teeth. Full head with hair visible and a small space above, both shoulders and complete arms within frame, framed from top of head to waist with torso continuing to bottom edge. No hands or props. Fine individual hair, soft neutral warm daylight from front, realistic skin detail, sharp on eyes and face. No text or logos, no border or circle. One 25-year-old Chinese young adult man, approachable and thoughtful, natural soft short side-parted black hair with forehead visible, no beard, no glasses. Wearing a casual muted slate blue linen overshirt over a plain ivory crew neck cotton T-shirt.
+
+### tang.png
+
+Production-ready single portrait asset for a digital human. True photorealistic, original fictional East Asian person. Vertical 3:4 portrait with genuinely transparent background, PNG with alpha, no backdrop, no shadow. Eye-level camera, exactly straight ahead and centered, looking into camera, level head and shoulders, upright posture. Soft friendly listening expression, eyes open, mouth fully closed in very slight reassuring smile, no teeth. Full head with hair visible and a small space above, both shoulders and complete arms within frame, framed from top of head to waist with torso continuing to bottom edge. No hands or props. Fine individual hair, soft neutral warm daylight from front, realistic skin detail, sharp on eyes and face. No text or logos, no border or circle. One fictional 9-year-old Chinese schoolgirl in a wholesome school photo, age-appropriate, small cheerful closed-lip smile, dark brown eyes, straight black hair with wispy bangs and two low braided pigtails with peach bows, wearing a long-sleeved modest pastel apricot knitted sweater with small embroidered daisies and a white Peter Pan collar, fully clothed. No makeup. Family-friendly educational character.
