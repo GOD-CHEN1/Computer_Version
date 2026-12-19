@@ -1,6 +1,8 @@
 {
   "input": "vision/tests/fixtures/replay-demo.jsonl",
   "withdrawAt": 4000,
+  "generatedAt": "2026-12-19T09:28:35.349Z",
+  "commit": "a67eef24847eef6c11c72c83574cff6efb484f90",
   "conditions": {
     "off": {
       "condition": "off",
@@ -52,7 +54,7 @@
           "state": "start",
           "start_ms": 2739,
           "end_ms": null,
-          "at_ms": 2822
+          "at_ms": 2905
         },
         {
           "kind": "brow_flash",
@@ -143,7 +145,7 @@
           "state": "start",
           "start_ms": 2739,
           "end_ms": null,
-          "at_ms": 2822
+          "at_ms": 2905
         },
         {
           "kind": "brow_flash",
@@ -165,9 +167,16 @@
           "start_ms": 3237,
           "end_ms": null,
           "at_ms": 3486
+        },
+        {
+          "kind": "unavailable",
+          "state": "start",
+          "start_ms": 5229,
+          "end_ms": null,
+          "at_ms": 5229
         }
       ],
-      "eventCount": 6,
+      "eventCount": 7,
       "pass": {
         "latency": true,
         "flips": true,

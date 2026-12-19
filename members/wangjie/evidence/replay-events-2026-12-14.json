@@ -18,7 +18,7 @@
       "kind": "brow_flash",
       "state": "start",
       "start_ms": 2739,
-      "announce_ms": 2822
+      "announce_ms": 2905
     },
     {
       "kind": "brow_flash",
@@ -116,12 +116,13 @@
     "neutral"
   ],
   "baselineFrames": 20,
-  "fingerprint": "23930b03de67797c",
+  "fingerprint": "a8838d676054053a",
   "deterministic": true,
   "missingEvents": [],
   "failedChecks": [],
   "untested": [],
   "passed": true,
   "input": "vision/tests/fixtures/replay-demo.jsonl",
-  "generatedAt": "2026-12-15T15:58:28.788Z"
+  "generatedAt": "2026-12-19T09:28:35.178Z",
+  "commit": "a67eef24847eef6c11c72c83574cff6efb484f90"
 }
