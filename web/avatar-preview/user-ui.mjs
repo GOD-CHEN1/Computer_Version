@@ -87,7 +87,7 @@ export function createUserClient({ onEnd }) {
   }
 
   endButton.addEventListener("click", end);
-  restartButton.addEventListener("click", () => location.assign(location.href));
+  restartButton.addEventListener("click", () => location.assign("/user"));
   tools.hidden = false;
 
   return {
