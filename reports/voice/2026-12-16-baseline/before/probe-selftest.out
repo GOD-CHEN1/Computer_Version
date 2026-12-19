@@ -1,0 +1,1 @@
+{"mode": "self-test", "synthetic": true, "result": "pass", "measurement": {"first_pcm_ms": 5, "energy_confirm_received_ms": 30, "energy_offset_in_pcm_ms": 20, "eof_ms": 33, "pcm_ms": 60.0, "payload_bytes": 2646, "reads": 4, "client_rtf": 0.55, "pcm_sha256": "b80189e820f36ba0d75fefdabed948baf37544474459ca020fa458de3397a6d7"}}

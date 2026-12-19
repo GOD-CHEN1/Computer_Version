@@ -1,0 +1,1 @@
+{"first_chunk_ms": null, "returned_ms": 500.0, "cancel_to_return_ms": 94.0, "queue_clear_ms": 3328.0, "queue_active_after": null, "queue_depth_after": 0, "worker_alive_after": true, "total_probe_ms": 3734.0}

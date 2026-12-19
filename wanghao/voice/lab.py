@@ -35,6 +35,7 @@ from __future__ import annotations
 import json
 import os
 import queue
+import re
 import threading
 import urllib.error
 import urllib.request
@@ -117,6 +118,163 @@ LINE_RULES: tuple[tuple[str, tuple[str, ...], float], ...] = (
 
 AUTO_EMOTIONS = frozenset({"calm", "happy", "surprised"})
 
+# 引号内的内容常是转述/引用（“他说‘哈哈’，我却难受”），不是说话人此刻的
+# 情绪。先做等长遮蔽再匹配线索词，位置和标点保持不变。
+_QUOTE_PAIRS = {"“": "”", "‘": "’", "「": "」", "『": "』", '"': '"'}
+_NEGATION_CHARS = "不没别无非未莫勿"
+# 否定词和情绪线索之间允许出现的“程度/判断/假装”类填充字。
+# “不用假装开心”“没有觉得好玩”“不是很开心”“不觉得这很好玩”都算否定。
+_NEGATION_FILLERS = "太很挺算是就会要想用该假装作觉得有在能可以真的一直么怎那样把给对说讲来去这那件种样"
+_CLAUSE_BREAKS = frozenset("，,。！？!?;；：:")
+_CONTRAST_BREAK = re.compile(r"但|却|不过|可是|然而")
+_NEGATION_WINDOW = 8
+_SUBJECTS = re.compile(
+    r"我|我们|咱们|你|您|你们|他|她|他们|她们|别人|对方|人家|有人|隔壁|"
+    r"老师|同学|朋友|家人|同事|室友|妈妈|爸爸|家长|孩子|儿子|女儿"
+)
+# “他说你哈哈大笑”里最后一个主语是“你”，但整句是转述，不是说话人
+# 自己在笑；主语前出现第三人称 + 言说动词时按他人转述处理。
+# “听说/据说”没有明示主语，同样属于转述来源。
+_REPORTED_SPEECH = re.compile(
+    r"(?:他|她|他们|她们|别人|对方|人家|有人|隔壁|老师|同学|朋友|家人|同事|室友|妈妈|爸爸|家长)"
+    r"(?:说|告诉|讲|问|提到)"
+    r"|(?:听说|据说|听人说|听别人说)"
+)
+# 媒体里的笑声不是说话人此刻的情绪；只有媒体明确作为笑声来源时才判他人。
+# “看电影很开心”“听广播特别高兴”仍以说话人为主体。
+_MEDIA_SOURCE = re.compile(
+    r"(?:电视|广播|节目|电影|视频|录音|收音机|手机里|网上|新闻|小说里|书里|剧里)"
+    r"(?:里|中|上)?[^，,。！？!?；;]{0,8}"
+    r"(?:有人|大家|观众|主持|演员|别人|传来|传出|在放|在播|在笑|的笑声|笑声)"
+)
+_THIRD_PERSON = frozenset({
+    "他", "她", "他们", "她们", "别人", "对方", "人家", "有人", "隔壁",
+    "老师", "同学", "朋友", "家人", "同事", "室友",
+    "妈妈", "爸爸", "家长", "孩子", "儿子", "女儿",
+})
+
+
+def _spoken(text: str) -> str:
+    """把成对引号内的文字替换成等长占位符；未闭合的引号遮蔽到句尾。"""
+    chars = list(text)
+    opening = None
+    for index, char in enumerate(text):
+        if opening is None:
+            if char in _QUOTE_PAIRS:
+                opening = index
+        elif char == _QUOTE_PAIRS[text[opening]]:
+            for pos in range(opening, index + 1):
+                if not chars[pos].isspace():
+                    chars[pos] = "〇"
+            opening = None
+    if opening is not None:
+        for pos in range(opening, len(chars)):
+            if not chars[pos].isspace():
+                chars[pos] = "〇"
+    return "".join(chars)
+
+
+def _clause_start(text: str, start: int) -> int:
+    index = start - 1
+    while index >= 0 and text[index] not in _CLAUSE_BREAKS:
+        index -= 1
+    return index + 1
+
+
+def _negation_is_word_internal(text: str, index: int) -> bool:
+    """“特别/告别/区别/类别/性别/级别/别人/别的”里的“别”不是否定。"""
+    char = text[index]
+    if char == "未":
+        return index + 1 < len(text) and text[index + 1] == "来"
+    if char != "别":
+        return False
+    previous = text[index - 1] if index else ""
+    following = text[index + 1] if index + 1 < len(text) else ""
+    # 空字符串对任何字符串都是子串；窗口在句首截断时不能因此把“别”判成词内。
+    return bool(previous and previous in "特告区类性级个分差派离") or bool(
+        following and following in "人的致")
+
+
+def _negated(text: str, start: int) -> bool:
+    """线索词是否处在否定范围内。
+
+    只看同一分句、线索词前 8 个字；中间只能是程度/判断类填充字。
+    “忍不住开心”的“住”不算填充字，所以仍然算开心。出现两个否定词
+    按双重否定处理（“不能不开心”“不是不开心”）。
+    """
+    begin = max(_clause_start(text, start), start - _NEGATION_WINDOW)
+    window = text[begin:start]
+    for match in _CONTRAST_BREAK.finditer(window):
+        # “但/却”之后是新分句，前面的否定不再作用。
+        window = window[match.end():]
+    # “这没什么好高兴的”里否定词和线索词之间是“什么好”，不是程度填充字。
+    if re.search(r"没(?:什么|啥)(?:好|可)?$", window):
+        return True
+    # “未来很开心”里的“未”是词的一部分，不是否定；只排除这一种常见组合。
+    positions = [index for index, char in enumerate(window)
+                 if char in _NEGATION_CHARS
+                 and not _negation_is_word_internal(window, index)]
+    if not positions:
+        return False
+    if len(positions) >= 2:
+        span = window[positions[0]:positions[-1] + 1]
+        # 只有这些固定组合是双重否定（“不能不开心”＝可以开心）；
+        # “别不开心”“不要不开心”仍是在劝人别难过，按否定处理。
+        return not re.fullmatch(r"不是不|并不是不|并非不|不能不|不得不|不会不|没有不", span)
+    return all(char in _NEGATION_FILLERS for char in window[positions[0] + 1:])
+
+
+def _other_subject(text: str, start: int) -> bool:
+    """线索词前最后一个主语是不是第三人称（“你说他哈哈大笑”是转述）。"""
+    begin = _clause_start(text, start)
+    window = text[max(begin, start - 12):start]
+    subjects = list(_SUBJECTS.finditer(window))
+    # “老师让我说开心的事”是转述请求，不是说话人此刻开心；“他说的话让你
+    # 这么开心”里情绪主体仍是“你”，保留原来的因果分支。
+    if subjects and re.search(r"让|使|令", window):
+        # “我朋友让我说开心的事”里第三个主语才是转述人，不能只看第一个。
+        if (any(subject.group() in _THIRD_PERSON for subject in subjects)
+                and re.search(r"(?:让|使|令)(?:我|我们)(?:说|讲|问|告诉|提|聊|写|读|念)",
+                              window)):
+            return True
+        return False
+    # 先认转述：“他说我被老师逗得哈哈大笑”仍是转述，不是说话人自己的情绪。
+    if _REPORTED_SPEECH.search(window):
+        return True
+    # “老师被我逗得……”：笑的人是老师；“老师把我逗得……”仍是说话人在笑。
+    if re.search(
+            r"(?:他|她|他们|她们|别人|对方|人家|有人|隔壁|老师|同学|朋友|家人|同事|"
+            r"室友|妈妈|爸爸|家长|孩子|儿子|女儿)(?:被|让|给)(?:我|我们)",
+            window):
+        return True
+    # 被动句：“我被老师逗得哈哈大笑”里情绪主体是“我”，不是老师。
+    if re.search(r"(?:我|我们)被", window):
+        return False
+    if _MEDIA_SOURCE.search(window):
+        return True
+    if subjects and subjects[-1].group() in _THIRD_PERSON:
+        return True
+    return False
+
+
+# “开心不起来/高兴不了”是否定在线索词之后；前置窗口覆盖不到。
+_POST_NEGATION = re.compile(r"^(?:不起来|不了|不出来|不到(?:哪|哪里)去)")
+
+
+def _post_negated(text: str, end: int) -> bool:
+    return bool(_POST_NEGATION.match(text[end:end + 6]))
+
+
+def _has_cue(text: str, cue: str, *, other_aware: bool = False) -> bool:
+    """至少出现一次未被否定（且非转述他人）的线索词。"""
+    start = text.find(cue)
+    while start != -1:
+        if (not _negated(text, start) and not _post_negated(text, start + len(cue))
+                and not (other_aware and _other_subject(text, start))):
+            return True
+        start = text.find(cue, start + 1)
+    return False
+
 
 def line_emotion(text: str, voice_style: str) -> tuple[str, float]:
     """按这一句在说什么选情绪；没有线索时退回整轮语调的基线。
@@ -125,8 +283,11 @@ def line_emotion(text: str, voice_style: str) -> tuple[str, float]:
     gentle 0.35 / check_in 0.40），这样逐句适配不会把三种语调抹平。
     """
     base_emotion, base_alpha = STYLE_EMO.get(voice_style, ("calm", 0.30))
+    spoken = _spoken(text)
     for emotion, cues, alpha in LINE_RULES:
-        if any(cue in text for cue in cues):
+        # 高兴/惊讶类线索若来自“他说/她觉得”，不是说话人此刻的情绪。
+        other_aware = emotion in ("happy", "surprised")
+        if any(_has_cue(spoken, cue, other_aware=other_aware) for cue in cues):
             if emotion == "calm" and base_emotion == "calm":
                 return emotion, base_alpha
             return emotion, alpha
@@ -134,6 +295,8 @@ def line_emotion(text: str, voice_style: str) -> tuple[str, float]:
 
 
 DEFAULT_URL = "http://127.0.0.1:8430"
+# 服务端返回的 X-Task-ID 是 uuid4().hex；只接受十六进制，防止拼进 URL 时注入。
+_TASK_ID = re.compile(r"^[0-9a-f]{16,64}$")
 FIRST_PACKET_TIMEOUT_S = 8.0
 # 单句上限：整段合成实测 RTF≈0.7–1.5，30 s 足够覆盖合同层最长一句。
 CHUNK_TIMEOUT_S = 30.0
@@ -163,8 +326,9 @@ def _request(text: str, voice_style: str, voice: str | None,
     if alpha is not None:
         emo_alpha = alpha
     # 字面笑声走成品情绪参考音；IndexTTS 规定它不能和 emo_vector 同用，
-    # 所以这里同时把向量清空，服务端也以 emo_audio 为准。
-    laugh = any(cue in text for cue in LAUGH_CUES)
+    # 所以这里同时把向量清空，服务端也以 emo_audio 为准。引用里的“哈哈”
+    # 是转述，不触发笑声参考音。
+    laugh = any(_has_cue(_spoken(text), cue, other_aware=True) for cue in LAUGH_CUES)
     if laugh:
         emo, emo_alpha = None, 1.0
     # IndexTTS 的 duration_factor 是时长倍数：<1 更快。用户语速 >1 时应缩短时长。
@@ -199,6 +363,27 @@ def _request(text: str, voice_style: str, voice: str | None,
     return urllib.request.Request(url() + "/tts", data=body, headers=headers, method="POST")
 
 
+def _close_quietly(response) -> None:
+    try:
+        response.close()
+    except Exception:
+        pass
+
+
+def _cancel_remote(task_id: str) -> None:
+    """尽力调用实验室队列的取消接口；失败不影响本地停播与字幕降级。"""
+    req = urllib.request.Request(url() + f"/tts/{task_id}/cancel",
+                                 data=b"", method="POST")
+    token = os.environ.get("PSYCHE_TTS_TOKEN", "").strip()
+    if token:
+        req.add_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(req, timeout=1.0) as response:
+            response.read(2048)
+    except Exception:
+        pass
+
+
 def synthesize(
     text: str,
     voice_style: str = "neutral",
@@ -222,10 +407,33 @@ def synthesize(
                    emotion=emotion, alpha=alpha, stable=stable)
     chunks: queue.Queue[tuple[bytes, int] | Exception | None] = queue.Queue()
     stop = threading.Event()
+    state = {"response": None, "task_id": None, "finished": False}
+
+    def abort() -> None:
+        """本地打断时立刻通知服务端，并在后台关闭阻塞中的读取。
+
+        关闭 ``HTTPResponse`` 在 Windows 上可能等阻塞的 ``read1`` 返回，
+        不能让它拖住生成器退出。先调用取消接口拿回执（快），再用后台线程
+        关闭本地连接；即使 close 慢，也不影响字幕降级和上层继续工作。
+        """
+        task_id = state["task_id"]
+        if task_id and _TASK_ID.match(task_id):
+            _cancel_remote(task_id)
+        response = state["response"]
+        if response is not None:
+            threading.Thread(target=_close_quietly, args=(response,),
+                             daemon=True).start()
 
     def reader() -> None:
         try:
             with urllib.request.urlopen(req, timeout=max(timeout_s, first_packet_timeout_s)) as r:
+                state["response"] = r
+                task_id = r.headers.get("X-Task-ID")
+                state["task_id"] = task_id
+                if stop.is_set() and task_id and _TASK_ID.match(task_id):
+                    # 首包到达前生成器已退出（上层降级取消），当时 abort() 还没拿到
+                    # task_id；在这里补发远端取消，别让队列继续合成没人要的音频。
+                    _cancel_remote(task_id)
                 rate = int(r.headers.get("X-Sample-Rate") or SAMPLE_RATE)
                 # 必须用 read1：read(n) 会一直等满 n 字节才返回，首包会被整句拖住。
                 read = getattr(r, "read1", r.read)
@@ -237,6 +445,8 @@ def synthesize(
             chunks.put(None)
         except Exception as exc:  # 连接拒绝、超时、5xx 都走这一条
             chunks.put(exc)
+        finally:
+            state["response"] = None
 
     threading.Thread(target=reader, daemon=True).start()
 
@@ -257,6 +467,7 @@ def synthesize(
                     # 服务端理论上按整采样输出；万一流尾还剩 1 字节，补零凑成完整采样，
                     # 不能把奇数字节交给上层（media 会判 invalid PCM）。
                     yield tail + b"\x00", SAMPLE_RATE
+                state["finished"] = True
                 return
             if isinstance(item, Exception):
                 raise item
@@ -272,6 +483,8 @@ def synthesize(
                 yield data[:even], rate
     finally:
         stop.set()
+        if not state["finished"]:
+            abort()
 
 
 def synthesize_text(text: str, voice_style: str = "neutral", **kw) -> bytes:

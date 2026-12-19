@@ -1,0 +1,126 @@
+TAP version 13
+# Subtest: 旧服务端收到原有视觉字段，关镜后的旧回调被丢弃
+ok 1 - 旧服务端收到原有视觉字段，关镜后的旧回调被丢弃
+  ---
+  duration_ms: 3.6666
+  type: 'test'
+  ...
+# Subtest: 新版过程量使用同一序号，关镜后的旧回调被丢弃
+ok 2 - 新版过程量使用同一序号，关镜后的旧回调被丢弃
+  ---
+  duration_ms: 1.0785
+  type: 'test'
+  ...
+# (node:37696) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: 公开分类使用原始最高分、唯一类别与来源状态
+ok 3 - 公开分类使用原始最高分、唯一类别与来源状态
+  ---
+  duration_ms: 6.0553
+  type: 'test'
+  ...
+# Subtest: 开发参数区分估计置信度与事件置信度，并清除过期估计
+ok 4 - 开发参数区分估计置信度与事件置信度，并清除过期估计
+  ---
+  duration_ms: 0.9505
+  type: 'test'
+  ...
+# Subtest: 行为事件不能延长分类时效，静置后自动清除
+ok 5 - 行为事件不能延长分类时效，静置后自动清除
+  ---
+  duration_ms: 1.2281
+  type: 'test'
+  ...
+# Subtest: 跟踪质量下降、无脸、关闭和重开均撤回旧分类
+ok 6 - 跟踪质量下降、无脸、关闭和重开均撤回旧分类
+  ---
+  duration_ms: 0.7981
+  type: 'test'
+  ...
+# Subtest: 迟到的分类或丢脸事件不能替换较新的采集结果，同帧撤回优先
+ok 7 - 迟到的分类或丢脸事件不能替换较新的采集结果，同帧撤回优先
+  ---
+  duration_ms: 0.7206
+  type: 'test'
+  ...
+# Subtest: 检查窗收起后保留分类选择，Escape 将焦点还给开关
+ok 8 - 检查窗收起后保留分类选择，Escape 将焦点还给开关
+  ---
+  duration_ms: 1.482
+  type: 'test'
+  ...
+# Subtest: mouth opens gradually, holds through small volume changes and closes on interruption
+ok 9 - mouth opens gradually, holds through small volume changes and closes on interruption
+  ---
+  duration_ms: 2.6303
+  type: 'test'
+  ...
+# Subtest: trend captions never leak percentages or emotion words
+ok 10 - trend captions never leak percentages or emotion words
+  ---
+  duration_ms: 0.8433
+  type: 'test'
+  ...
+# Subtest: local reflex drives blink, nod and mirrored gaze, and records paint latency
+ok 11 - local reflex drives blink, nod and mirrored gaze, and records paint latency
+  ---
+  duration_ms: 0.9384
+  type: 'test'
+  ...
+# Subtest: audience status contains no scores, jargon or emotion words
+ok 12 - audience status contains no scores, jargon or emotion words
+  ---
+  duration_ms: 0.1321
+  type: 'test'
+  ...
+# Subtest: vision objects trigger a facial reaction at start and a confirmed nod at end
+ok 13 - vision objects trigger a facial reaction at start and a confirmed nod at end
+  ---
+  duration_ms: 0.1926
+  type: 'test'
+  ...
+# Subtest: teacher evidence lists real object events and earlier event formats
+ok 14 - teacher evidence lists real object events and earlier event formats
+  ---
+  duration_ms: 1.2256
+  type: 'test'
+  ...
+# Subtest: local mouth pause nods once and an unavailable frame breaks the transition
+ok 15 - local mouth pause nods once and an unavailable frame breaks the transition
+  ---
+  duration_ms: 0.1757
+  type: 'test'
+  ...
+# Subtest: listening for a new utterance never cancels the reply that is still playing
+ok 16 - listening for a new utterance never cancels the reply that is still playing
+  ---
+  duration_ms: 2.3564
+  type: 'test'
+  ...
+# Subtest: waiting and ready do not cancel either
+ok 17 - waiting and ready do not cancel either
+  ---
+  duration_ms: 0.3589
+  type: 'test'
+  ...
+# Subtest: only a new preparing turn supersedes old audio
+ok 18 - only a new preparing turn supersedes old audio
+  ---
+  duration_ms: 0.4833
+  type: 'test'
+  ...
+# Subtest: listening after an explicit cancel is not dropped
+ok 19 - listening after an explicit cancel is not dropped
+  ---
+  duration_ms: 0.2775
+  type: 'test'
+  ...
+1..19
+# tests 19
+# suites 0
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 252.8033

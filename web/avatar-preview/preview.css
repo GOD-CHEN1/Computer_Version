@@ -392,3 +392,75 @@ body[data-motion="off"] *,
 body[data-motion="off"] *::before,
 body[data-motion="off"] *::after { animation: none !important; transition-duration: 0ms !important; }
 
+
+/* Keep the stop action outside the scrollable reading area. */
+body[data-view=live] {
+  height: var(--available, 100dvh); min-height: 0; box-sizing: border-box;
+  display: flex; flex-direction: column; padding: 8px 0 max(8px,env(safe-area-inset-bottom));
+}
+body[data-view=live] .page-header { flex:none; padding:6px 14px; margin-bottom:8px; gap:6px; }
+body[data-view=live] main {
+  flex:1; min-height:0; padding:0; gap:8px;
+  --stage-height:min(49dvh,520px);
+  grid-template-rows:minmax(0,var(--stage-height)) minmax(min(44dvh,310px),1fr);
+}
+body[data-view=live] .stage-panel { display:flex; flex-direction:column; min-height:0; }
+body[data-view=live] #stage { flex:1; height:auto; min-height:0; }
+body[data-view=live] #notice { max-height:3.4em; overflow:auto; padding:3px 10px; margin-top:3px; }
+body[data-view=live] .conversation-panel { position:relative; min-height:0; display:flex; flex-direction:column; }
+.dialog-scroll { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; border-radius:inherit; overflow-anchor:none; }
+.dialog-scroll .conversation-messages { padding:10px 16px 5px; line-height:1.6; font-size:16px; }
+.dialog-scroll #transcript { max-block-size:3.2em; }
+.dialog-scroll #caption mark { background:var(--control-surface); color:inherit; border-radius:4px; }
+.dialog-scroll #caption [data-playback=failed] { text-decoration:underline dotted; text-underline-offset:4px; }
+.dialog-scroll .chat-starters { display:flex; gap:6px; flex-wrap:wrap; }
+.dialog-scroll .chat-starters button { padding:4px 10px; font-size:13px; min-height:32px; }
+.dialog-scroll #user-tools { padding:2px 16px 6px; }
+body[data-interface=user] #reply-explanation { display:none; }
+body[data-view=live] #live-controls { flex:none; }
+body[data-view=live] .composer { padding:8px 12px 0; }
+body[data-view=live] .conversation-controls { padding:6px 12px 0; gap:5px; }
+body[data-view=live] :is(.conversation-controls label,.conversation-controls button,#conversation-input,#send-text) { min-height:44px; box-sizing:border-box; }
+body[data-view=live] #device-status { padding:3px 14px 6px; max-height:3em; overflow:auto; }
+body[data-view=live] #interrupt { border:1px solid #965749; color:#762f21; background:#fff6ef; font-weight:600; min-width:82px; }
+body[data-view=live] #interrupt:not(:disabled) { background:#913e2d; color:white; opacity:1; }
+#interrupt::before { content:"■ "; font-size:.8em; }
+body[data-view=live] .latest-line { position:absolute; right:15px; top:5px; padding:5px 12px; background:#234d41; color:white; z-index:2; }
+body[data-view=live] .settings-content { max-height: min(54dvh,calc(var(--available,100dvh) - 235px)); overflow:auto; }
+@media(max-width:759px) {
+ body[data-view=live] main { --stage-height: min(40dvh,355px); grid-template-rows:minmax(0,var(--stage-height)) minmax(min(55dvh,350px),1fr); }
+ body[data-view=live] .inspector { position:absolute; top:0; left:0; width:100%; z-index:9; max-height:calc(100% - 210px); overflow:auto; }
+ body[data-view=live] .header-actions,body[data-view=live] .identity {gap:5px}
+ body[data-view=live] .page-header {padding:6px 9px}
+ body[data-view=live] .page-header :is(button,summary,a) {padding:5px 8px;font-size:13px;min-height:32px}
+ body[data-view=live] .conversation-controls :is(label,button) {padding:5px 8px;font-size:14px}
+ body[data-view=live] .conversation-controls .checks {gap:4px}
+ .dialog-scroll .message {grid-template-columns:3.3em minmax(0,1fr);gap:3px}
+}
+@media(max-width:520px) {
+ body[data-view=live] .identity {flex-direction:column;align-items:flex-start;gap:0}
+ body[data-view=live] .wordmark {font-size:22px}
+ body[data-view=live] #character-name {display:none}
+ body[data-view=live] .control-bar {width:100%;justify-content:flex-end}
+ body[data-view=live] #interrupt {order:2;flex:1}
+ body[data-view=live] .conversation-controls .checks {width:100%}
+ body[data-view=live] .conversation-controls .checks label {flex:1;justify-content:center}
+}
+@media(max-height:610px) {
+ body[data-view=live] main { grid-template-rows:minmax(0,1fr) minmax(0, min(68dvh,290px)); }
+ body[data-view=live] .conversation-controls :is(label,button) {min-height:32px;padding:3px 6px}
+ body[data-view=live] .page-header {margin-bottom:3px;padding:3px 9px}
+ body[data-view=live] #device-status {max-height:1.65em}
+}
+body[data-view=live].keyboard-open main { grid-template-rows:minmax(0,1fr) minmax(0,min(100%,260px)); }
+body[data-view=live] [hidden] {display:none!important}
+
+body[data-view=live] dialog[open] > button.dialog-interrupt {
+  display:block;position:sticky;top:0;z-index:99;grid-column:1/-1;
+  min-height:44px;min-width:44px;width:100%;padding:8px 12px;margin:0 0 10px;
+  color:white;background:#823c2d;border:1px solid white;border-radius:12px;
+  font:600 16px/1.4 system-ui;cursor:pointer;
+}
+body[data-view=live] :is(#interrupt, .dialog-interrupt, #send-text, #conversation-input):focus-visible {
+  outline:3px solid #184b42;outline-offset:2px;box-shadow:0 0 0 2px white;
+}

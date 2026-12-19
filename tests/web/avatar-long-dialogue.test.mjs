@@ -54,7 +54,9 @@ test("passive states during playback preserve the reply and apply after the last
   app.player.onPlayback("old", "first", "ended", 1100);
   app.frame("old", "second");
   app.player.onPlayback("old", "second", "started", 1200);
-  assert.equal(app.view().caption, "second");
+  assert.equal(app.view().caption, "first\nsecond");
+  assert.equal(app.view().replyProgress.caption, "second");
+  assert.deepEqual(app.view().replyProgress.lines.map(line => line.status), ["ended", "started"]);
   app.player.onPlayback("old", "second", "ended", 1300);
   assert.equal(app.view().state, "ready");
   assert.equal(app.session.getActiveTurn(), null);

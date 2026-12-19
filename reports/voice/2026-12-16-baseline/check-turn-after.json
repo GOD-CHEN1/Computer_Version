@@ -1,0 +1,303 @@
+{
+  "scope": "Real transport. Synthetic events and clock. No actual ASR or device timing.",
+  "expect": "fixed",
+  "matched": true,
+  "failed_indices": [],
+  "python": "3.11.8",
+  "sha256": {
+    "app/transport.py": "3c83bed86fec58d5093e8b038ddc2d5099cdf2424ece78347294cf3056855297",
+    "conversation/turn_taking.py": "b4b253d95f6da9b2e903630e653f2222a7f02060521c47b1be20b5088eed37e6",
+    "wanghao/voice/asr/stream.py": "d9c1861f9c69284cb81c1284d8bb8a54704a19a8ee11c59fd757a21f26c61798",
+    "contracts/events.v1.json": "9cb073f768e2967313241d47598d1022e8912f5b9e3e30db562954e1200f96f4"
+  },
+  "cases": [
+    {
+      "vision": "off",
+      "callback_order": "transcript_then_segment",
+      "continued": false,
+      "commits": [
+        {
+          "time": 2500,
+          "text": "我还想说，然后",
+          "n_visual": 0
+        }
+      ],
+      "preparing": [
+        {
+          "t_ms": 2500,
+          "expression": null
+        }
+      ],
+      "fixed": true,
+      "broken": false,
+      "allowed_commit_ms": [
+        2500,
+        3000
+      ]
+    },
+    {
+      "vision": "low",
+      "callback_order": "transcript_then_segment",
+      "continued": false,
+      "commits": [
+        {
+          "time": 2500,
+          "text": "我还想说，然后",
+          "n_visual": 1
+        }
+      ],
+      "preparing": [
+        {
+          "t_ms": 2500,
+          "expression": null
+        }
+      ],
+      "fixed": true,
+      "broken": false,
+      "allowed_commit_ms": [
+        2500,
+        3000
+      ]
+    },
+    {
+      "vision": "good",
+      "callback_order": "transcript_then_segment",
+      "continued": false,
+      "commits": [
+        {
+          "time": 2500,
+          "text": "我还想说，然后",
+          "n_visual": 1
+        }
+      ],
+      "preparing": [
+        {
+          "t_ms": 2500,
+          "expression": "attentive"
+        }
+      ],
+      "fixed": true,
+      "broken": false,
+      "allowed_commit_ms": [
+        2500,
+        3000
+      ]
+    },
+    {
+      "vision": "off",
+      "callback_order": "transcript_then_segment",
+      "continued": true,
+      "commits": [
+        {
+          "time": 4300,
+          "text": "我还想说，然后，我准备换个方法。",
+          "n_visual": 0
+        }
+      ],
+      "preparing": [
+        {
+          "t_ms": 4300,
+          "expression": null
+        }
+      ],
+      "fixed": true,
+      "broken": false,
+      "allowed_commit_ms": [
+        3100,
+        5300
+      ]
+    },
+    {
+      "vision": "low",
+      "callback_order": "transcript_then_segment",
+      "continued": true,
+      "commits": [
+        {
+          "time": 4300,
+          "text": "我还想说，然后，我准备换个方法。",
+          "n_visual": 1
+        }
+      ],
+      "preparing": [
+        {
+          "t_ms": 4300,
+          "expression": null
+        }
+      ],
+      "fixed": true,
+      "broken": false,
+      "allowed_commit_ms": [
+        3100,
+        5300
+      ]
+    },
+    {
+      "vision": "good",
+      "callback_order": "transcript_then_segment",
+      "continued": true,
+      "commits": [
+        {
+          "time": 4300,
+          "text": "我还想说，然后，我准备换个方法。",
+          "n_visual": 1
+        }
+      ],
+      "preparing": [
+        {
+          "t_ms": 4300,
+          "expression": null
+        }
+      ],
+      "fixed": true,
+      "broken": false,
+      "allowed_commit_ms": [
+        3100,
+        5300
+      ]
+    },
+    {
+      "vision": "off",
+      "callback_order": "segment_only",
+      "continued": false,
+      "commits": [
+        {
+          "time": 2500,
+          "text": "我还想说，然后",
+          "n_visual": 0
+        }
+      ],
+      "preparing": [
+        {
+          "t_ms": 2500,
+          "expression": null
+        }
+      ],
+      "fixed": true,
+      "broken": true,
+      "allowed_commit_ms": [
+        2500,
+        3000
+      ]
+    },
+    {
+      "vision": "low",
+      "callback_order": "segment_only",
+      "continued": false,
+      "commits": [
+        {
+          "time": 2500,
+          "text": "我还想说，然后",
+          "n_visual": 1
+        }
+      ],
+      "preparing": [
+        {
+          "t_ms": 2500,
+          "expression": null
+        }
+      ],
+      "fixed": true,
+      "broken": true,
+      "allowed_commit_ms": [
+        2500,
+        3000
+      ]
+    },
+    {
+      "vision": "good",
+      "callback_order": "segment_only",
+      "continued": false,
+      "commits": [
+        {
+          "time": 2500,
+          "text": "我还想说，然后",
+          "n_visual": 1
+        }
+      ],
+      "preparing": [
+        {
+          "t_ms": 2500,
+          "expression": "attentive"
+        }
+      ],
+      "fixed": true,
+      "broken": true,
+      "allowed_commit_ms": [
+        2500,
+        3000
+      ]
+    },
+    {
+      "vision": "off",
+      "callback_order": "segment_only",
+      "continued": true,
+      "commits": [
+        {
+          "time": 4300,
+          "text": "我还想说，然后，我准备换个方法。",
+          "n_visual": 0
+        }
+      ],
+      "preparing": [
+        {
+          "t_ms": 4300,
+          "expression": null
+        }
+      ],
+      "fixed": true,
+      "broken": true,
+      "allowed_commit_ms": [
+        3100,
+        5300
+      ]
+    },
+    {
+      "vision": "low",
+      "callback_order": "segment_only",
+      "continued": true,
+      "commits": [
+        {
+          "time": 4300,
+          "text": "我还想说，然后，我准备换个方法。",
+          "n_visual": 1
+        }
+      ],
+      "preparing": [
+        {
+          "t_ms": 4300,
+          "expression": null
+        }
+      ],
+      "fixed": true,
+      "broken": true,
+      "allowed_commit_ms": [
+        3100,
+        5300
+      ]
+    },
+    {
+      "vision": "good",
+      "callback_order": "segment_only",
+      "continued": true,
+      "commits": [
+        {
+          "time": 4300,
+          "text": "我还想说，然后，我准备换个方法。",
+          "n_visual": 1
+        }
+      ],
+      "preparing": [
+        {
+          "t_ms": 4300,
+          "expression": null
+        }
+      ],
+      "fixed": true,
+      "broken": true,
+      "allowed_commit_ms": [
+        3100,
+        5300
+      ]
+    }
+  ]
+}

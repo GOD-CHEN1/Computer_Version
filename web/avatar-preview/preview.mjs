@@ -8,6 +8,7 @@ import { createVisionPanel } from "./vision-panel.mjs";
 import { mount as mountSession } from "./live-session.mjs";
 import { createMouthRenderer } from "./mouth-renderer.mjs";
 import { audienceCaption, audienceStatus, composeAvatarPose, createReflex } from "./reflex.mjs";
+import { bindAcceptance } from "./acceptance.mjs";
 import { bindInspector } from "./inspector.mjs";
 
 const manifestUrl = new URL("/assets/avatar/manifest.json", location.href);
@@ -197,6 +198,11 @@ function stopFrameMeter() {
   frameMeter = undefined;
 }
 
+const checks = liveMode && !userMode ? bindAcceptance() : null;
+function reportTiming(mark) {
+  checks?.record(mark);
+  livePanel.timeline.timing(mark);
+}
 const inspector = bindInspector({
   trigger: teacherToggle,
   panel: document.querySelector("#developer-inspector"),
@@ -399,14 +405,15 @@ function render() {
   const subtitle = liveMode
     ? audienceCaption(displayed, characterOpening)
     : displayed.caption || "等待字幕";
-  if (caption.textContent !== subtitle) caption.textContent = subtitle;
+  if (liveMode) renderSubtitle(displayed, subtitle);
+  else if (caption.textContent !== subtitle) caption.textContent = subtitle;
   notice.hidden = !displayed.notice;
   if (notice.textContent !== displayed.notice) notice.textContent = displayed.notice;
   drawAvatar(pose);
   if (liveMode && pose.state === "interrupted" && pose.mouth === "closed"
     && previousMouth && previousMouth !== "closed") {
     requestAnimationFrame((frameStartMs) => {
-      requestAnimationFrame((tMs) => livePanel.timeline.timing({ type: "mouth-closed", turnId: pose.turn, frameStartMs, tMs }));
+      requestAnimationFrame((tMs) => reportTiming({ type: "mouth-closed", turnId: pose.turn, frameStartMs, tMs }));
     });
   }
 
@@ -420,6 +427,69 @@ function render() {
   }
 }
 
+let scrollBox, jump, lastLines, lastSubtitle, followText = true;
+function setupConversationLayout() {
+  const get = selector => document.querySelector(selector);
+  scrollBox = document.createElement("div");
+  scrollBox.className = "dialog-scroll";
+  scrollBox.tabIndex = 0;
+  scrollBox.setAttribute("aria-label", "对话正文与记录");
+  scrollBox.setAttribute("role", "region");
+  get(".conversation-panel").prepend(scrollBox);
+  if (userMode) get(".header-actions").append(get("#end-session"));
+  scrollBox.append(get(".conversation-messages"), get("#conversation-history"), get("#user-tools"), get("#memory-manager"));
+  jump = document.createElement("button");
+  jump.type = "button";
+  jump.className = "latest-line";
+  jump.textContent = "回到最新 ↓";
+  jump.hidden = true;
+  get(".conversation-panel").append(jump);
+  jump.onclick = () => {
+    scrollBox.scrollTop = scrollBox.scrollHeight;
+    jump.hidden = true;
+    followText = true;
+  };
+  scrollBox.addEventListener("scroll", () => {
+    followText = scrollBox.scrollHeight - scrollBox.scrollTop - scrollBox.clientHeight < 24;
+    jump.hidden = followText;
+  });
+  get("#memory-toggle").addEventListener("click", () => requestAnimationFrame(() => {
+    const panel = get("#memory-manager");
+    if (!panel.hidden) panel.scrollIntoView({block:"nearest"});
+  }));
+  const viewport = window.visualViewport;
+  if (viewport) {
+    const resize = () => {
+      document.body.classList.toggle("keyboard-open", viewport.scale === 1 && viewport.height < window.innerHeight - 100); if (viewport.scale === 1) document.body.style.setProperty("--available", viewport.height + "px");
+    };
+    viewport.addEventListener("resize", resize);
+    resize();
+  }
+}
+
+function renderSubtitle(view, text) {
+  const lines = view.replyProgress?.interrupted ? null : view.replyProgress?.lines;
+  if (lastLines === lines && lastSubtitle === text) return;
+  lastLines = lines;
+  lastSubtitle = text;
+  if (!lines?.length) caption.textContent = text;
+  else {
+    const fragment = document.createDocumentFragment();
+    for (const [index, line] of lines.entries()) {
+      if (index) fragment.append("\n");
+      const span = document.createElement(line.status === "started" ? "mark" : "span");
+      span.textContent = line.text;
+      span.dataset.playback = line.status;
+      fragment.append(span);
+    }
+    caption.replaceChildren(fragment);
+  }
+  if (scrollBox && followText && !scrollBox.querySelector("details[open], #memory-manager:not([hidden])")) {
+    scrollBox.scrollTop = scrollBox.scrollHeight;
+  }
+}
+
+
 function setupLivePanel() {
   if (livePanel) return;
   document.querySelector("#live-controls").hidden = false;
@@ -427,6 +497,7 @@ function setupLivePanel() {
   document.querySelector("#offline-controls").hidden = true;
   document.querySelector("#avatar").setAttribute("aria-label", "数字人普绪喀");
   document.body.dataset.view = "live";
+  setupConversationLayout();
   teacherToggle.hidden = userMode;
   document.querySelector("#user-page-link").hidden = userMode;
   if (userMode) {
@@ -455,7 +526,7 @@ function setupLivePanel() {
       if (!text || !liveSession) return false;
       return liveSession.emit("input.text", { input_id: crypto.randomUUID(), text });
     },
-    interrupt: () => liveSession?.interrupt(),
+    interrupt: () => liveSession?.interrupt("barge_in", undefined, "手动"),
     reconnect: () => connection?.open(),
     setVoice: (value) => liveSession?.setVoice(value),
     setVoiceId: (value) => liveSession?.setVoiceId(value),
@@ -482,8 +553,15 @@ export function mount(bootstrap, send, adapters = {}) {
   visionPanel.resetHistory();
   visionPanel.show(Boolean(bootstrap.features.vision && navigator.mediaDevices));
   liveView = { ...createReplay(), scene: bootstrap.scene_id, mouth: "closed" };
+  checks?.resetSession();
   liveSession = mountSession(bootstrap, send, {
+    onAudit: checks?.record,
     createPlayer: adapters.createPlayer,
+    // 用户此刻的倾听表情随字幕入队，绑定到该句；播放开始时才切过去。
+    // 关闭动效或页面不可见时不提供，回退到语调基线。
+    expressionFor: () => (motionLevel !== "off" && !document.hidden
+      ? reflex?.pose().expression ?? null
+      : null),
     onView(next, change) {
       liveView = next;
       if (change === "mouth") {
@@ -502,7 +580,7 @@ export function mount(bootstrap, send, adapters = {}) {
       userClient?.observe(event, result);
       adapters.onEvent?.(event, result);
     },
-    onTiming: (mark) => livePanel.timeline.timing(mark),
+    onTiming: reportTiming,
   });
   function applyVisionState(entry) {
     const receivedAt = performance.now();
@@ -594,6 +672,9 @@ export function dispose() {
   devices = undefined;
   connection?.dispose();
   connection = undefined;
+  // 关闭设备会同步触发 onCameraState("off")，它仍需重置表情控制器。
+  devices?.dispose();
+  devices = undefined;
   clearTimeout(blinkTimer);
   clearTimeout(reflexTimer);
   nodAnimation?.cancel();
@@ -761,6 +842,7 @@ async function initialize() {
       },
       onUnconfirmed: (texts) => livePanel.recoverDraft(texts),
     });
+    if (pageParams.get("acceptance") === "1") checks?.open();
     connection.open();
     window.addEventListener("pagehide", dispose, { once: true });
   }

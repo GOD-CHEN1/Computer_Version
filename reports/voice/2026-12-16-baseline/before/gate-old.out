@@ -1,0 +1,52 @@
+{
+  "mode": "report-only",
+  "scope": "T1 metrics; no listening or new ASR",
+  "passed": false,
+  "report_sha256": "2af1a6209374ac09b4eb11e16dfa1c771ede42c490586308e6090bb14ae43c41",
+  "distinct": 18,
+  "passed_rows_by_voice": {
+    "B": 6,
+    "01": 0,
+    "13": 4
+  },
+  "missing": [],
+  "issues": [],
+  "row_errors": {
+    "01/neutral/A": [
+      "cer",
+      "longest_pause_s",
+      "evaluation"
+    ],
+    "01/calm/A": [
+      "cer",
+      "evaluation"
+    ],
+    "13/calm/A": [
+      "f0_drift_max_hz",
+      "evaluation"
+    ],
+    "01/neutral/B": [
+      "cer",
+      "f0_drift_max_hz",
+      "evaluation"
+    ],
+    "01/calm/B": [
+      "cer",
+      "f0_drift_max_hz",
+      "evaluation"
+    ],
+    "01/neutral/C": [
+      "cer",
+      "longest_pause_s",
+      "evaluation"
+    ],
+    "01/calm/C": [
+      "cer",
+      "evaluation"
+    ],
+    "13/neutral/C": [
+      "f0_drift_max_hz",
+      "evaluation"
+    ]
+  }
+}

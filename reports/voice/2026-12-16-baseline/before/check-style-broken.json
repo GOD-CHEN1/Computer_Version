@@ -1,0 +1,97 @@
+{
+  "scope": "neutral request fields only, no audio. E07 is positive control",
+  "cases": [
+    {
+      "case": "E01",
+      "emo": "happy",
+      "alpha": 0.15,
+      "laugh_ref": false,
+      "conflict": true
+    },
+    {
+      "case": "E02",
+      "emo": "happy",
+      "alpha": 0.25,
+      "laugh_ref": false,
+      "conflict": true
+    },
+    {
+      "case": "E03",
+      "emo": null,
+      "alpha": 1.0,
+      "laugh_ref": true,
+      "conflict": true
+    },
+    {
+      "case": "E04",
+      "emo": "happy",
+      "alpha": 0.15,
+      "laugh_ref": false,
+      "conflict": true
+    },
+    {
+      "case": "E05",
+      "emo": "calm",
+      "alpha": 0.3,
+      "laugh_ref": false,
+      "conflict": false
+    },
+    {
+      "case": "E06",
+      "emo": "happy",
+      "alpha": 0.15,
+      "laugh_ref": false,
+      "conflict": false
+    },
+    {
+      "case": "E07",
+      "emo": "happy",
+      "alpha": 0.18,
+      "laugh_ref": false,
+      "conflict": false
+    },
+    {
+      "case": "E08",
+      "emo": "calm",
+      "alpha": 0.3,
+      "laugh_ref": false,
+      "conflict": false
+    },
+    {
+      "case": "E09",
+      "emo": "calm",
+      "alpha": 0.3,
+      "laugh_ref": false,
+      "conflict": false
+    },
+    {
+      "case": "E10",
+      "emo": "calm",
+      "alpha": 0.3,
+      "laugh_ref": false,
+      "conflict": false
+    },
+    {
+      "case": "E11",
+      "emo": "calm",
+      "alpha": 0.3,
+      "laugh_ref": false,
+      "conflict": false
+    },
+    {
+      "case": "E12",
+      "emo": "calm",
+      "alpha": 0.3,
+      "laugh_ref": false,
+      "conflict": false
+    }
+  ],
+  "unexpected_happy": [
+    "E01",
+    "E02",
+    "E03",
+    "E04"
+  ],
+  "positive": true,
+  "matched": true
+}

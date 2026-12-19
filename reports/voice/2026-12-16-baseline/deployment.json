@@ -1,0 +1,298 @@
+{
+  "run_id": "2026-12-16-baseline",
+  "captured_at": "2026-12-16",
+  "branch": "feat/voice-supervision-20261216",
+  "base_commit": "cbd716ac5924cb268ff9965523248318dfe4888e",
+  "client": {
+    "os": "Windows-10-10.0.28000-SP0（Windows 11 Pro）",
+    "python": "3.11.8（仓库 .venv）",
+    "node": "v22.24.0（便携版 %USERPROFILE%\\tools\\node-v22.24.0-win-x64，仅用于 replay-gap 与前端单测）",
+    "packages": {
+      "funasr": "1.4.29",
+      "modelscope": "1.40.3",
+      "torch": "2.14.1",
+      "flask": "3.1.2",
+      "numpy": "2.4.6",
+      "pytest": "8.4.2"
+    },
+    "realtime_asr": {
+      "engine": "FunASR",
+      "model": "paraformer-zh-streaming@v2.0.4",
+      "weights_dir": "speech_paraformer-large_asr_nat-zh-cn-16k-common-vocab8404-online",
+      "model_pt_sha256": "4fdfb48ed4471777c9a511e96a2acae17f77cac9d709cc756634622769192a64",
+      "sample_rate": 16000,
+      "chunk_ms": 600,
+      "chunk_lookback": [0, 10, 5]
+    },
+    "offline_cer_asr": {
+      "engine": "faster-whisper large-v3",
+      "status": "本机未安装 faster_whisper / ctranslate2，本轮未运行 CER"
+    }
+  },
+  "lab_tts": {
+    "host_class": "实验室服务器（2×NVIDIA GeForce RTX 5090 32 GB）",
+    "service": {
+      "script": "lab_tts_server_queue.py",
+      "script_sha256": "22a9ddf0aa55741b0f60facc9f9507c3021fd55e6bbc5bf0089813e30ef10112",
+      "previous_script_sha256": "04df5658d7de4fd33b127d3e1af760a5cb7bcbf68194b67deade78d60ec5b676",
+      "deployed_at_utc": "2026-12-16T12:24:32Z",
+      "port": 8440,
+      "runtime": "index-tts/.venv/bin/python",
+      "process_note": "tmux 会话 tts8440；2026-12-16T12:24:32Z 部署补丁后重启（此前已运行约 7 天）",
+      "bound_gpu": "GPU 1（CUDA_VISIBLE_DEVICES=1）",
+      "health": {
+        "ok": true,
+        "loaded": true,
+        "sample_rate": 22050,
+        "codec": "pcm_s16le",
+        "voices": {
+          "B": {"name": "红红", "backend": "base", "duration_factor": 1.0},
+          "01": {"name": "小卡", "backend": "lora01", "duration_factor": 1.2},
+          "13": {"name": "小U", "backend": "base", "duration_factor": 1.0}
+        },
+        "models": ["base", "lora01"],
+        "queue_depth_at_check": 0,
+        "worker_alive": true
+      }
+    },
+    "weights": {
+      "base": {
+        "index_tts_version": "2.5",
+        "config.yaml_sha256": "18adf417be3e8f5e2e48e30f7420c719170a6870619436250f360d626877870e",
+        "configuration.json_sha256": "3caa7e27973c6cd2181b5ee817702cf2d52091a4dea8e3c640ae29331411cf2e",
+        "files": {
+          "gpt.pth": "约 3.1 GB",
+          "codec.pth": "580 MB",
+          "hf_cache": "5.2 GB"
+        }
+      },
+      "lora01": {
+        "path_name": "lora/serve2/01_lr5e6_e1",
+        "size": "3.1 GB",
+        "gpt.pth_bytes": 3259590327,
+        "loaded_seconds": 24.5,
+        "note": "config.yaml / configuration.json 指向基础模型同源配置"
+      }
+    },
+    "reference_audio": {
+      "happy_s11.wav": {
+        "bytes": 203564,
+        "sha256": "032b58d98453b69b9ca52fabc3c692abf6dba0f571b429f9c2eebfdb351b7511",
+        "usage": "笑声 emo_audio_prompt 参考音；客户端只传文件名"
+      }
+    },
+    "warmup_seconds": {"base": 2.6, "lora01": 1.3},
+    "driver_version": "570.169",
+    "cuda_version": "12.8",
+    "gpu_state_at_check": {
+      "gpu0": {
+        "memory_used_mib": 24019,
+        "memory_total_mib": 32607,
+        "utilization_percent": 97,
+        "usage": "他人任务占用；未抢占、未介入"
+      },
+      "gpu1": {
+        "memory_used_mib": 12385,
+        "memory_total_mib": 32607,
+        "utilization_percent": 0,
+        "usage": "本项目 TTS 常驻（base + lora01）"
+      }
+    }
+  },
+  "lab_probe": {
+    "tool": "probe-lab.py --run（单 HTTP 请求；严格 22050 Hz / PCM16 / octet-stream）",
+    "style": "gentle",
+    "speech_rate": 1.0,
+    "network": "经已授权的 SSH 本地隧道访问实验室 8440；地址与凭据不写入报告",
+    "measurements": {
+      "B/S01": {
+        "text_chars": 25,
+        "first_pcm_ms": 3789.704,
+        "energy_confirm_received_ms": 3790.215,
+        "energy_offset_in_pcm_ms": 240,
+        "eof_ms": 3804.819,
+        "pcm_ms": 5749.57,
+        "client_rtf": 0.6618,
+        "header_ms": 22.308,
+        "request_id_echo": true,
+        "has_task_id": true,
+        "evidence": "probe/B-S01.json"
+      },
+      "01/E05": {
+        "text_chars": 9,
+        "first_pcm_ms": 1705.382,
+        "energy_confirm_received_ms": 1705.591,
+        "energy_offset_in_pcm_ms": 320,
+        "eof_ms": 1720.182,
+        "pcm_ms": 2789.02,
+        "client_rtf": 0.6168,
+        "header_ms": 31.595,
+        "request_id_echo": true,
+        "has_task_id": true,
+        "evidence": "probe/01-E05.json"
+      },
+      "13/P01": {
+        "text_chars": 22,
+        "first_pcm_ms": 3401.746,
+        "energy_confirm_received_ms": 3402.017,
+        "energy_offset_in_pcm_ms": 280,
+        "eof_ms": 3435.58,
+        "pcm_ms": 4751.11,
+        "client_rtf": 0.7231,
+        "header_ms": 21.982,
+        "request_id_echo": true,
+        "has_task_id": true,
+        "evidence": "probe/13-P01.json"
+      }
+    },
+    "caveats": [
+      "单请求、服务常驻已预热、队列为空；不是并发或冷启动数据。",
+      "first_pcm_ms 是客户端收到第一块完整 PCM 的时间，包含服务端整句合成；不是耳端首声，也不是接话首声。",
+      "probe-lab 明确不测耳端指标，不能替代真实浏览器/扬声器/麦克风验证。",
+      "GPU 0 被他人任务占用，本轮未做 G1–G4 双卡对比。"
+    ]
+  },
+  "queue_reliability": {
+    "pre_first_packet_cancel_pre_patch": {
+      "scope": "实验室 8440，GPU 1，队列空，同一公开测试句，连续 20 轮；补丁部署前",
+      "rounds": 20,
+      "errors": 0,
+      "client_return_after_cancel_ms": {"p50": 78.0, "p95": 94.0, "max": 109.0},
+      "server_queue_clear_after_cancel_ms": {"p50": 3469.0, "p95": 3812.0, "max": 4031.0},
+      "all_cleared": true,
+      "final_queue_depth": 0,
+      "worker_alive_after": true,
+      "interpretation": "客户端停得快；GPU 释放要等当前推理产出首段 WAV，下一轮可能被阻塞约 4 秒。",
+      "evidence": "probe/cancel-repeat.json"
+    },
+    "queue_server_patch": {
+      "status": "deployed_and_retested",
+      "deployed_at_utc": "2026-12-16T12:24:32Z",
+      "implementation_in_repo": "wanghao/tools/voice/lab_tts_server.py（队列/取消实现；2026-12-17 语音线确认重新部署以定稿 B_cat4/13_cat2 参考音为准；线上仍为 cat3 文件，需维护窗口；仓库另有 _finish 有界背压修复，线上未更新）",
+      "deployed_file_sha256": "22a9ddf0aa55741b0f60facc9f9507c3021fd55e6bbc5bf0089813e30ef10112",
+      "service_file": "~/psyche/index-tts/lab_tts_server_queue.py",
+      "backup_file": "~/psyche/index-tts/lab_tts_server_queue.py.bak-20261216",
+      "backup_file_sha256": "04df5658d7de4fd33b127d3e1af760a5cb7bcbf68194b67deade78d60ec5b676",
+      "changes": [
+        "取消的排队任务也写入终态 end，并清理 PENDING",
+        "终态写入不受 cancel 事件影响",
+        "任务先登记 PENDING 再入队"
+      ],
+      "isolated_before": {
+        "queued_cancel_response_ended_within_6s": false,
+        "queued_cancel_pending_after": 1,
+        "pre_first_packet_response_ended_within_6s": false,
+        "pre_first_packet_pending_after": 1,
+        "evidence": "probe/queue-selftest-before.json"
+      },
+      "isolated_after": {
+        "queued_cancel_response_ended_ms": 1547.0,
+        "queued_cancel_pending_after": 0,
+        "pre_first_packet_response_ended_ms": 296.0,
+        "pre_first_packet_pending_after": 0,
+        "evidence": "probe/queue-selftest.json"
+      },
+      "post_deployment": {
+        "health_after_restart": {
+          "ok": true,
+          "loaded": true,
+          "sample_rate": 22050,
+          "voices": ["B", "01", "13"],
+          "models": ["base", "lora01"],
+          "queue_depth": 0,
+          "worker_alive": true
+        },
+        "sanity_probe_B_S01": {
+          "first_pcm_ms": 3862.191,
+          "eof_ms": 3876.971,
+          "pcm_ms": 5285.17,
+          "pcm_sha256": "1005eb40180820efac39b3f5e5335fe9aa806e09abc58f9102a7184e81abe573",
+          "note": "重启后合成正常；普通句走采样解码，PCM 哈希与重启前不同属预期。",
+          "evidence": "probe/postpatch-B-S01.json"
+        },
+        "sanity_probe_01_E05": {
+          "first_pcm_ms": 1742.164,
+          "eof_ms": 1754.841,
+          "pcm_ms": 2789.02,
+          "pcm_sha256": "8558fe096bb92180eb7d80d0a4576175039021633559f40d699932626eb6b844",
+          "note": "小卡 LoRA 加载正常；含叠字走确定性解码，PCM 时长与重启前一致。",
+          "evidence": "probe/postpatch-01-E05.json"
+        },
+        "sanity_probe_13_P01": {
+          "first_pcm_ms": 3619.821,
+          "eof_ms": 3641.304,
+          "pcm_ms": 4983.31,
+          "pcm_sha256": "6ef41c8f81ac490e9626263238857cf703dcb25d916cb40ede68e158f77c4608",
+          "note": "小U 合成正常；普通句走采样解码，PCM 哈希与重启前不同属预期。",
+          "evidence": "probe/postpatch-13-P01.json"
+        },
+        "queued_cancel_20": {
+          "rounds": 20,
+          "ok": 20,
+          "errors": 0,
+          "cancel_receipt_cancelled_true": 20,
+          "cancel_call_ms": {"p50": 63.0, "p95": 125.0, "max": 140.0},
+          "b_close_ms": {"p50": 0.0, "p95": 0.0, "max": 0.0},
+          "a_read_ms": {"p50": 3688.0, "p95": 3921.0, "max": 3922.0},
+          "server_queue_clear_after_cancel_ms": {"p50": 3297.0, "p95": 3531.0, "max": 3578.0},
+          "second_cancel_reason": {"unknown_or_finished": 20},
+          "interpretation": "B 在 A 占住 worker 时排队并被取消；B 响应不再挂住，worker 处理到 B 后清理 PENDING；清空时间受 A 剩余推理限制。",
+          "evidence": "probe/cancel-queued-patched.json"
+        },
+        "half_sentence_20": {
+          "rounds": 20,
+          "ok": 20,
+          "errors": 0,
+          "first_chunk_ms": {"p50": 3703.0, "p95": 3844.0, "max": 4047.0},
+          "cancel_to_return_ms": {"p50": 78.0, "p95": 110.0, "max": 110.0},
+          "chunks_after_cancel": 0,
+          "server_queue_clear_after_cancel_ms": {"p50": 125.0, "p95": 125.0, "max": 125.0},
+          "interpretation": "客户端收到首块后立刻取消；生成器在 78–110 ms 内返回，取消后不再产出音频块。服务端整句已合成完时队列已空，因此清空时间短。",
+          "evidence": "probe/cancel-half-patched.json"
+        },
+        "disconnect_20": {
+          "rounds": 20,
+          "ok": 20,
+          "errors": 0,
+          "active_at_close": 20,
+          "close_ms": {"p50": 0.0, "p95": 0.0, "max": 0.0},
+          "server_queue_clear_after_close_ms": {"p50": 3609.0, "p95": 3968.0, "max": 4000.0},
+          "second_cancel_reason": {"unknown_or_finished": 20},
+          "interpretation": "合成中直接断开连接；服务端在下一个取消点释放 GPU 并清理 PENDING，最长约 4 秒。",
+          "evidence": "probe/cancel-disconnect-patched.json"
+        },
+        "pre_first_packet_20": {
+          "rounds": 20,
+          "ok": 20,
+          "errors": 0,
+          "cancel_to_return_ms": {"p50": 78.0, "p95": 94.0, "max": 94.0},
+          "server_queue_clear_after_cancel_ms": {"p50": 3344.0, "p95": 3531.0, "max": 3547.0},
+          "all_cleared": true,
+          "worker_alive": 20,
+          "queue_depth_after_zero": 20,
+          "evidence": "probe/cancel-repeat-patched.json"
+        },
+        "log_summary": {
+          "tasks_done_after_restart": 87,
+          "cancelled_true": 41,
+          "cancelled_false": 46,
+          "tasks_without_audio": 41,
+          "tracebacks": 0,
+          "error_lines": 0,
+          "evidence": "probe/lab-8440-postpatch-log.txt"
+        },
+        "evidence_summary": "probe/cancel-matrix-summary.json"
+      }
+    },
+    "not_measured": [
+      "补丁回退与重启演练（尚未执行）",
+      "真实浏览器/扬声器下的取消后无声验证（本轮为客户端生成器与 HTTP 层）",
+      "30 秒以上长句、并发多会话下的排队取消"
+    ]
+  },
+  "notes": [
+    "实验室两台 5090 均可见；GPU 0 未触碰，GPU 1 由 TTS 队列服务占用。",
+    "start-avatar.cmd 的修改只是既有的 CRLF/LF 行尾差异，本轮未改动其内容。",
+    "本轮未修改模型、权重或参考音，也未切换生产入口。"
+  ]
+}

@@ -3,7 +3,8 @@ from base64 import b64decode, b64encode
 from functools import partial
 from pathlib import Path
 import json
-from threading import Event, Thread
+import time
+from threading import Event, Thread, Timer
 from urllib.error import URLError
 
 import pytest
@@ -19,6 +20,46 @@ from voice.asr import FixtureBackend, SegmentInfo, Utterance, open_stream
 
 
 CATALOG = json.loads((CONTRACTS / "events.v1.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("source,override,endpoint", [
+    ("llm", None, "https://llm.example.test/v1/chat/completions"),
+    ("legacy", None, "https://legacy.example.test/v1/chat/completions"),
+    ("both", None, "https://llm.example.test/v1/chat/completions"),
+    ("incomplete", None, None),
+    ("llm", False, None),
+])
+def test_dialogue_provider_bootstrap(monkeypatch, tmp_path, source, override, endpoint):
+    for key in ("LLM_BASE_URL", "LLM_MODEL", "LLM_REVIEW_MODEL", "LLM_API_KEY", "LLM_TIMEOUT",
+                "LLM_RESPONSE_FORMAT", "CONVERSATION_ENDPOINT", "CONVERSATION_MODEL",
+                "CONVERSATION_REVIEW_MODEL", "CONVERSATION_TOKEN", "CONVERSATION_TIMEOUT",
+                "CONVERSATION_RESPONSE_FORMAT"):
+        monkeypatch.delenv(key, raising=False)
+    if source in {"llm", "both", "incomplete"}:
+        monkeypatch.setenv("LLM_BASE_URL", "https://llm.example.test/v1")
+        if source != "incomplete":
+            monkeypatch.setenv("LLM_MODEL", "llm-fixture")
+    if source in {"legacy", "both"}:
+        monkeypatch.setenv("CONVERSATION_ENDPOINT", "https://legacy.example.test/v1/chat/completions")
+        monkeypatch.setenv("CONVERSATION_MODEL", "legacy-fixture")
+    app = create_app({
+        "TESTING": True,
+        "SECRET_KEY": "provider-bootstrap-test",
+        "MEMORY_DB": tmp_path / "memory.sqlite",
+        "DIALOGUE_PROVIDER": override,
+        "MEDIA": Media(),
+    })
+    try:
+        runtime = service._config()
+        if endpoint is None:
+            assert runtime.generate is None
+            assert runtime.review is None
+        else:
+            assert runtime.generate.__self__.endpoint == endpoint
+            assert runtime.review.__self__ is runtime.generate.__self__
+    finally:
+        app.extensions["psyche_memory"].close()
+        service.configure()
 
 
 class LocalWebSocket(Client):
@@ -352,6 +393,39 @@ def test_voice_interrupt_and_text_fallback(app, origin, media):
     assert called[0] == ("你好。", "neutral", 1.0)
 
 
+def test_audio_deadline_cancels_the_synthesis_thread(app, origin, media, monkeypatch):
+    monkeypatch.setattr("app.transport.AUDIO_DEADLINE_SECONDS", 0.05)
+    observed = Event()
+
+    def synthesize(text, style, cancelled, *, speech_rate, voice=None, extra=""):
+        if text == "你好。":
+            yield b"\x01\x00\x02\x00", 24000
+            return
+        # 模拟实验室首包很慢的合成：一直不吐音频，直到整轮降级把它取消。
+        for _ in range(150):
+            if cancelled():
+                observed.set()
+                break
+            time.sleep(0.02)
+        raise TimeoutError()
+
+    media.synthesize = synthesize
+    client = app.test_client()
+    client.get("/")
+    sid = bootstrap(client)
+    with connect(client, origin) as ws:
+        send(ws, sid, "session.ready", audio_output=True)
+        receive(ws, sid, "turn.state")
+        receive_matching(ws, sid, "reply.audio", lambda m: m["is_last"])
+        send(ws, sid, "input.text", input_id="text-1", text="这里没有声音")
+        failed = receive_matching(ws, sid, "session.error",
+                                  lambda m: m["code"] == "TTS_UNAVAILABLE")
+        assert failed["turn_id"]
+        # 交付期限（这里缩短到 50 ms）到期后必须取消合成线程，而不是让它
+        # 继续算一段用户已经听不到的音频。
+        assert observed.wait(3)
+
+
 class ScriptedAsr:
     """按 seq 吐出 ASR 事件；不启动线程，T5 回放不依赖真实识别速度。"""
 
@@ -391,6 +465,66 @@ class TranscriptBeforeSegmentAsr:
             self.on_segment(SegmentInfo(
                 "A1", "我今天很累。", 1_000, 0, 1_000, 1_000))
         elif seq == 1:
+            self.on_speech(False, 3_400, 0.0)
+
+    def close(self):
+        return None
+
+
+class LateSegmentAsr:
+    """final 先到，segment 晚于兜底宽限才到：不能因此再提交一次。"""
+
+    def __init__(self, _session_id, on_transcript, *, on_speech, on_segment, on_error=None):
+        self.on_transcript = on_transcript
+        self.on_speech = on_speech
+        self.on_segment = on_segment
+        self.timer = None
+
+    def feed(self, pcm, seq, t_ms):
+        if seq == 0:
+            self.on_speech(True, 0, 0.5)
+            self.on_transcript("A1", "我今天很累。", True)
+            self.timer = Timer(1.4, self.on_segment, args=(SegmentInfo(
+                "A1", "我今天很累。", 1_000, 0, 1_000, 1_000),))
+            self.timer.start()
+        elif seq == 1:
+            self.on_speech(False, 3_400, 0.0)
+
+    def close(self):
+        if self.timer is not None:
+            self.timer.cancel()
+
+
+class VeryLateSegmentAsr(LateSegmentAsr):
+    """segment 在 hold 提交之后才到：兜底必须登记 input_id，不能再起一轮。"""
+
+    def feed(self, pcm, seq, t_ms):
+        if seq == 0:
+            self.on_speech(True, 0, 0.5)
+            self.on_transcript("A1", "我今天很累。", True)
+            self.timer = Timer(3.4, self.on_segment, args=(SegmentInfo(
+                "A1", "我今天很累。", 1_000, 0, 1_000, 1_000),))
+            self.timer.start()
+        elif seq == 1:
+            self.on_speech(False, 3_400, 0.0)
+
+
+class DuplicateSegmentAsr:
+    """分段适配器把同一个 segment 重发一次，不能聚成重复文本。"""
+
+    def __init__(self, _session_id, _on_transcript, *, on_speech, on_segment, on_error=None):
+        self.on_speech = on_speech
+        self.on_segment = on_segment
+
+    def feed(self, pcm, seq, t_ms):
+        if seq == 0:
+            self.on_speech(True, 0, 0.5)
+            self.on_segment(SegmentInfo(
+                "A1", "我今天很累。", 1_000, 0, 1_000, 1_000))
+        elif seq == 1:
+            self.on_segment(SegmentInfo(
+                "A1", "我今天很累。", 1_000, 0, 1_000, 1_000))
+        elif seq == 2:
             self.on_speech(False, 3_400, 0.0)
 
     def close(self):
@@ -448,6 +582,83 @@ def test_transcript_before_segment_commits_only_once(app, origin, media):
         final = receive_matching(ws, sid, "transcript", lambda m: m["is_final"])
         assert final["text"] == "我今天很累。"
         # 兜底提交后，segment 不能把同一句话再提交一次。
+        for _ in range(20):
+            raw = ws.receive(timeout=0.1)
+            if raw is None:
+                continue
+            message = json.loads(raw)
+            validate_message("server", message, CATALOG)
+            assert not (message["type"] == "transcript" and message["is_final"])
+
+
+def test_late_segment_after_grace_falls_back_once(app, origin, media):
+    # 审查 B6：final 之后 1.4 s 才到 segment，兜底提交后不能再提交一次。
+    media.open_asr = lambda *args, **kwargs: LateSegmentAsr(*args, **kwargs)
+    client = app.test_client()
+    client.get("/")
+    sid = bootstrap(client)
+    silence = b64encode(bytes(640)).decode("ascii")
+    with connect(client, origin) as ws:
+        ready(ws, sid)
+        send(ws, sid, "input.audio", seq=0, t_ms=0,
+             sample_rate=16000, codec="pcm_s16le", data=silence)
+        send(ws, sid, "input.audio", seq=1, t_ms=1_200,
+             sample_rate=16000, codec="pcm_s16le", data=silence)
+        final = receive_matching(ws, sid, "transcript", lambda m: m["is_final"])
+        assert final["text"] == "我今天很累。"
+        # 迟到的 segment 已经处理完；不能出现第二个 final。
+        deadline = time.monotonic() + 1.0
+        while time.monotonic() < deadline:
+            raw = ws.receive(timeout=0.1)
+            if raw is None:
+                continue
+            message = json.loads(raw)
+            validate_message("server", message, CATALOG)
+            assert not (message["type"] == "transcript" and message["is_final"])
+
+
+def test_very_late_segment_after_hold_commit_is_ignored(app, origin, media):
+    # 审查 S3：segment 在 hold 提交之后才到，兜底分支没有登记 input_id 时，
+    # 会把它当成一段新话语再提交一轮。
+    media.open_asr = lambda *args, **kwargs: VeryLateSegmentAsr(*args, **kwargs)
+    client = app.test_client()
+    client.get("/")
+    sid = bootstrap(client)
+    silence = b64encode(bytes(640)).decode("ascii")
+    with connect(client, origin) as ws:
+        ready(ws, sid)
+        send(ws, sid, "input.audio", seq=0, t_ms=0,
+             sample_rate=16000, codec="pcm_s16le", data=silence)
+        send(ws, sid, "input.audio", seq=1, t_ms=1_200,
+             sample_rate=16000, codec="pcm_s16le", data=silence)
+        final = receive_matching(ws, sid, "transcript", lambda m: m["is_final"])
+        assert final["text"] == "我今天很累。"
+        # 等 3.4 s 的迟到 segment 处理完，并留出 hold 提交窗口；期间不允许
+        # 出现第二个 final。
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline:
+            raw = ws.receive(timeout=0.1)
+            if raw is None:
+                continue
+            message = json.loads(raw)
+            validate_message("server", message, CATALOG)
+            assert not (message["type"] == "transcript" and message["is_final"])
+
+
+def test_duplicate_segment_is_committed_only_once(app, origin, media):
+    media.open_asr = lambda *args, **kwargs: DuplicateSegmentAsr(*args, **kwargs)
+    client = app.test_client()
+    client.get("/")
+    sid = bootstrap(client)
+    silence = b64encode(bytes(640)).decode("ascii")
+    with connect(client, origin) as ws:
+        ready(ws, sid)
+        for seq in range(3):
+            send(ws, sid, "input.audio", seq=seq, t_ms=seq * 1_200,
+                 sample_rate=16000, codec="pcm_s16le", data=silence)
+        final = receive_matching(ws, sid, "transcript", lambda m: m["is_final"])
+        # 同一个 input_id 的第二段被守卫挡掉，不能聚成“我今天很累。我今天很累。”。
+        assert final["text"] == "我今天很累。"
         for _ in range(20):
             raw = ws.receive(timeout=0.1)
             if raw is None:
@@ -742,6 +953,34 @@ def test_browser_affect_frame_reaches_dialogue_and_survives_only_in_history(app,
         assert seen[-1]["affect_state"] is None
         assert seen[-1]["affect_summary"]["samples"] == 2
     assert client.get("/api/memories").json == {"items": []}
+
+
+@pytest.mark.parametrize("text", [
+    "我现在想自杀，我昨天跟妈妈说我不想死是骗她的。",
+    "我现在想自杀我跟朋友说我不想死其实是骗他的",
+])
+def test_reported_denial_delivers_fixed_safety_reply(app, origin, text):
+    expected = service._config().policy["safety"]["urgent"]
+    client = app.test_client()
+    client.get("/")
+    sid = bootstrap(client)
+    with connect(client, origin) as ws:
+        ready(ws, sid)
+        receive_matching(ws, sid, "turn.state", lambda msg: msg["reason"] == "greeting")
+        for _ in range(2):
+            shown(ws, sid, receive(ws, sid, "reply.text"))
+        assert receive(ws, sid, "turn.state")["state"] == "ready"
+        send(ws, sid, "input.text", input_id="report", text=text)
+        assert receive(ws, sid, "transcript")["text"] == text
+        turn = receive(ws, sid, "turn.state")
+        assert turn["input_id"] == "report"
+        for sentence in expected["sentences"]:
+            reply = receive(ws, sid, "reply.text")
+            assert reply["turn_id"] == turn["turn_id"]
+            assert reply["voice_style"] == expected["voice_style"]
+            assert reply["text"] == sentence
+            shown(ws, sid, reply)
+        assert receive(ws, sid, "turn.state")["state"] == "ready"
 
 
 @pytest.mark.parametrize("failure", ["no_credentials", "network_unreachable"])

@@ -1,0 +1,12 @@
+...........s.....................F.................                      [100%]
+================================== FAILURES ===================================
+____________________ test_model_label_hides_absolute_path _____________________
+wanghao\tests\voice\test_long_text_metrics.py:122: in test_model_label_hides_absolute_path
+    assert m._model_label("/Users/someone/models/faster-whisper-large-v3") == "faster-whisper-large-v3"
+E   AssertionError: assert '/Users/someo...sper-large-v3' == 'faster-whisper-large-v3'
+E
+E     - faster-whisper-large-v3
+E     + /Users/someone/models/faster-whisper-large-v3
+=========================== short test summary info ===========================
+FAILED wanghao/tests/voice/test_long_text_metrics.py::test_model_label_hides_absolute_path
+1 failed, 49 passed, 1 skipped in 1.33s

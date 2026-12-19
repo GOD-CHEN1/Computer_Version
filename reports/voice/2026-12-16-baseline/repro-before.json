@@ -1,0 +1,826 @@
+{
+  "run_id": "2026-12-16-baseline",
+  "created_at": "2026-12-16",
+  "branch": "feat/voice-supervision-20261216",
+  "base_commit": "cbd716ac5924cb268ff9965523248318dfe4888e",
+  "scope": "四个离线回归 + 单测；合成时钟与假播放器，不是实时或设备基准。",
+  "before_tree": {
+    "method": "git archive cbd716a | tar -x -C .audit-tmp/repro-cbd716a",
+    "files_sha256": {
+      "app/transport.py": "bab3be199a2b186da270c5cbfcb30cfee42258792b11cbd0ae0e8375cd68b4d1",
+      "app/media.py": "adcc15967dd5cc35347c1342268d0f1b66683d60b6fd8c44ddf05558c8ce9dc8",
+      "conversation/turn_taking.py": "b4b253d95f6da9b2e903630e653f2222a7f02060521c47b1be20b5088eed37e6",
+      "wanghao/voice/asr/stream.py": "d9c1861f9c69284cb81c1284d8bb8a54704a19a8ee11c59fd757a21f26c61798",
+      "web/avatar-preview/live-session.mjs": "5ad16f967946ef9934a086ff23779aa7d7928523411abc657adeacd7884ee429",
+      "web/avatar-preview/preview.mjs": "f586852f1f853d7cecd9daf9a5d33f87563387c8d84cd1bb9ccc77829dd3bd54",
+      "contracts/events.v1.json": "9cb073f768e2967313241d47598d1022e8912f5b9e3e30db562954e1200f96f4"
+    },
+    "note": "工作树启用 core.autocrlf=true，因此哈希对应 cbd716a 检出字节，而不是 LF 裸 blob。"
+  },
+  "before": {
+    "check-turn": {
+      "command": "python -B check-turn.py .audit-tmp/repro-cbd716a --expect=broken",
+      "exit": 0,
+      "matched_broken": true,
+      "rows": [
+        {
+          "vision": "off",
+          "callback_order": "transcript_then_segment",
+          "continued": false,
+          "commit_ms": [
+            1700
+          ],
+          "fixed": false,
+          "broken": true
+        },
+        {
+          "vision": "low",
+          "callback_order": "transcript_then_segment",
+          "continued": false,
+          "commit_ms": [
+            1700
+          ],
+          "fixed": false,
+          "broken": true
+        },
+        {
+          "vision": "good",
+          "callback_order": "transcript_then_segment",
+          "continued": false,
+          "commit_ms": [
+            1700
+          ],
+          "fixed": false,
+          "broken": true
+        },
+        {
+          "vision": "off",
+          "callback_order": "transcript_then_segment",
+          "continued": true,
+          "commit_ms": [
+            1700,
+            4000
+          ],
+          "fixed": false,
+          "broken": true
+        },
+        {
+          "vision": "low",
+          "callback_order": "transcript_then_segment",
+          "continued": true,
+          "commit_ms": [
+            1700,
+            4000
+          ],
+          "fixed": false,
+          "broken": true
+        },
+        {
+          "vision": "good",
+          "callback_order": "transcript_then_segment",
+          "continued": true,
+          "commit_ms": [
+            1700,
+            4000
+          ],
+          "fixed": false,
+          "broken": true
+        },
+        {
+          "vision": "off",
+          "callback_order": "segment_only",
+          "continued": false,
+          "commit_ms": [
+            2500
+          ],
+          "fixed": true,
+          "broken": true
+        },
+        {
+          "vision": "low",
+          "callback_order": "segment_only",
+          "continued": false,
+          "commit_ms": [
+            2500
+          ],
+          "fixed": true,
+          "broken": true
+        },
+        {
+          "vision": "good",
+          "callback_order": "segment_only",
+          "continued": false,
+          "commit_ms": [
+            2500
+          ],
+          "fixed": true,
+          "broken": true
+        },
+        {
+          "vision": "off",
+          "callback_order": "segment_only",
+          "continued": true,
+          "commit_ms": [
+            4300
+          ],
+          "fixed": true,
+          "broken": true
+        },
+        {
+          "vision": "low",
+          "callback_order": "segment_only",
+          "continued": true,
+          "commit_ms": [
+            4300
+          ],
+          "fixed": true,
+          "broken": true
+        },
+        {
+          "vision": "good",
+          "callback_order": "segment_only",
+          "continued": true,
+          "commit_ms": [
+            4300
+          ],
+          "fixed": true,
+          "broken": true
+        }
+      ],
+      "evidence": {
+        "file": "before/check-turn-broken.json",
+        "sha256": "0ea4b2438cfe3d35b0550f2ced520e245b7e83b6ec4047e4e30c4251c82e0aa8"
+      }
+    },
+    "check-late": {
+      "command": "python -B check-late.py .audit-tmp/repro-cbd716a --expect=broken",
+      "exit": 0,
+      "matched_broken": true,
+      "rows": [
+        {
+          "delay_ms": 1200,
+          "audio_sentences": [
+            "第一句。",
+            "第二句。"
+          ],
+          "tts_errors": [],
+          "fixed": true,
+          "broken": true
+        },
+        {
+          "delay_ms": 4000,
+          "audio_sentences": [
+            "第二句。"
+          ],
+          "tts_errors": [
+            "第一句。"
+          ],
+          "fixed": false,
+          "broken": true
+        }
+      ],
+      "evidence": {
+        "file": "before/check-late-broken.json",
+        "sha256": "9cb397142e9d97cd13af8c07b47daece5e3e02d9f0c1bb61eed21027fafcd736"
+      }
+    },
+    "check-style": {
+      "command": "python -B check-style.py .audit-tmp/repro-cbd716a --expect=broken",
+      "exit": 0,
+      "matched_broken": true,
+      "unexpected_happy": [
+        "E01",
+        "E02",
+        "E03",
+        "E04"
+      ],
+      "positive_control": true,
+      "evidence": {
+        "file": "before/check-style-broken.json",
+        "sha256": "03d179027c9ac08f409e6ed81d04964da03b151cdfb4ae89c3e17c882808f84f"
+      }
+    },
+    "replay-gap": {
+      "command": "node replay-gap.mjs .audit-tmp/repro-cbd716a --expect=broken",
+      "exit": 0,
+      "matched_broken": true,
+      "observed": "broken",
+      "view_turn_before_interrupt": "B",
+      "caption_before_interrupt": "第一句。",
+      "playback_before_interrupt": null,
+      "stopped_after_interrupt": [],
+      "cancel_turns_after_interrupt": [],
+      "evidence": {
+        "file": "before/replay-gap-broken.json",
+        "sha256": "e918210d9056fe036386feafd6c1cf87d68ba65d91eb849f4beceb32d52b3b02"
+      }
+    },
+    "unit_tests": {
+      "command": "python -m pytest -q wanghao/tests/voice",
+      "observed": "49 passed, 1 failed, 1 skipped（旧记录）",
+      "failed_test": "test_model_label_hides_absolute_path",
+      "reason": "Windows 的 Path 不把 POSIX 绝对路径视为绝对路径。"
+    }
+  },
+  "after": {
+    "revalidated_at": "2026-12-18",
+    "revalidation_file": "revalidation-2026-12-17.md",
+    "note": "2026-12-18 最终轮（1feab30 + 跨轮 ready 修复）：合入 #49（ASR 回调去重、speech_epoch 与虚拟时钟修正），修复另一轮 ready 抢走播放中字幕；在最终候选上重跑全量、分套、Node、契约与六项探针，并纳入 #49 新增的两份集成测试哈希。下列历史探针、交付与实验室数据保留原测量日期。source/evidence 哈希按 LF 规范化内容记录（提交后可用 git cat-file blob <commit>:<path> | sha256sum 复算）。after.lab_cancellation 的 13 条已逐条复算；其中 11 条原记录是 CRLF 工作树字节，现改为 HEAD blob 的 LF 哈希，并在每条 evidence 标注 sha256_method。unit_tests_frozen_2026_12_16 保留旧计数，避免与当前结果混用。",
+    "source_sha256": {
+      "app/transport.py": "2da09c43409736d62793792c7385e4102d976ca3329cbbe92b0a0843b97373b5",
+      "conversation/service.py": "11d1bf38437bed705586d5ace846731f62b6fee43dfef15c1f9fe4dbbb238227",
+      "conversation/turn_taking.py": "7c1c0431a20cd7985cfc4019b2d00a79af5d6e63517d85ec5c8423075e5eead9",
+      "wanghao/voice/lab.py": "9dc64300c9dbf93d2b7b80f213cfb0df288c9bf9d382d9527b066728fd98b203",
+      "wanghao/tools/voice/long_text_eval.py": "f3071f40035aa7a9c3e4853e86c054cd0a0fa78f60cca680bb6fcce7fb8378ec",
+      "wanghao/tools/voice/lab_tts_server.py": "01776b1fa7992fa588e714462703d3eb3e0d1e05757143e755d25022235a78d8",
+      "wanghao/tests/voice/test_lab.py": "db67753fec84711026f1c78108ce5d76199595846fcf2e2b73057bbb43fd506e",
+      "wanghao/tests/voice/test_long_text_metrics.py": "cf170bf37f1925880d135742c6a27a4e1ddb1dd5c6f999d6618df4b56d421a01",
+      "wanghao/tests/voice/test_lab_server_queue.py": "843e20397e484cde082b03c8a2edc41403d6023ede11e3e924bac65b236fd161",
+      "web/avatar-preview/live-session.mjs": "943f42bc9d3e762ae5de43b53f08476fb77862ab5821e552dc3fdab5e4fa97a5",
+      "web/avatar-preview/preview.mjs": "f586852f1f853d7cecd9daf9a5d33f87563387c8d84cd1bb9ccc77829dd3bd54",
+      "web/avatar-preview/replay.mjs": "dfdc395471b63a68a61e497f8d8b41b2b70350a881f392a51c63f25693333f7d",
+      "tests/integration/test_app.py": "936046e38873f954aeae4f51f17b32352a069331463e30f61814226bd29e4ceb",
+      "tests/integration/test_turn_taking.py": "464c1547bc2dd3f14c3e234895f221928a07eff690f85f8775c433fa7494219c",
+      "tests/conversation/test_crisis_turn.py": "515ef9a53c97498d23dfaa940ff36369e4a98be9e8b9723aba272b31cce06403",
+      "tests/conversation/test_current_risk_reports.py": "574e45680d614f35c8dc17b01b3534c579dbd82d4593124e7f7ae91e7dea6a6e",
+      "tests/web/turn-lifecycle.test.mjs": "14118d19025521b60d142f2616bba88d8e86b6506206441fb936df76f361d93a",
+      "tests/integration/test_asr_safety_delivery.py": "7b2a1ec42f00befc37604dddd9d4579fff6d47e4105228b18d50f50ce3139b32",
+      "tests/integration/test_turn_acceptance.py": "7dcc1888b7f1bad1a1faff394fae0891780bb7de9901128f12e55aa68718c76e"
+    },
+    "check-turn": {
+      "command": "python -B check-turn.py .",
+      "exit": 0,
+      "matched": true,
+      "all_fixed": true,
+      "commit_ms": [
+        2500,
+        4300
+      ],
+      "evidence": {
+        "file": "revalidation-2026-12-17/check-turn.json",
+        "sha256": "e2c5ccdbb0af506b7d1ee00f6541a66f4c91cf4896d52079c24ec95ab36973e2",
+        "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
+      }
+    },
+    "check-late": {
+      "command": "python -B check-late.py .",
+      "exit": 0,
+      "matched": true,
+      "rows": [
+        {
+          "delay_ms": 1200,
+          "audio_sentences": [
+            "第一句。",
+            "第二句。"
+          ],
+          "tts_errors": [],
+          "fixed": true,
+          "broken": true
+        },
+        {
+          "delay_ms": 4000,
+          "audio_sentences": [],
+          "tts_errors": [
+            "第一句。",
+            "第二句。"
+          ],
+          "fixed": true,
+          "broken": false
+        }
+      ],
+      "evidence": {
+        "file": "revalidation-2026-12-17/check-late.json",
+        "sha256": "0407b8efacbb5b0c4c4a562df9c89909f1ec522a3e565f929f6d903530a03303",
+        "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
+      }
+    },
+    "check-style": {
+      "command": "python -B check-style.py .",
+      "exit": 0,
+      "matched": true,
+      "unexpected_happy": [],
+      "positive_control": true,
+      "evidence": {
+        "file": "revalidation-2026-12-17/check-style.json",
+        "sha256": "07319bd1ff1450a44ab6abe850ea5fcc397ab653bacd8814e577ad13d96a4ea9",
+        "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
+      }
+    },
+    "replay-gap": {
+      "command": "node replay-gap.mjs .",
+      "exit": 0,
+      "matched": true,
+      "observed": "fixed",
+      "view_turn_before_interrupt": "A",
+      "caption_before_interrupt": "第二句。",
+      "playback_before_interrupt": "[\"A\",\"s2\"]",
+      "stopped_after_interrupt": [
+        "A"
+      ],
+      "cancel_turns_after_interrupt": [
+        "A"
+      ],
+      "evidence": {
+        "file": "revalidation-2026-12-17/replay-gap.json",
+        "sha256": "ca187dce4c665054ee8cef0def667d15215a7994b7d5bb8013d9a73f8d12a38b",
+        "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
+      }
+    },
+    "unit_tests_frozen_2026_12_16": {
+      "note": "冻结快照，保留作对照；当前结果见 unit_tests_revalidation_2026_12_17",
+      "voice": "55 passed, 1 skipped in 0.59s",
+      "app": "628 passed in 21.48s",
+      "node": {
+        "tests": 19,
+        "pass": 19,
+        "fail": 0,
+        "skipped": 0
+      },
+      "probe_self_test": "{\"mode\": \"self-test\", \"synthetic\": true, \"result\": \"pass\", \"measurement\": {\"first_pcm_ms\": 5, \"energy_confirm_received_ms\": 30, \"energy_offset_in_pcm_ms\": 20, \"eof_ms\": 33, \"pcm_ms\": 60.0, \"payload_bytes\": 2646, \"reads\": 4, \"client_rtf\": 0.55, \"pcm_sha256\": \"b80189e820f36ba0d75fefdabed948baf37544474459ca020fa458de3397a6d7\"}}",
+      "gate_self_test": "见 gate-selftest-after.out"
+    },
+    "unit_tests_revalidation_2026_12_17": {
+      "evidence_dir": "revalidation-2026-12-17/",
+      "full": "1245 passed, 1 skipped",
+      "app": "1095 passed",
+      "voice": "71 passed, 1 skipped",
+      "node": {
+        "tests": 35,
+        "pass": 35,
+        "fail": 0,
+        "skipped": 0
+      },
+      "probe_self_test": "result=pass",
+      "gate_self_test": "good=0；六种异常均返回 1",
+      "files": {
+        "pytest_full": "pytest-full.out",
+        "pytest_app": "pytest-tests.out",
+        "pytest_voice": "pytest-voice.out",
+        "node": "node-tests.out",
+        "probe": "probe-selftest.out",
+        "gate": "gate-selftest.out",
+        "contract": "contract.out",
+        "third_review_probe": "third-review-probe.out",
+        "pytest_current_risk": "pytest-current-risk.out",
+        "pytest_49_targeted": "pytest-49-targeted.out"
+      },
+      "contract": "5/5 OK, exit 0",
+      "current_risk": "18 passed",
+      "targeted_49": "28 passed"
+    },
+    "lab_cancellation": {
+      "pre_first_packet_20_rounds_pre_patch": {
+        "errors": [],
+        "all_cleared": true,
+        "cancel_to_return_ms": {
+          "p50": 78.0,
+          "p95": 94.0,
+          "max": 109.0
+        },
+        "queue_clear_after_cancel_ms": {
+          "p50": 3469.0,
+          "p95": 3812.0,
+          "max": 4031.0
+        },
+        "final_queue": {
+          "depth": 0,
+          "active": {
+            "task_id": null,
+            "request_id": null,
+            "started": 0.0
+          },
+          "worker_alive": true
+        },
+        "evidence": {
+          "file": "probe/cancel-repeat.json",
+          "sha256": "afa762aa8b4dcf8287f58d106b40f464b669d9e9697f012aa3061556c1f7f124",
+          "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
+        }
+      },
+      "queue_server_patch": {
+        "deployment_status": "已部署并复测（2026-12-16T12:24:32Z）",
+        "deployed_at_utc": "2026-12-16T12:24:32Z",
+        "patched_file_sha256": "22a9ddf0aa55741b0f60facc9f9507c3021fd55e6bbc5bf0089813e30ef10112",
+        "backup_file_sha256": "04df5658d7de4fd33b127d3e1af760a5cb7bcbf68194b67deade78d60ec5b676",
+        "before": {
+          "queued_cancel_body_ended": false,
+          "queued_cancel_pending_after": 1,
+          "pre_first_packet_body_ended": false,
+          "pre_first_packet_pending_after": 1,
+          "evidence": {
+            "file": "probe/queue-selftest-before.json",
+            "sha256": "3e49e5af404370f5be70fc4043eb4bc663ad22461c6d0c9db828a575aa507464",
+            "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
+          }
+        },
+        "after": {
+          "queued_cancel_body_ended_ms": 1547.0,
+          "queued_cancel_pending_after": 0,
+          "pre_first_packet_body_ended_ms": 296.0,
+          "pre_first_packet_pending_after": 0,
+          "evidence": {
+            "file": "probe/queue-selftest.json",
+            "sha256": "020944020eb161095ca199a0dba56532b4cc651a465261b3b1e38cbae489c432",
+            "sha256_method": "LF-normalized content (raw worktree copy 998cde5299…).",
+            "note": "2026-12-16 记录的 6712402aa4… 是脱敏前版本（server_file 含 .audit-tmp、CRLF）的字节哈希；文件已按路径脱敏重写，旧值不再作为当前证据。"
+          }
+        },
+        "post_deployment": {
+          "sanity_probes": {
+            "B/S01": {
+              "first_pcm_ms": 3862.191,
+              "eof_ms": 3876.971,
+              "pcm_ms": 5285.17,
+              "pcm_sha256": "1005eb40180820efac39b3f5e5335fe9aa806e09abc58f9102a7184e81abe573",
+              "evidence": {
+                "file": "probe/postpatch-B-S01.json",
+                "sha256": "15f088aac0882e8d3d7803a27f563b9286b788f7f353472d334d80b1c7fb5441",
+                "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
+              }
+            },
+            "01/E05": {
+              "first_pcm_ms": 1742.164,
+              "eof_ms": 1754.841,
+              "pcm_ms": 2789.02,
+              "pcm_sha256": "8558fe096bb92180eb7d80d0a4576175039021633559f40d699932626eb6b844",
+              "evidence": {
+                "file": "probe/postpatch-01-E05.json",
+                "sha256": "b6d0b26a90e94be433f2becb5779b976749860fb0c6d8e30fbe9bc5c33e6ac13",
+                "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
+              }
+            },
+            "13/P01": {
+              "first_pcm_ms": 3619.821,
+              "eof_ms": 3641.304,
+              "pcm_ms": 4983.31,
+              "pcm_sha256": "6ef41c8f81ac490e9626263238857cf703dcb25d916cb40ede68e158f77c4608",
+              "evidence": {
+                "file": "probe/postpatch-13-P01.json",
+                "sha256": "cf89215e90c7f3371752673285da419f58b6fb84b570b31d061f440224983b22",
+                "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
+              }
+            }
+          },
+          "totals": {
+            "rounds": 80,
+            "ok": 80,
+            "errors": []
+          },
+          "queued_20": {
+            "label": "排队中取消",
+            "rounds": 20,
+            "errors": [],
+            "ok": 20,
+            "summary": {
+              "rounds": 20,
+              "errors": [],
+              "pre_idle_ms": {
+                "p50": 125.0,
+                "p95": 140.0,
+                "max": 157.0,
+                "n": 20
+              },
+              "a_read_ms": {
+                "p50": 3688.0,
+                "p95": 3921.0,
+                "max": 3922.0,
+                "n": 20
+              },
+              "cancel_call_ms": {
+                "p50": 63.0,
+                "p95": 125.0,
+                "max": 140.0,
+                "n": 20
+              },
+              "b_close_ms": {
+                "p50": 0.0,
+                "p95": 0.0,
+                "max": 0.0,
+                "n": 20
+              },
+              "queue_clear_after_cancel_ms": {
+                "p50": 3297.0,
+                "p95": 3531.0,
+                "max": 3578.0,
+                "n": 20
+              },
+              "second_cancel_ms": {
+                "p50": 125.0,
+                "p95": 125.0,
+                "max": 125.0,
+                "n": 20
+              }
+            },
+            "secondary": {
+              "cancel_receipts": {
+                "true": 20
+              },
+              "second_cancel_reasons": {
+                "unknown_or_finished": 20
+              },
+              "active_at_close": {},
+              "chunks_after_cancel": {},
+              "worker_alive": {},
+              "queue_depth_after": {}
+            },
+            "evidence": {
+              "file": "reports\\voice\\2026-12-16-baseline\\probe\\cancel-queued-patched.json",
+              "sha256": "03a7a779d8ce88f8ea931fb38a58d7a5d26a9aec5da534a7142bb6e86944142d",
+              "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
+            }
+          },
+          "half_20": {
+            "label": "半句（客户端首块后）取消",
+            "rounds": 20,
+            "errors": [],
+            "ok": 20,
+            "summary": {
+              "rounds": 20,
+              "errors": [],
+              "pre_idle_ms": {
+                "p50": 125.0,
+                "p95": 141.0,
+                "max": 203.0,
+                "n": 20
+              },
+              "queue_clear_after_cancel_ms": {
+                "p50": 125.0,
+                "p95": 125.0,
+                "max": 125.0,
+                "n": 20
+              },
+              "first_chunk_ms": {
+                "p50": 3703.0,
+                "p95": 3844.0,
+                "max": 4047.0,
+                "n": 20
+              },
+              "cancel_to_return_ms": {
+                "p50": 78.0,
+                "p95": 110.0,
+                "max": 110.0,
+                "n": 20
+              },
+              "returned_ms": {
+                "p50": 3781.0,
+                "p95": 3938.0,
+                "max": 4140.0,
+                "n": 20
+              }
+            },
+            "secondary": {
+              "cancel_receipts": {},
+              "second_cancel_reasons": {},
+              "active_at_close": {},
+              "chunks_after_cancel": {
+                "0": 20
+              },
+              "worker_alive": {},
+              "queue_depth_after": {}
+            },
+            "evidence": {
+              "file": "reports\\voice\\2026-12-16-baseline\\probe\\cancel-half-patched.json",
+              "sha256": "6d03823f29a8f7d183e9ebc2e77adcda03fa24943337adcc3a977bec9abf90fd",
+              "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
+            }
+          },
+          "disconnect_20": {
+            "label": "客户端断开（合成中）",
+            "rounds": 20,
+            "errors": [],
+            "ok": 20,
+            "summary": {
+              "rounds": 20,
+              "errors": [],
+              "pre_idle_ms": {
+                "p50": 125.0,
+                "p95": 125.0,
+                "max": 172.0,
+                "n": 20
+              },
+              "second_cancel_ms": {
+                "p50": 125.0,
+                "p95": 141.0,
+                "max": 141.0,
+                "n": 20
+              },
+              "close_ms": {
+                "p50": 0.0,
+                "p95": 0.0,
+                "max": 0.0,
+                "n": 20
+              },
+              "queue_clear_after_close_ms": {
+                "p50": 3609.0,
+                "p95": 3968.0,
+                "max": 4000.0,
+                "n": 20
+              }
+            },
+            "secondary": {
+              "cancel_receipts": {},
+              "second_cancel_reasons": {
+                "unknown_or_finished": 20
+              },
+              "active_at_close": {
+                "true": 20
+              },
+              "chunks_after_cancel": {},
+              "worker_alive": {},
+              "queue_depth_after": {}
+            },
+            "evidence": {
+              "file": "reports\\voice\\2026-12-16-baseline\\probe\\cancel-disconnect-patched.json",
+              "sha256": "10de124ef2851418ca7e712c03cb74f28b23e9ffd63a928b718a8b67dca313d6",
+              "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
+            }
+          },
+          "pre_first_20": {
+            "label": "首包前取消",
+            "rounds": 20,
+            "errors": [],
+            "ok": 20,
+            "summary": {
+              "cancel_to_return_ms": {
+                "p50": 78.0,
+                "p95": 94.0,
+                "max": 94.0
+              },
+              "queue_clear_after_cancel_ms": {
+                "p50": 3344.0,
+                "p95": 3531.0,
+                "max": 3547.0
+              },
+              "all_cleared": true
+            },
+            "secondary": {
+              "cancel_receipts": {},
+              "second_cancel_reasons": {},
+              "active_at_close": {},
+              "chunks_after_cancel": {},
+              "worker_alive": {
+                "true": 20
+              },
+              "queue_depth_after": {
+                "0": 20
+              }
+            },
+            "evidence": {
+              "file": "reports\\voice\\2026-12-16-baseline\\probe\\cancel-repeat-patched.json",
+              "sha256": "4525613fa21c08139d71c29698c148f67a3243ab3a8d46bc17c2f8871e4d600a",
+              "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
+            }
+          },
+          "log": {
+            "file": "reports\\voice\\2026-12-16-baseline\\probe\\lab-8440-postpatch-log.txt",
+            "sha256": "db4adb64a068aa2dfb768dc0c84e83c61248098e1f1088368df8ec590de11061",
+            "tasks_done": 87,
+            "cancelled_true": 41,
+            "cancelled_false": 46,
+            "tasks_without_audio": 41,
+            "tracebacks": 0,
+            "error_lines": 0,
+            "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
+          },
+          "pending_cleanup_proxy": {
+            "method": "取消完成后再次 POST /tts/{id}/cancel；若 PENDING 未清理会再次返回 cancelled=true",
+            "queued_second_cancel": {
+              "unknown_or_finished": 20
+            },
+            "disconnect_second_cancel": {
+              "unknown_or_finished": 20
+            },
+            "conclusion": "排队中与断开两类各 20 次均为 unknown_or_finished，未观察到 PENDING 残留。"
+          },
+          "evidence": {
+            "file": "probe/cancel-matrix-summary.json",
+            "sha256": "d05176c9c0b1fb1657da72a4ea44a049b4d5b20940d2be734ca5db050280d206",
+            "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
+          }
+        }
+      },
+      "live_single_cancel": {
+        "file": "probe/cancel-B-S01.json",
+        "sha256": "e08125db4ab4badbade77fefddf82f50fce5379af3f5d0ad0ff0c25f17c596cc",
+        "sha256_method": "LF-normalized content (raw worktree bytes may contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
+      }
+    },
+    "source_sha256_method": "SHA-256 of the committed blob; for files stored fully LF this equals LF-normalized content and is reproducible with `git cat-file blob <commit>:<path> | sha256sum`. Exception: `tests/integration/test_turn_acceptance.py` (from #49) keeps one CRLF line in its committed blob, so its recorded value is the raw blob hash; stripping CRLF would give a different value.",
+    "third_review_probe": {
+      "command": "python -B .audit-tmp/repro_third_probe.py over conversation.service._route and merge_segments (含 7×4 转折矩阵、合段、自我转述、否定撤回、无标点撤回、独立句/ASR 连写否定转述、撤回循环尾随反悔、7 条第三方转述、转述内持续伤害与“我+称谓”尾句用例); output in revalidation-2026-12-17/third-review-probe.out",
+      "evidence": {
+        "file": "revalidation-2026-12-17/third-review-probe.out",
+        "sha256": "c5bc505765426a1005fac474608a6e2302e1e481c5ad55f481ab20f463a80aee",
+        "sha256_method": "LF-normalized content (raw worktree bytes contain CRLF; hash equals git cat-file blob HEAD:<path> | sha256sum)."
+      }
+    }
+  },
+  "lab_probe": {
+    "mode": "single-HTTP-request",
+    "network": "经已授权的 SSH 本地隧道访问实验室 8440；地址不写入报告。",
+    "results": {
+      "B/S01": {
+        "file": "probe/B-S01.json",
+        "sha256": "f22dfbd121b70aff00a2c7dee43bcafe9c9920b2970d2ab6ba80b3a4e64d3a6f"
+      },
+      "01/E05": {
+        "file": "probe/01-E05.json",
+        "sha256": "a4163d2fc033d7689df4ac95e2c7b3a76a8a09dfdb27b815b52afcfc4104f3d9"
+      },
+      "13/P01": {
+        "file": "probe/13-P01.json",
+        "sha256": "2e48c31650e031c0ff6c5993d6d2edabc5b9fe61b2042848d3d26dc543320c58"
+      }
+    }
+  },
+  "environment": {
+    "client_python": "3.11.8",
+    "client_platform": "Windows-10-10.0.28000-SP0",
+    "node": "v22.24.0（便携版，`%USERPROFILE%\\tools\\node-v22.24.0-win-x64`）"
+  },
+  "delivery_repro": {
+    "README.md": {
+      "file": "probe/repro/README.md",
+      "sha256": "b775aa83e715967625e9f3450822ac9b3462259e0db34cd8ee2efd4ab22ed0d1"
+    },
+    "cancel-matrix.py": {
+      "file": "probe/repro/cancel-matrix.py",
+      "sha256": "e692a578601bed599e4e33be3e97f66cf42f7e16e1dcf7982013512e564e07bf"
+    },
+    "cancel-repeat.py": {
+      "file": "probe/repro/cancel-repeat.py",
+      "sha256": "0e530373cfc1501a480f4ed2592209d53c618cca15d1f6a740a38730c8835e72"
+    },
+    "make_cancel_summary.py": {
+      "file": "probe/repro/make_cancel_summary.py",
+      "sha256": "1d8a57832d28f9f42e7bbe75887eac23de458b215db4a3ae9036232aab6fe1c2"
+    },
+    "make_latency.py": {
+      "file": "probe/repro/make_latency.py",
+      "sha256": "77346be9e1a035ca61f0f2806857925c8f6aa0851b2cbc1e1ef514770a87ef28"
+    },
+    "gen_repro.py": {
+      "file": "probe/repro/gen_repro.py",
+      "sha256": "8d716d1dfa5a5159fb1fb8974c0ae8582a3ddc503ba2f6041fb70a72a3b666d1"
+    },
+    "restart-8440.sh": {
+      "file": "probe/repro/restart-8440.sh",
+      "sha256": "c130bc0031406a37d940ec7fab457167fa15bd3ac17fe13048f243ddd7ca005f"
+    }
+  },
+  "delivery": {
+    "baseline.md": {
+      "file": "baseline.md",
+      "sha256": "fb4a504260e7a302782d6b5b6dd6d3f47241c55655fa428c1908c23f3f936562",
+      "sha256_method": "LF-normalized content (git cat-file blob HEAD:<path> | sha256sum)"
+    },
+    "deployment.json": {
+      "file": "deployment.json",
+      "sha256": "01f2777cd2958e3fe24d41905142cc02ad85313c2e480769559c70576c923891",
+      "sha256_method": "LF-normalized content (git cat-file blob HEAD:<path> | sha256sum)"
+    },
+    "manifest.json": {
+      "file": "manifest.json",
+      "sha256": "18e67b5c841a103077d759edef050a3f7233da0e08bcf6f3a244f1dabe5be62a",
+      "sha256_method": "LF-normalized content (git cat-file blob HEAD:<path> | sha256sum)"
+    },
+    "failures.md": {
+      "file": "failures.md",
+      "sha256": "6af910d3547d8f91abccc8d56db634a259f02c94b183a76414b7f10fb67516a3",
+      "sha256_method": "LF-normalized content (git cat-file blob HEAD:<path> | sha256sum)"
+    },
+    "sources.md": {
+      "file": "sources.md",
+      "sha256": "fe20251f917e030eb1beb85e9f5c2f1afa9dbaa34d6a21d1efbbe61498d6d00a",
+      "sha256_method": "LF-normalized content (git cat-file blob HEAD:<path> | sha256sum)"
+    },
+    "rollback.md": {
+      "file": "rollback.md",
+      "sha256": "8219bf56511f670169010d9aefa0537663d0ed2f4ffedaf1ee815afcba2802c0",
+      "sha256_method": "LF-normalized content (git cat-file blob HEAD:<path> | sha256sum)"
+    },
+    "decision.md": {
+      "file": "decision.md",
+      "sha256": "2754f8e082c395e2bd5c3c479f3f83bdc3767bc136c116e59f44327fd20fe1c6",
+      "sha256_method": "LF-normalized content (git cat-file blob HEAD:<path> | sha256sum)"
+    },
+    "latency.csv": {
+      "file": "latency.csv",
+      "sha256": "0aad4fd099f2c53362cd90b64c7ce7ff12a8055f155580f8519d2d6853bd98a0",
+      "sha256_method": "LF-normalized content (git cat-file blob HEAD:<path> | sha256sum)"
+    }
+  },
+  "delivery_snapshot_2026_12_16": {
+    "note": "2026-12-16 部署时记录的文件哈希。对应内容此后被本 PR 修订，未在仓库中保留独立副本；这些值只作历史对照，无法再用当前工作树或干净 clone 复核。",
+    "hashes": {
+      "baseline.md": "b613f3abed09f440ba837a4763e6bc4bf49600ef2ebd60d55b24912879215a67",
+      "deployment.json": "2e3216a5e3e43f027a8c44701a3af8bf4e470413ce2b9e159818a3dde37b8d10",
+      "manifest.json": "2205de902f117cfe54dc5264cd87435fd04adc140a4a9732aa6b3a353b88b6a3",
+      "failures.md": "a29650c32a3eec376e2d377d65f37305539979f13412d3a065e0b56bb79a198f",
+      "sources.md": "177cc68d30badf389f2b7d24b88102a1b7b5cc2ecc45374a682d5be5b1942b9f",
+      "rollback.md": "c808c70570c10a0c8fe53db34141674f2fa6ee6332dd496769442ab12299b14c",
+      "decision.md": "b0b4ede05e1848f32469eb644f5e83b773dbe79c8c1d2a4db8f55f13716d61e8",
+      "latency.csv": "b40e3b419c0940fd33c244a06c746cd148c3e4c51e34bf73cd8b227ff652900c"
+    }
+  }
+}

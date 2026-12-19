@@ -107,7 +107,7 @@
             <p class="hint">本页记录会在结束对话时清空，不会存入浏览器历史会话。</p>
             <ol id="user-current-messages" class="user-messages" aria-label="本次对话记录" tabindex="0"></ol>
           </details>
-          <button id="end-session" type="button" disabled>结束对话</button>
+          <button id="end-session" type="button" disabled><span aria-hidden="true">× </span>结束对话</button>
           <div id="session-ended" hidden>
             <p id="end-status" role="status"></p>
             <button id="restart-session" class="primary" type="button">重新开始</button>
@@ -126,7 +126,7 @@
             <label><input id="speech-output" type="checkbox" disabled> 播报</label>
           </div>
           <div class="control-bar" role="group" aria-label="对话操作">
-            <button id="interrupt" type="button" disabled>打断</button>
+            <button id="interrupt" type="button" disabled><span aria-hidden="true">■ </span>打断</button>
             <button id="reconnect" type="button" hidden>重连</button>
             <button id="memory-toggle" type="button" aria-controls="memory-manager" aria-expanded="false" hidden>我的档案</button>
           </div>

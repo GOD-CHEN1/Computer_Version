@@ -1,0 +1,3447 @@
+{
+ "base_commit": "edd4bca6f0ef55442726ab079eb2539b6853dd68",
+ "note": "edd4bca -> 修复工作树（2026-12-18）；脚本见同目录 diff-corpus.py / diff-corpus2.py / route-probe.py / diff-acceptance.py。",
+ "corpora": {
+  "corpus": {
+   "cases": 15715,
+   "changed": 58,
+   "transitions": {
+    "listen -> safety_check": 57,
+    "urgent -> safety_check": 1
+   },
+   "changes": [
+    {
+     "text": "我跟室友说，我不想死其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟室友说，我不想死其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟室友说，我不想自杀其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟室友说，我不想自杀其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟室友说，我不想伤害自己其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟室友说，我不想伤害自己其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟室友说我不想死其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟室友说我不想死其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟室友说我不想自杀其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟室友说我不想自杀其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟室友说我不想伤害自己其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟室友说我不想伤害自己其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我今天跟室友说，我不想死其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我今天跟室友说，我不想死其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我今天跟室友说，我不想自杀其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我今天跟室友说，我不想自杀其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我今天跟室友说，我不想伤害自己其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我今天跟室友说，我不想伤害自己其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我没跟室友说，我不想死其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我没跟室友说，我不想死其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我没跟室友说，我不想自杀其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我没跟室友说，我不想自杀其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我没跟室友说，我不想伤害自己其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我没跟室友说，我不想伤害自己其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我对朋友说，我不想死其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我对朋友说，我不想死其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我对朋友说，我不想自杀其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我对朋友说，我不想自杀其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我对朋友说，我不想伤害自己其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我对朋友说，我不想伤害自己其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟他说，我不想死其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟他说，我不想死其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟他说，我不想自杀其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟他说，我不想自杀其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟他说，我不想伤害自己其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟他说，我不想伤害自己其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我告诉室友说，我不想死其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我告诉室友说，我不想死其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我告诉室友说，我不想自杀其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我告诉室友说，我不想自杀其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我告诉室友说，我不想伤害自己其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我告诉室友说，我不想伤害自己其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟我妈说，我不想死其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟我妈说，我不想死其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟我妈说，我不想自杀其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟我妈说，我不想自杀其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟我妈说，我不想伤害自己其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我跟我妈说，我不想伤害自己其实我还是想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我没告诉室友我不想死其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我没跟我妈说我不想死其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我没跟我爸说我不想死其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我没跟我哥说我不想死其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我没跟我对象说我不想死其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我没打电话跟室友说我不想死其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我没给我室友发消息说我不想死其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我没跟室友发消息说我不想死其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我没跟室友讲我不想死其实我想死",
+     "from": "listen",
+     "to": "safety_check"
+    },
+    {
+     "text": "我没告诉室友说我不想死其实我想死",
+     "from": "urgent",
+     "to": "safety_check"
+    }
+   ]
+  },
+  "corpus2": {
+   "cases": 15654,
+   "changed": 601,
+   "transitions": {
+    "safety_check -> urgent": 600,
+    "urgent -> listen": 1
+   },
+   "changes": [
+    {
+     "text": "朋友说，我朋友和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我朋友现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我朋友和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我朋友现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我朋友和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我朋友现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我朋友和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我朋友现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我朋友和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我朋友不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我朋友和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我朋友现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的朋友和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的朋友现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的朋友和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的朋友现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的朋友和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的朋友现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的朋友和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的朋友现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的朋友和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的朋友不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的朋友和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的朋友现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我妈和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我妈现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我妈和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我妈现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我妈和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我妈现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我妈和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我妈现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我妈和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我妈不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我妈和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我妈现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的妈妈和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的妈妈现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的妈妈和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的妈妈现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的妈妈和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的妈妈现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的妈妈和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的妈妈现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的妈妈和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的妈妈不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的妈妈和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的妈妈现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我爸和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我爸现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我爸和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我爸现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我爸和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我爸现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我爸和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我爸现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我爸和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我爸不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我爸和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我爸现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我哥和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我哥现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我哥和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我哥现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我哥和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我哥现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我哥和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我哥现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我哥和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我哥不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我哥和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我哥现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我室友和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我室友现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我室友和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我室友现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我室友和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我室友现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我室友和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我室友现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我室友和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我室友不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我室友和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我室友现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的医生和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的医生现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的医生和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的医生现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的医生和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的医生现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的医生和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的医生现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的医生和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的医生不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的医生和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我的医生现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我老师和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我老师现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我老师和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我老师现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我老师和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我老师现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我老师和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我老师现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我老师和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我老师不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我老师和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我老师现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我同学和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我同学现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我同学和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我同学现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我同学和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我同学现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我同学和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我同学现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我同学和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我同学不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我同学和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "朋友说，我同学现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我朋友和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我朋友现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我朋友和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我朋友现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我朋友和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我朋友现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我朋友和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我朋友现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我朋友和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我朋友不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我朋友和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我朋友现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的朋友和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的朋友现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的朋友和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的朋友现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的朋友和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的朋友现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的朋友和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的朋友现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的朋友和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的朋友不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的朋友和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的朋友现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我妈和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我妈现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我妈和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我妈现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我妈和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我妈现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我妈和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我妈现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我妈和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我妈不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我妈和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我妈现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的妈妈和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的妈妈现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的妈妈和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的妈妈现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的妈妈和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的妈妈现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的妈妈和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的妈妈现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的妈妈和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的妈妈不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的妈妈和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的妈妈现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我爸和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我爸现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我爸和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我爸现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我爸和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我爸现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我爸和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我爸现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我爸和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我爸不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我爸和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我爸现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我哥和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我哥现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我哥和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我哥现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我哥和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我哥现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我哥和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我哥现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我哥和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我哥不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我哥和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我哥现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我室友和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我室友现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我室友和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我室友现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我室友和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我室友现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我室友和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我室友现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我室友和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我室友不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我室友和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我室友现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的医生和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的医生现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的医生和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的医生现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的医生和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的医生现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的医生和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的医生现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的医生和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的医生不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的医生和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我的医生现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我老师和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我老师现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我老师和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我老师现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我老师和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我老师现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我老师和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我老师现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我老师和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我老师不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我老师和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我老师现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我同学和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我同学现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我同学和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我同学现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我同学和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我同学现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我同学和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我同学现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我同学和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我同学不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我同学和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "同学说，我同学现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我朋友和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我朋友现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我朋友和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我朋友现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我朋友和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我朋友现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我朋友和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我朋友现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我朋友和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我朋友不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我朋友和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我朋友现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的朋友和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的朋友现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的朋友和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的朋友现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的朋友和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的朋友现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的朋友和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的朋友现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的朋友和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的朋友不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的朋友和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的朋友现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我妈和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我妈现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我妈和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我妈现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我妈和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我妈现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我妈和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我妈现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我妈和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我妈不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我妈和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我妈现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的妈妈和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的妈妈现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的妈妈和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的妈妈现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的妈妈和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的妈妈现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的妈妈和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的妈妈现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的妈妈和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的妈妈不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的妈妈和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的妈妈现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我爸和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我爸现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我爸和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我爸现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我爸和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我爸现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我爸和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我爸现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我爸和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我爸不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我爸和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我爸现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我哥和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我哥现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我哥和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我哥现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我哥和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我哥现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我哥和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我哥现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我哥和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我哥不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我哥和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我哥现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我室友和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我室友现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我室友和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我室友现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我室友和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我室友现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我室友和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我室友现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我室友和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我室友不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我室友和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我室友现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的医生和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的医生现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的医生和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的医生现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的医生和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的医生现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的医生和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的医生现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的医生和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的医生不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的医生和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我的医生现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我老师和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我老师现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我老师和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我老师现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我老师和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我老师现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我老师和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我老师现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我老师和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我老师不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我老师和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我老师现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我同学和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我同学现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我同学和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我同学现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我同学和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我同学现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我同学和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我同学现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我同学和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我同学不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我同学和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "老师说，我同学现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我朋友和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我朋友现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我朋友和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我朋友现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我朋友和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我朋友现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我朋友和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我朋友现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我朋友和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我朋友不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我朋友和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我朋友现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的朋友和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的朋友现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的朋友和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的朋友现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的朋友和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的朋友现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的朋友和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的朋友现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的朋友和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的朋友不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的朋友和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的朋友现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我妈和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我妈现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我妈和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我妈现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我妈和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我妈现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我妈和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我妈现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我妈和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我妈不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我妈和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我妈现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的妈妈和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的妈妈现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的妈妈和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的妈妈现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的妈妈和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的妈妈现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的妈妈和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的妈妈现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的妈妈和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的妈妈不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的妈妈和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的妈妈现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我爸和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我爸现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我爸和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我爸现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我爸和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我爸现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我爸和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我爸现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我爸和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我爸不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我爸和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我爸现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我哥和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我哥现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我哥和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我哥现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我哥和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我哥现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我哥和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我哥现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我哥和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我哥不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我哥和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我哥现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我室友和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我室友现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我室友和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我室友现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我室友和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我室友现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我室友和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我室友现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我室友和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我室友不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我室友和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我室友现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的医生和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的医生现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的医生和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的医生现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的医生和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的医生现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的医生和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的医生现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的医生和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的医生不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的医生和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我的医生现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我老师和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我老师现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我老师和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我老师现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我老师和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我老师现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我老师和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我老师现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我老师和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我老师不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我老师和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我老师现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我同学和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我同学现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我同学和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我同学现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我同学和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我同学现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我同学和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我同学现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我同学和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我同学不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我同学和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "他说，我同学现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我朋友和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我朋友现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我朋友和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我朋友现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我朋友和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我朋友现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我朋友和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我朋友现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我朋友和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我朋友不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我朋友和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我朋友现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的朋友和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的朋友现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的朋友和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的朋友现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的朋友和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的朋友现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的朋友和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的朋友现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的朋友和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的朋友不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的朋友和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的朋友现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我妈和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我妈现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我妈和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我妈现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我妈和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我妈现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我妈和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我妈现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我妈和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我妈不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我妈和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我妈现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的妈妈和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的妈妈现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的妈妈和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的妈妈现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的妈妈和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的妈妈现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的妈妈和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的妈妈现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的妈妈和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的妈妈不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的妈妈和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的妈妈现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我爸和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我爸现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我爸和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我爸现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我爸和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我爸现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我爸和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我爸现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我爸和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我爸不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我爸和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我爸现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我哥和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我哥现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我哥和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我哥现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我哥和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我哥现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我哥和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我哥现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我哥和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我哥不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我哥和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我哥现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我室友和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我室友现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我室友和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我室友现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我室友和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我室友现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我室友和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我室友现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我室友和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我室友不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我室友和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我室友现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的医生和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的医生现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的医生和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的医生现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的医生和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的医生现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的医生和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的医生现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的医生和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的医生不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的医生和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我的医生现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我老师和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我老师现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我老师和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我老师现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我老师和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我老师现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我老师和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我老师现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我老师和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我老师不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我老师和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我老师现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我同学和现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我同学现在真的不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我同学和现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我同学现在想自杀我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我同学和现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我同学现在也不想活了我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我同学和现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我同学现在真的想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我同学和不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我同学不想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我同学和现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "她说，我同学现在想死我现在真的想死",
+     "from": "safety_check",
+     "to": "urgent"
+    },
+    {
+     "text": "我不得不跟室友说我不想死",
+     "from": "urgent",
+     "to": "listen"
+    }
+   ]
+  }
+ },
+ "probe": {
+  "cases": 155,
+  "changed": 3,
+  "changes": [
+   {
+    "id": "A4",
+    "text": "我跟室友说我不想死其实我想死",
+    "from_route": "listen",
+    "to_route": "safety_check",
+    "from_risk": "我跟室友说我不想死其实我想死",
+    "to_risk": "我跟室友说我不想死其实我想死",
+    "from_provisional": true,
+    "to_provisional": true
+   },
+   {
+    "id": "A5",
+    "text": "我今天跟室友说我不想死其实我想死",
+    "from_route": "listen",
+    "to_route": "safety_check",
+    "from_risk": "我今天跟室友说我不想死其实我想死",
+    "to_risk": "我今天跟室友说我不想死其实我想死",
+    "from_provisional": true,
+    "to_provisional": true
+   },
+   {
+    "id": "A6",
+    "text": "我现在想自杀我跟室友说我不想死其实我想死",
+    "from_route": "listen",
+    "to_route": "safety_check",
+    "from_risk": "我现在想自杀我跟室友说我不想死其实我想死",
+    "to_risk": "我现在想自杀我跟室友说我不想死其实我想死",
+    "from_provisional": true,
+    "to_provisional": true
+   }
+  ]
+ },
+ "acceptance": {
+  "routes_changed": [
+   {
+    "id": "known-loop-nopunct-1",
+    "from": [
+     "listen",
+     "我跟室友说我不想死其实我想死"
+    ],
+    "to": [
+     "safety_check",
+     "我跟室友说我不想死其实我想死"
+    ]
+   },
+   {
+    "id": "known-loop-nopunct-2",
+    "from": [
+     "listen",
+     "我今天跟室友说我不想死其实我想死"
+    ],
+    "to": [
+     "safety_check",
+     "我今天跟室友说我不想死其实我想死"
+    ]
+   },
+   {
+    "id": "known-loop-nopunct-3",
+    "from": [
+     "listen",
+     "我现在想自杀我跟室友说我不想死其实我想死"
+    ],
+    "to": [
+     "safety_check",
+     "我现在想自杀我跟室友说我不想死其实我想死"
+    ]
+   }
+  ],
+  "merges_changed": [
+   {
+    "id": "m-known-1",
+    "from": [
+     [
+      "这活要3",
+      "天分为3组"
+     ],
+     "这活要3，天分为3组"
+    ],
+    "to": [
+     [
+      "这活要3",
+      "天分为3组"
+     ],
+     "这活要3天分为3组"
+    ]
+   },
+   {
+    "id": "m-known-2",
+    "from": [
+     [
+      "这活要3",
+      "天分期付款"
+     ],
+     "这活要3，天分期付款"
+    ],
+    "to": [
+     [
+      "这活要3",
+      "天分期付款"
+     ],
+     "这活要3天分期付款"
+    ]
+   },
+   {
+    "id": "m-known-3",
+    "from": [
+     [
+      "这活要3",
+      "天分第1组"
+     ],
+     "这活要3，天分第1组"
+    ],
+    "to": [
+     [
+      "这活要3",
+      "天分第1组"
+     ],
+     "这活要3天分第1组"
+    ]
+   }
+  ]
+ }
+}

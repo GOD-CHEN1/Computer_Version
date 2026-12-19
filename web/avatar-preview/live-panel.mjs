@@ -67,7 +67,7 @@ export function createLivePanel({ submit, interrupt, reconnect, setVoice, setVoi
     const value = input.value;
     if (submit(value) && input.value === value) input.value = "";
   });
-  stop.addEventListener("click", interrupt);
+  bindStopControls(stop, interrupt);
   retry.addEventListener("click", reconnect);
   memoryToggle.addEventListener("click", () => setMemoryOpen(memory.hidden));
   speech.addEventListener("change", async () => {
@@ -139,8 +139,8 @@ export function createLivePanel({ submit, interrupt, reconnect, setVoice, setVoi
       transcriptStatus.hidden = !view.transcriptDraft;
       const progress = view.replyProgress;
       const sentence = progress?.current ? `第 ${progress.current} 句 · 已收到 ${progress.received} 句` : "";
-      const visible = progress?.received > 1 && (progress.current > 0 || progress.interrupted);
-      const progressText = visible ? (progress.interrupted ? ["已打断", sentence].filter(Boolean).join(" · ") : sentence) : "";
+      const status = { started: "播报中", ended: "已播完", shown: "仅字幕", failed: "语音不可用 · 仅字幕", cancelled: "已打断" };
+      const progressText = [status[progress?.status], progress?.received > 1 ? sentence : ""].filter(Boolean).join(" · ");
       if (replyProgress.textContent !== progressText) replyProgress.textContent = progressText;
       replyProgress.hidden = !progressText;
       if (userMode) {
@@ -164,4 +164,44 @@ export function createLivePanel({ submit, interrupt, reconnect, setVoice, setVoi
       if (texts.length) input.value = [...texts, input.value].filter(Boolean).join(" ").slice(0, input.maxLength);
     },
   };
+}
+
+export function bindStopControls(stop, interrupt) {
+  stop.addEventListener("click", interrupt);
+  stop.setAttribute("aria-keyshortcuts", "Escape");
+  stop.title = "打断当前回复（Esc）";
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || event.isComposing || event.keyCode === 229 || stop.disabled) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!event.repeat) stop.click();
+  }, true);
+
+  // A modal makes the dock inert. Mirror its action inside the active dialog.
+  const sync = () => {
+    for (const dialog of document.querySelectorAll("dialog")) {
+      const existing = dialog.querySelector(":scope > .dialog-interrupt");
+      if (!dialog.open || stop.disabled) {
+        if (existing) {
+          if (existing === document.activeElement && dialog.open) {
+            dialog.querySelector("button:not(.dialog-interrupt):not(:disabled)")?.focus({preventScroll:true});
+          }
+          existing.remove();
+        }
+        continue;
+      }
+      if (existing) continue;
+      const button = document.createElement("button");
+      button.className = "dialog-interrupt";
+      button.type = "button";
+      button.textContent = "■ 打断当前回复";
+      button.setAttribute("aria-keyshortcuts", "Escape");
+      button.addEventListener("click", () => stop.click());
+      dialog.prepend(button);
+    }
+  };
+  const observer = new MutationObserver(sync);
+  observer.observe(stop, {attributeFilter:["disabled"]});
+  observer.observe(document.body, {subtree:true, attributeFilter:["open"]});
+  sync();
 }

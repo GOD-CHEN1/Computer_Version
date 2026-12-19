@@ -111,8 +111,11 @@ python3 -m wanghao.voice.live_server --asr fixture
   `EMO_REFS` 只接受该目录下的 wav 文件名，`/tts` 新增 `emo_audio` 与
   `compensate` 两个字段；其他句子仍按原情绪向量合成。定稿试听包在
   `assets/voice/demos/psyche-final-2026-12-03.zip`。
-- **服务端源码**：`wanghao/tools/voice/lab_tts_server.py`（与服务器
-  `/mnt/data1/home/wh/psyche/index-tts/lab_tts_server.py` 保持同一份）。启动：
+- **服务端源码**：`wanghao/tools/voice/lab_tts_server.py`，包含队列/取消实现
+  （`POST /tts/{task_id}/cancel`、响应头 `X-Task-ID`、单 worker 串行推理）。实验室
+  8440 部署的是同源队列文件 `lab_tts_server_queue.py`，其参考音仍为 B_cat3/13_cat3，
+  与定稿的 B_cat4/13_cat2 不一致。2026-12-17 语音线确认重新部署以 B_cat4/13_cat2
+  为准；线上尚未重启，需维护窗口。启动：
 
   ```sh
   cd /mnt/data1/home/wh/psyche/index-tts

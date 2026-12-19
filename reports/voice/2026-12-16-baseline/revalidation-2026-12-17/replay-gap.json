@@ -1,0 +1,34 @@
+{
+  "test": "sentence-gap-passive-turn",
+  "node": "v20.20.2",
+  "simulatedPlayer": true,
+  "expected": "fixed",
+  "sessionSha256": "a2420c23d97e66a58761a51a75496b55384be4dbb1edf5fab5e5ac46662fc898",
+  "beforeInterrupt": {
+    "active": "A",
+    "viewTurn": "A",
+    "caption": "第二句。",
+    "playback": "[\"A\",\"s2\"]",
+    "queued": [
+      [
+        "A",
+        "s1"
+      ],
+      [
+        "A",
+        "s2"
+      ]
+    ],
+    "startedReceipt": true
+  },
+  "afterInterrupt": {
+    "stopped": [
+      "A"
+    ],
+    "cancelTurns": [
+      "A"
+    ]
+  },
+  "observed": "fixed",
+  "matchesExpectation": true
+}

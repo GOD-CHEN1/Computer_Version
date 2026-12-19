@@ -1,0 +1,596 @@
+{
+  "scenario": "disconnect",
+  "rounds": 20,
+  "text": {
+    "long": "嗯，我在。你不用急着说清楚，想到哪儿说到哪儿就行。",
+    "short": "慢慢来，好好休息。"
+  },
+  "service": {
+    "url_class": "authorized local SSH tunnel to lab 8440",
+    "final_health": {
+      "ok": true,
+      "loaded": true,
+      "sample_rate": 22050,
+      "voices": {
+        "B": {
+          "name": "红红",
+          "backend": "base",
+          "duration_factor": 1.0
+        },
+        "01": {
+          "name": "小卡",
+          "backend": "lora01",
+          "duration_factor": 1.2
+        },
+        "13": {
+          "name": "小U",
+          "backend": "base",
+          "duration_factor": 1.0
+        }
+      },
+      "models": [
+        "base",
+        "lora01"
+      ],
+      "queue": {
+        "depth": 0,
+        "active": {
+          "task_id": null,
+          "request_id": null,
+          "started": 0.0
+        },
+        "worker_alive": true
+      }
+    }
+  },
+  "runs": [
+    {
+      "round": 1,
+      "pre_idle_ms": 78.0,
+      "task": true,
+      "active_at_close": true,
+      "queue_at_close": {
+        "depth": 0,
+        "active": "f03363d8717444ddbea181fc935f8821"
+      },
+      "close_ms": 0.0,
+      "close_error": null,
+      "queue_clear_after_close_ms": 3875.0,
+      "queue_after": {
+        "depth": 0,
+        "active": null,
+        "worker_alive": true
+      },
+      "second_cancel_ms": 62.0,
+      "second_cancel": {
+        "ok": true,
+        "cancelled": false,
+        "reason": "unknown_or_finished"
+      },
+      "second_cancel_error": null,
+      "ok": true
+    },
+    {
+      "round": 2,
+      "pre_idle_ms": 125.0,
+      "task": true,
+      "active_at_close": true,
+      "queue_at_close": {
+        "depth": 0,
+        "active": "e11597668ca8446c851bcc5107f340f1"
+      },
+      "close_ms": 0.0,
+      "close_error": null,
+      "queue_clear_after_close_ms": 3562.0,
+      "queue_after": {
+        "depth": 0,
+        "active": null,
+        "worker_alive": true
+      },
+      "second_cancel_ms": 125.0,
+      "second_cancel": {
+        "ok": true,
+        "cancelled": false,
+        "reason": "unknown_or_finished"
+      },
+      "second_cancel_error": null,
+      "ok": true
+    },
+    {
+      "round": 3,
+      "pre_idle_ms": 125.0,
+      "task": true,
+      "active_at_close": true,
+      "queue_at_close": {
+        "depth": 0,
+        "active": "3a6ab93ffd214800b843836f2d5428f4"
+      },
+      "close_ms": 0.0,
+      "close_error": null,
+      "queue_clear_after_close_ms": 3672.0,
+      "queue_after": {
+        "depth": 0,
+        "active": null,
+        "worker_alive": true
+      },
+      "second_cancel_ms": 125.0,
+      "second_cancel": {
+        "ok": true,
+        "cancelled": false,
+        "reason": "unknown_or_finished"
+      },
+      "second_cancel_error": null,
+      "ok": true
+    },
+    {
+      "round": 4,
+      "pre_idle_ms": 125.0,
+      "task": true,
+      "active_at_close": true,
+      "queue_at_close": {
+        "depth": 0,
+        "active": "1fbb5beadb274ba98466033fa9b01ff1"
+      },
+      "close_ms": 0.0,
+      "close_error": null,
+      "queue_clear_after_close_ms": 3484.0,
+      "queue_after": {
+        "depth": 0,
+        "active": null,
+        "worker_alive": true
+      },
+      "second_cancel_ms": 63.0,
+      "second_cancel": {
+        "ok": true,
+        "cancelled": false,
+        "reason": "unknown_or_finished"
+      },
+      "second_cancel_error": null,
+      "ok": true
+    },
+    {
+      "round": 5,
+      "pre_idle_ms": 125.0,
+      "task": true,
+      "active_at_close": true,
+      "queue_at_close": {
+        "depth": 0,
+        "active": "4804435d42ba4383b4cde3cb9ca7cc30"
+      },
+      "close_ms": 0.0,
+      "close_error": null,
+      "queue_clear_after_close_ms": 4000.0,
+      "queue_after": {
+        "depth": 0,
+        "active": null,
+        "worker_alive": true
+      },
+      "second_cancel_ms": 63.0,
+      "second_cancel": {
+        "ok": true,
+        "cancelled": false,
+        "reason": "unknown_or_finished"
+      },
+      "second_cancel_error": null,
+      "ok": true
+    },
+    {
+      "round": 6,
+      "pre_idle_ms": 109.0,
+      "task": true,
+      "active_at_close": true,
+      "queue_at_close": {
+        "depth": 0,
+        "active": "203db73631a44efbbe853558ba690f38"
+      },
+      "close_ms": 0.0,
+      "close_error": null,
+      "queue_clear_after_close_ms": 3625.0,
+      "queue_after": {
+        "depth": 0,
+        "active": null,
+        "worker_alive": true
+      },
+      "second_cancel_ms": 109.0,
+      "second_cancel": {
+        "ok": true,
+        "cancelled": false,
+        "reason": "unknown_or_finished"
+      },
+      "second_cancel_error": null,
+      "ok": true
+    },
+    {
+      "round": 7,
+      "pre_idle_ms": 125.0,
+      "task": true,
+      "active_at_close": true,
+      "queue_at_close": {
+        "depth": 0,
+        "active": "5be1fdc12de64417ad20f5ca4cda4991"
+      },
+      "close_ms": 0.0,
+      "close_error": null,
+      "queue_clear_after_close_ms": 3562.0,
+      "queue_after": {
+        "depth": 0,
+        "active": null,
+        "worker_alive": true
+      },
+      "second_cancel_ms": 125.0,
+      "second_cancel": {
+        "ok": true,
+        "cancelled": false,
+        "reason": "unknown_or_finished"
+      },
+      "second_cancel_error": null,
+      "ok": true
+    },
+    {
+      "round": 8,
+      "pre_idle_ms": 125.0,
+      "task": true,
+      "active_at_close": true,
+      "queue_at_close": {
+        "depth": 0,
+        "active": "748c6bc143804f769b2bec6937f17fab"
+      },
+      "close_ms": 0.0,
+      "close_error": null,
+      "queue_clear_after_close_ms": 3609.0,
+      "queue_after": {
+        "depth": 0,
+        "active": null,
+        "worker_alive": true
+      },
+      "second_cancel_ms": 62.0,
+      "second_cancel": {
+        "ok": true,
+        "cancelled": false,
+        "reason": "unknown_or_finished"
+      },
+      "second_cancel_error": null,
+      "ok": true
+    },
+    {
+      "round": 9,
+      "pre_idle_ms": 172.0,
+      "task": true,
+      "active_at_close": true,
+      "queue_at_close": {
+        "depth": 0,
+        "active": "2184bcb8ef6240099ac15a39e48edf3d"
+      },
+      "close_ms": 0.0,
+      "close_error": null,
+      "queue_clear_after_close_ms": 3484.0,
+      "queue_after": {
+        "depth": 0,
+        "active": null,
+        "worker_alive": true
+      },
+      "second_cancel_ms": 110.0,
+      "second_cancel": {
+        "ok": true,
+        "cancelled": false,
+        "reason": "unknown_or_finished"
+      },
+      "second_cancel_error": null,
+      "ok": true
+    },
+    {
+      "round": 10,
+      "pre_idle_ms": 125.0,
+      "task": true,
+      "active_at_close": true,
+      "queue_at_close": {
+        "depth": 0,
+        "active": "3cf38228c1064ed59f83f1c009ea9c38"
+      },
+      "close_ms": 0.0,
+      "close_error": null,
+      "queue_clear_after_close_ms": 3781.0,
+      "queue_after": {
+        "depth": 0,
+        "active": null,
+        "worker_alive": true
+      },
+      "second_cancel_ms": 125.0,
+      "second_cancel": {
+        "ok": true,
+        "cancelled": false,
+        "reason": "unknown_or_finished"
+      },
+      "second_cancel_error": null,
+      "ok": true
+    },
+    {
+      "round": 11,
+      "pre_idle_ms": 125.0,
+      "task": true,
+      "active_at_close": true,
+      "queue_at_close": {
+        "depth": 0,
+        "active": "280ad0411ba64b008937a50043904c37"
+      },
+      "close_ms": 0.0,
+      "close_error": null,
+      "queue_clear_after_close_ms": 3406.0,
+      "queue_after": {
+        "depth": 0,
+        "active": null,
+        "worker_alive": true
+      },
+      "second_cancel_ms": 125.0,
+      "second_cancel": {
+        "ok": true,
+        "cancelled": false,
+        "reason": "unknown_or_finished"
+      },
+      "second_cancel_error": null,
+      "ok": true
+    },
+    {
+      "round": 12,
+      "pre_idle_ms": 125.0,
+      "task": true,
+      "active_at_close": true,
+      "queue_at_close": {
+        "depth": 0,
+        "active": "8b6d192973ec43a0834a2612cc1f75d2"
+      },
+      "close_ms": 0.0,
+      "close_error": null,
+      "queue_clear_after_close_ms": 3515.0,
+      "queue_after": {
+        "depth": 0,
+        "active": null,
+        "worker_alive": true
+      },
+      "second_cancel_ms": 141.0,
+      "second_cancel": {
+        "ok": true,
+        "cancelled": false,
+        "reason": "unknown_or_finished"
+      },
+      "second_cancel_error": null,
+      "ok": true
+    },
+    {
+      "round": 13,
+      "pre_idle_ms": 109.0,
+      "task": true,
+      "active_at_close": true,
+      "queue_at_close": {
+        "depth": 0,
+        "active": "27e9f694a74149829ae922b7438ed9db"
+      },
+      "close_ms": 0.0,
+      "close_error": null,
+      "queue_clear_after_close_ms": 3703.0,
+      "queue_after": {
+        "depth": 0,
+        "active": null,
+        "worker_alive": true
+      },
+      "second_cancel_ms": 125.0,
+      "second_cancel": {
+        "ok": true,
+        "cancelled": false,
+        "reason": "unknown_or_finished"
+      },
+      "second_cancel_error": null,
+      "ok": true
+    },
+    {
+      "round": 14,
+      "pre_idle_ms": 125.0,
+      "task": true,
+      "active_at_close": true,
+      "queue_at_close": {
+        "depth": 0,
+        "active": "0788697315e04de89c1fba0c449d95a6"
+      },
+      "close_ms": 0.0,
+      "close_error": null,
+      "queue_clear_after_close_ms": 3407.0,
+      "queue_after": {
+        "depth": 0,
+        "active": null,
+        "worker_alive": true
+      },
+      "second_cancel_ms": 125.0,
+      "second_cancel": {
+        "ok": true,
+        "cancelled": false,
+        "reason": "unknown_or_finished"
+      },
+      "second_cancel_error": null,
+      "ok": true
+    },
+    {
+      "round": 15,
+      "pre_idle_ms": 125.0,
+      "task": true,
+      "active_at_close": true,
+      "queue_at_close": {
+        "depth": 0,
+        "active": "53af2d6af11a4ceba227ea17f6b70e2d"
+      },
+      "close_ms": 0.0,
+      "close_error": null,
+      "queue_clear_after_close_ms": 3750.0,
+      "queue_after": {
+        "depth": 0,
+        "active": null,
+        "worker_alive": true
+      },
+      "second_cancel_ms": 125.0,
+      "second_cancel": {
+        "ok": true,
+        "cancelled": false,
+        "reason": "unknown_or_finished"
+      },
+      "second_cancel_error": null,
+      "ok": true
+    },
+    {
+      "round": 16,
+      "pre_idle_ms": 125.0,
+      "task": true,
+      "active_at_close": true,
+      "queue_at_close": {
+        "depth": 0,
+        "active": "7216409ec7204391aa73a16d057b88f4"
+      },
+      "close_ms": 0.0,
+      "close_error": null,
+      "queue_clear_after_close_ms": 3516.0,
+      "queue_after": {
+        "depth": 0,
+        "active": null,
+        "worker_alive": true
+      },
+      "second_cancel_ms": 125.0,
+      "second_cancel": {
+        "ok": true,
+        "cancelled": false,
+        "reason": "unknown_or_finished"
+      },
+      "second_cancel_error": null,
+      "ok": true
+    },
+    {
+      "round": 17,
+      "pre_idle_ms": 125.0,
+      "task": true,
+      "active_at_close": true,
+      "queue_at_close": {
+        "depth": 0,
+        "active": "d3442bb6069c44a9a48ad4fb9ba6ba2c"
+      },
+      "close_ms": 0.0,
+      "close_error": null,
+      "queue_clear_after_close_ms": 3968.0,
+      "queue_after": {
+        "depth": 0,
+        "active": null,
+        "worker_alive": true
+      },
+      "second_cancel_ms": 110.0,
+      "second_cancel": {
+        "ok": true,
+        "cancelled": false,
+        "reason": "unknown_or_finished"
+      },
+      "second_cancel_error": null,
+      "ok": true
+    },
+    {
+      "round": 18,
+      "pre_idle_ms": 125.0,
+      "task": true,
+      "active_at_close": true,
+      "queue_at_close": {
+        "depth": 0,
+        "active": "10225b881d804aa78b9026139db516f5"
+      },
+      "close_ms": 0.0,
+      "close_error": null,
+      "queue_clear_after_close_ms": 3609.0,
+      "queue_after": {
+        "depth": 0,
+        "active": null,
+        "worker_alive": true
+      },
+      "second_cancel_ms": 125.0,
+      "second_cancel": {
+        "ok": true,
+        "cancelled": false,
+        "reason": "unknown_or_finished"
+      },
+      "second_cancel_error": null,
+      "ok": true
+    },
+    {
+      "round": 19,
+      "pre_idle_ms": 125.0,
+      "task": true,
+      "active_at_close": true,
+      "queue_at_close": {
+        "depth": 0,
+        "active": "7d5018d7ec474627a0897cc1d199c509"
+      },
+      "close_ms": 0.0,
+      "close_error": null,
+      "queue_clear_after_close_ms": 3797.0,
+      "queue_after": {
+        "depth": 0,
+        "active": null,
+        "worker_alive": true
+      },
+      "second_cancel_ms": 125.0,
+      "second_cancel": {
+        "ok": true,
+        "cancelled": false,
+        "reason": "unknown_or_finished"
+      },
+      "second_cancel_error": null,
+      "ok": true
+    },
+    {
+      "round": 20,
+      "pre_idle_ms": 125.0,
+      "task": true,
+      "active_at_close": true,
+      "queue_at_close": {
+        "depth": 0,
+        "active": "a1cc4c89019849dab02ea4b31e4fbc3b"
+      },
+      "close_ms": 0.0,
+      "close_error": null,
+      "queue_clear_after_close_ms": 3734.0,
+      "queue_after": {
+        "depth": 0,
+        "active": null,
+        "worker_alive": true
+      },
+      "second_cancel_ms": 141.0,
+      "second_cancel": {
+        "ok": true,
+        "cancelled": false,
+        "reason": "unknown_or_finished"
+      },
+      "second_cancel_error": null,
+      "ok": true
+    }
+  ],
+  "summary": {
+    "rounds": 20,
+    "errors": [],
+    "pre_idle_ms": {
+      "p50": 125.0,
+      "p95": 125.0,
+      "max": 172.0,
+      "n": 20
+    },
+    "second_cancel_ms": {
+      "p50": 125.0,
+      "p95": 141.0,
+      "max": 141.0,
+      "n": 20
+    },
+    "close_ms": {
+      "p50": 0.0,
+      "p95": 0.0,
+      "max": 0.0,
+      "n": 20
+    },
+    "queue_clear_after_close_ms": {
+      "p50": 3609.0,
+      "p95": 3968.0,
+      "max": 4000.0,
+      "n": 20
+    }
+  }
+}
