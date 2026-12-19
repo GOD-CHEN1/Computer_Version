@@ -1,6 +1,6 @@
 # 流式中文 ASR（王皓）
 
-对应[六人模块交接第 3 节](../../docs/weekend-modules.md#3-王皓--陈尧武陈跃权)里的：
+对应[六人模块交接第 3 节](../../../docs/weekend-modules.md#3-王皓--陈尧武陈跃权)里的：
 
 ```python
 stream = voice.asr.open_stream(session_id, on_transcript)

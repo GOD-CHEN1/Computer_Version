@@ -1,3 +1,4 @@
+import os
 import re
 import subprocess
 import sys
@@ -43,10 +44,13 @@ def test_env_file_missing_is_noop(tmp_path):
 
 
 def test_check_env_runs_without_secrets():
+    env = dict(os.environ)
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
     result = subprocess.run(
         [sys.executable, "-B", "devpack/check_env.py"],
         cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
-        timeout=30,
+        env=env, timeout=30,
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert "检查通过" in result.stdout

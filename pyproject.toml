@@ -1,0 +1,7 @@
+# 项目元数据（非打包配置）。依赖请使用 requirements*.txt；pytest 配置以 pytest.ini 为准。
+[project]
+name = "psyche-reply"
+version = "2026.12.19"
+description = "普绪喀的回信：本地优先的多模态心理辅助 / 陪伴演示系统"
+readme = "README.md"
+requires-python = ">=3.11"

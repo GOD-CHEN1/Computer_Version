@@ -24,8 +24,7 @@ chmod +x devpack/setup.sh
 ./devpack/setup.sh --with-asr
 ```
 
-脚本会创建项目 `.venv`、安装 `requirements-live.txt` 并运行自检，不会读取、打印或
-保存任何令牌与凭据。
+脚本会创建项目 `.venv`、安装 `requirements-live.txt` 并运行自检；不读取 DashScope 凭据 CSV，不会打印或保存任何令牌值（自检会读取已存在的 `devpack/lab-tts.env` 的 `PSYCHE_TTS_*`，只报告键名与是否已设置）。
 
 配置实验室语音（token 只放本机环境变量或忽略文件，不要提交）：
 
