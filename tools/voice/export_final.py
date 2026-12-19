@@ -30,9 +30,9 @@ from pathlib import Path
 VOICES = [
     ("p351", "01", "小卡", "cosyvoice-v3.5-plus-p351-c95cbb4bd14840fb99d2aa7e9df0d74b",
      "assets/voice/packs/01/ref-long.wav"),
-    ("p35B", "B", "红红", "cosyvoice-v3.5-plus-p35b-55e40918db194576a56a2d89fd8f5746",
+    ("p35B", "B", "小红", "cosyvoice-v3.5-plus-p35b-55e40918db194576a56a2d89fd8f5746",
      "assets/voice/packs/B/ref.wav"),
-    ("v35p13", "13", "小U", "cosyvoice-v3.5-plus-v35p13-333d99fcdb53405098bf69498d032e3c",
+    ("v35p13", "13", "小优", "cosyvoice-v3.5-plus-v35p13-333d99fcdb53405098bf69498d032e3c",
      "assets/voice/packs/13/ref-long.wav"),
 ]
 STYLES = [("scene_think", "想好再说"), ("rich", "丰富"),

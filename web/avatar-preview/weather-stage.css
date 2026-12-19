@@ -68,3 +68,12 @@
   .broadcast {gap:.22em;padding:.3em}
   #stage .day-clock {font-size:1.52em}
 }
+
+.city-picker {display:grid;gap:6px;min-width:0}
+.city-picker label {display:grid;gap:4px}
+.locate-city {
+  width:100%;padding:6px 10px;border:1px solid #cfc5b2;border-radius:8px;
+  background:#fffaf0;color:#44392f;font:inherit;font-size:.86rem;cursor:pointer;
+}
+.locate-city:hover:not(:disabled) {background:#f5eedf}
+.locate-city:disabled {opacity:.6;cursor:default}

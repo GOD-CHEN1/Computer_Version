@@ -13,14 +13,14 @@
   },
   {
    "key": "B",
-   "label": "红红",
+   "label": "小红",
    "voice_id": "cosyvoice-v3.5-plus-p35b-55e40918db194576a56a2d89fd8f5746",
    "reference": "assets/voice/packs/B/ref.wav",
    "dir": "B"
   },
   {
    "key": "13",
-   "label": "小U",
+   "label": "小优",
    "voice_id": "cosyvoice-v3.5-plus-v35p13-333d99fcdb53405098bf69498d032e3c",
    "reference": "assets/voice/packs/13/ref-long.wav",
    "dir": "13"

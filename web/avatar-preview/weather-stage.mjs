@@ -21,7 +21,9 @@ async function request(url,signal){
 export function bindWeather(stage,input,preset,apply){
   const $=selector=>document.querySelector(selector);
   try{ input.value=localStorage.getItem("psyche-display-city")||"昆明" }catch{}
-  const place=()=>input.value.trim()||"昆明";
+  let coords=null, locating=false;
+  const place=()=>coords?"当前位置":(input.value.trim()||"昆明");
+  const locateButton=document.querySelector("#locate-city");
   let zone="Asia/Shanghai",rise=390,set=1110,observed,info="",controller,last="";
   const manual={clear:"晴",cloudy:"阴",rain:"雨"};
   function update(){
@@ -58,19 +60,22 @@ export function bindWeather(stage,input,preset,apply){
     controller?.abort();
     if(reset){zone="Asia/Shanghai";rise=390;set=1110;observed=null}
     if(preset.value!=="auto"){update();return}
-    const city=place().replace(/市$/,"");
     const req=controller=new AbortController();
     const timer=setTimeout(()=>req.abort(),10000);
     if(!observed)info="查询中";
     update();
     try{
-      let point=Object.hasOwn(cities,city)?cities[city]:null;
+      let point=coords;
       if(!point){
-        if(!/^[\p{L} ·-]+$/u.test(city))throw Error("city");
-        const geo=await request("https://geocoding-api.open-meteo.com/v1/search?count=5&language=zh&name="+encodeURIComponent(city),req.signal);
-        const found=geo.results?.find(x=>x.name.replace(/市$/,"").toLowerCase()===city.toLowerCase());
-        if(!found)throw Error("city");
-        point=[found.latitude.toFixed(2),found.longitude.toFixed(2)];
+        const city=place().replace(/市$/,"");
+        point=Object.hasOwn(cities,city)?cities[city]:null;
+        if(!point){
+          if(!/^[\p{L} ·-]+$/u.test(city))throw Error("city");
+          const geo=await request("https://geocoding-api.open-meteo.com/v1/search?count=5&language=zh&name="+encodeURIComponent(city),req.signal);
+          const found=geo.results?.find(x=>x.name.replace(/市$/,"").toLowerCase()===city.toLowerCase());
+          if(!found)throw Error("city");
+          point=[found.latitude.toFixed(2),found.longitude.toFixed(2)];
+        }
       }
       const result=await request("https://api.open-meteo.com/v1/forecast?latitude="+point[0]+"&longitude="+point[1]+"&current=temperature_2m,weather_code,is_day&daily=sunrise,sunset&timezone=auto&forecast_days=1",req.signal);
       if(controller!==req)return;
@@ -91,7 +96,36 @@ export function bindWeather(stage,input,preset,apply){
     }finally{clearTimeout(timer)}
     update();
   }
+  function locate(){
+    if(locating)return;
+    if(!navigator.geolocation?.getCurrentPosition){
+      info="当前浏览器不支持定位，可手动输入城市";update();return;
+    }
+    locating=true;
+    if(locateButton){locateButton.disabled=true;locateButton.textContent="定位中…";}
+    info="正在获取当前位置…";update();
+    navigator.geolocation.getCurrentPosition(position=>{
+      locating=false;
+      if(locateButton){locateButton.disabled=false;locateButton.textContent="使用当前位置";}
+      const lat=Number(position.coords?.latitude),lon=Number(position.coords?.longitude);
+      if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180){
+        coords=null;info="定位结果无效，可手动输入城市";update();return;
+      }
+      coords=[lat.toFixed(2),lon.toFixed(2)];
+      input.value="";input.placeholder="当前位置";
+      try{localStorage.removeItem("psyche-display-city");}catch{}
+      refresh(true);
+    },error=>{
+      locating=false;
+      if(locateButton){locateButton.disabled=false;locateButton.textContent="使用当前位置";}
+      info=error?.code===1?"定位权限被拒绝，可手动输入城市":"定位失败，可手动输入城市";
+      update();
+    },{enableHighAccuracy:false,timeout:8000,maximumAge:600000});
+  }
+  locateButton?.addEventListener("click",locate);
   input.addEventListener("change",()=>{
+    coords=null;
+    input.placeholder="昆明";
     input.value=place();
     try{localStorage.setItem("psyche-display-city",place())}catch{}
     refresh(true);

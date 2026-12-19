@@ -139,7 +139,7 @@ class Session:
         self._clip_n = 0
 
         # 音色与语速：用户可以自己调，也可以交给自适应
-        self.voice = "B"          # B=红红 / 01=小卡 / 13=小U
+        self.voice = "B"          # B=小红 / 01=小卡 / 13=小优
         self.rate = 1.0           # 用户设定，1.0 = 原速；0.9 实测偏拖沓
         self.auto = True
         self._adj = 0.0           # 自适应偏移

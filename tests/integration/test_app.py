@@ -802,7 +802,7 @@ def test_long_monologue_commits_one_merged_utterance(app, origin, media):
 
 
 def test_voice_selection(app, origin, media):
-    media.voices = ({"id": "B", "name": "红红"}, {"id": "13", "name": "小U"})
+    media.voices = ({"id": "B", "name": "小红"}, {"id": "13", "name": "小优"})
     media.default_voice = "B"
     media.cloud_voices = {"B": "cloud-B", "13": "cloud-13"}
     heard = []
@@ -815,7 +815,7 @@ def test_voice_selection(app, origin, media):
     client = app.test_client()
     client.get("/")
     data = client.get("/api/session/bootstrap", headers={"X-Page-ID": "page-a"}).json
-    assert data["voices"] == [{"id": "B", "name": "红红"}, {"id": "13", "name": "小U"}]
+    assert data["voices"] == [{"id": "B", "name": "小红"}, {"id": "13", "name": "小优"}]
     assert data["voice"] == "B"
 
     sid = data["session_id"]

@@ -62,9 +62,12 @@
             <p class="hint">切换形象不会改变音色和对话记录。</p>
           </section>
           <div class="settings-grid">
-            <label>显示城市
-              <input type="text" id="day-city-input" maxlength="12" placeholder="昆明" value="昆明" autocomplete="off">
-            </label>
+            <div class="city-picker">
+              <label for="day-city-input">显示城市
+                <input type="text" id="day-city-input" maxlength="12" placeholder="昆明" value="昆明" autocomplete="off">
+              </label>
+              <button type="button" id="locate-city" class="locate-city" title="使用浏览器定位获取当地天气与时间">使用当前位置</button>
+            </div>
             <label for="weather-preset">天气来源
               <select id="weather-preset">
                 <option value="auto">跟随当地天气</option><option value="clear">晴</option><option value="cloudy">阴</option><option value="rain">雨</option>
@@ -80,7 +83,7 @@
           <label class="gaze-pref"><input type="checkbox" id="listen-move" checked> 自然姿态与倾听动作</label>
           <label class="gaze-pref"><input type="checkbox" id="scene-suggest" checked> 根据对话提示环境</label>
           <p class="hint" id="weather-info"></p>
-          <small class="weather-source">按城市查询 · <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></small>
+          <small class="weather-source">按城市或当前位置查询 · <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>（坐标仅用于天气/时间）</small>
           <div id="live-settings" class="checks" hidden>
             <label id="voice-option" hidden>音色 <select id="voice-select"></select></label>
             <label><input id="scene-lock" type="checkbox"> 锁定场景</label>

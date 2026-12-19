@@ -39,7 +39,7 @@ status.className="scenery-note";
 status.setAttribute("role","status");
 stage.append(status);
 let mode="original", match, generation=0, active, shown, noteTimer;
-const place=()=>city.value.trim()||"昆明";
+const place=()=>city.value.trim()||document.querySelector("#day-city")?.textContent?.trim()||"昆明";
 const hour=()=>Number(clock.format(new Date()));
 function current(){
   const style=cityScene(place(),hour());

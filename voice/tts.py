@@ -161,7 +161,7 @@ def voice_id(key: str = "B") -> str:
 
 # 界面上可选的人设：id → (展示名, voices.json 里的键)。三个都是 v3.5-plus 复刻，
 # 与 assets/voice/final 里的成品同一批音色。live_server 也读这张表。
-VOICES = {"B": ("红红", "p35B"), "01": ("小卡", "p351"), "13": ("小U", "v35p13")}
+VOICES = {"B": ("小红", "p35B"), "01": ("小卡", "p351"), "13": ("小优", "v35p13")}
 
 
 def voices() -> tuple[dict[str, str], ...]:

@@ -375,7 +375,7 @@ def test_cancelled_stops_before_first_chunk(monkeypatch):
 
 def test_voices_expose_the_three_personas():
     assert lab.voices() == (
-        {"id": "B", "name": "红红", "voice": "B"},
+        {"id": "B", "name": "小红", "voice": "B"},
         {"id": "01", "name": "小卡", "voice": "01"},
-        {"id": "13", "name": "小U", "voice": "13"},
+        {"id": "13", "name": "小优", "voice": "13"},
     )

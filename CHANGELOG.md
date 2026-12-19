@@ -6,6 +6,12 @@
 
 ### Changed
 
+- **2026-12-19 日常版数字人 UI 与当前位置天气**
+  - 合并 PR #62：液态玻璃界面、底栏、显示城市与当地天气/时间（Open-Meteo）、实景配景、小猫、便签/茶杯/唱片机/回信、环境声、倾听与姿态、视线跟随与音频驱动口型；保留 3D 捏脸/写实预设、aria-live 与离线占位逻辑。
+  - 在设置中增加「使用当前位置」按钮，通过浏览器定位获取坐标并直接查询 Open-Meteo 当地天气与时间；坐标不落盘，失败/拒绝时可手动输入城市。
+- **2026-12-19 音色更名为 小红 / 小卡 / 小优**
+  - `voice/lab.py`、`voice/tts.py`、`tools/voice/lab_tts_server.py`、配置/文档/测试与成品 manifest 的显示名统一为 小红、小卡、小优（内部 id 保持 `B` / `01` / `13` 不变，兼容 API）。
+  - 页面音色下拉继续从 `/api/session/bootstrap` 的 `voices` 动态生成；后续男声训练包接入时按 `docs/voice/README.md` 增加音色配置即可出现在选择列表。
 - **2026-12-19 main 工程化重构（文档与元数据）**
   - 重写 `README.md` 为工程化项目入口：定位与非临床边界、视觉方法创新点、心理学结合创新点、六条创新策略、架构与目录地图、快速开始、验证与 CI、隐私边界、文档导航与已知限制。
   - 新增 `docs/architecture.md`（系统边界、事件流、模块/依赖矩阵、降级、未接线清单）、`docs/innovation.md`（详细创新点与创新策略）、`docs/security-privacy.md`、`docs/README.md`（文档索引与历史/设计状态标注）。
@@ -29,7 +35,7 @@
 ### Added
 
 - 本地开发包 `devpack/`：`setup.ps1` / `setup.sh`（创建 `.venv`、安装 `requirements-live.txt`、自检，可选 ASR）、`check_env.py`（依赖/关键文件/`/health` 探活，不打印凭据）、`envfile.py`（读取被忽略的 `devpack/lab-tts.env` 中 `PSYCHE_TTS_*`）、`lab-tts.env.example`。
-- 部署与语音指南 `docs/lab-tts-final-guide.md`：Windows/macOS 安装、实验室 relay/SSH 隧道、云端/离线回退、三音色（红红/小卡/小U）、8 维情感与逐句情绪、叠字 beam 稳定解码、字面笑声参考音、语速换算、队列/取消与排障。
+- 部署与语音指南 `docs/lab-tts-final-guide.md`：Windows/macOS 安装、实验室 relay/SSH 隧道、云端/离线回退、三音色（小红/小卡/小优）、8 维情感与逐句情绪、叠字 beam 稳定解码、字面笑声参考音、语速换算、队列/取消与排障。
 - `docs/release-2026-12-19.md`：发布范围、项目整体检查、创新评估、验证记录与已知限制。
 - 新增 `tests/devpack/test_devpack.py`。
 

@@ -13,7 +13,7 @@ web/audio/               浏览器采集与播放（startCapture / createPlayer�
 tools/asr/feed_wav.py    把 wav 当麦克风喂进去，逐行打印该发的帧
 tools/voice/             实验室 TTS 服务端、云端渲染、试听页导出、首包探针
 tests/voice/             语音单元测试
-assets/voice/final/      小卡 / 红红 / 小U 三种音色各 13 句成品 + manifest
+assets/voice/final/      小卡 / 小红 / 小优 三种音色各 13 句成品 + manifest
 docs/voice/              本目录：调参记录、音源与录制说明、中期报告
 requirements-asr.txt     识别环境锁定
 ```
@@ -49,3 +49,10 @@ python -m pytest tests/voice -q
 - 双向语音验收：普通接话 20 次、有效打断 20 次尚无数据；
 - 8 种语调还差 130 条未渲染（`voice-tuning.md` 有依据）；
 - `docs/model-lock.md` 未补。
+
+## 新增音色（后续男声等）
+
+1. 实验室服务端 `tools/voice/lab_tts_server.py` 的 `VOICES` 增加新音色的 `id / name / ref`；参考音放在实验室 `refs/refix/`（不提交 wav 到仓库），按需设置 `backend`（base/lora）与固定 `duration_factor`。训练/合并的新模型权重也留在实验室，不入库。
+2. 客户端 `voice/lab.py` 的 `VOICES` 增加同一个 `id -> 中文名`；如需额外的客户端时长系数，再加入 `VOICE_DURATION_SCALE`。
+3. 若云端回退也要提供该音色，在 `voice/tts.py` 的 `VOICES` 与 `~/.cache/voice-cloud/voices.json` 中登记对应复刻音色。
+4. 页面音色下拉由 `/api/session/bootstrap` 返回的 `voices` 动态生成，无需在前端硬编码；重启服务并在 `/health` 确认新音色出现后，用户即可在选择音色。
