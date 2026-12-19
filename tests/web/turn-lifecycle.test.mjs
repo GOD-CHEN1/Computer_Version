@@ -79,7 +79,8 @@ test("ready for another turn does not steal the caption from a playing reply", a
   assert.equal(view().turn, "T1");
   assert.equal(view().state, "speaking");
   assert.equal(view().playback, JSON.stringify(["T1", "s2"]));
-  assert.equal(view().caption, "第二句。");
+  assert.equal(view().caption, "第一句。\n第二句。");
+  assert.equal(view().replyProgress.caption, "第二句。");
 });
 
 test("only a new preparing turn supersedes old audio", async (t) => {
