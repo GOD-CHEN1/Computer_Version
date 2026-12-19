@@ -49,7 +49,7 @@ ResponsePlanner（brief / extended；先接住再问一个）
 本次为**只读审计**，没有改任何代码、没有调用 TTS/GPU、没有跑长任务。范围包括：
 
 - 设计文档：`docs/long-dialogue-adaptive-design-2026-12-09.md`、`docs/voice-training-rationale-2026-12-09.md`、`docs/一周技术路线与验收方案.md`；
-- 代码：`app/`、`conversation/`、`wanghao/voice/`、`vision/runtime/`、`vision/training/`、`web/avatar-preview/`、`contracts/`、`tests/`；
+- 代码：`app/`、`conversation/`、`voice/`、`vision/runtime/`、`vision/training/`、`web/avatar-preview/`、`contracts/`、`tests/`；
 - 分工文档：`docs/demo-development-baseline.md`、`docs/weekend-modules.md`、`docs/weekend-wire.md`、`docs/text-integration.md`。
 
 文中每条问题尽量带 `文件:行`。**P0 = 12-20 冻结前必须完成；P1 = 冻结前尽量完成，做不完要明确降级；P2 = 冻结后/答辩前。**
@@ -166,7 +166,7 @@ ResponsePlanner（brief / extended；先接住再问一个）
 
 ### 5.1 王皓（语音线）
 
-**P0-1 ASR 片段元数据（`wanghao/voice/asr/stream.py`）**
+**P0-1 ASR 片段元数据（`voice/asr/stream.py`）**
 
 - 新增 `SegmentInfo`：`input_id, text, is_final, start_t_ms, end_t_ms, last_voice_t_ms, voiced_ms, pause_ms, mean_rms, peak_rms, f0_*`。
 - `_Segment` 累计 `voiced_samples / rms_sum / rms_peak / started_t_ms / last_voice_t_ms`；`_finalize` 通过可选 `on_segment(info)` 发出。
@@ -181,7 +181,7 @@ ResponsePlanner（brief / extended；先接住再问一个）
 - 合并规则保持：去完全重复、≥2 字后缀/前缀重叠、中文补标点；保留用户原话，不润色。
 - 验收：现有 8 条纯函数用例 + 新增“返回停顿”“明确结束”“片段 gap 不丢整段”用例。
 
-**P0-3 TTS extended 节奏（`wanghao/voice/tts.py`、`app/media.py`）**
+**P0-3 TTS extended 节奏（`voice/tts.py`、`app/media.py`）**
 
 - `delivery_plan(texts, *, mode='brief', paragraph_starts=())`：brief 120 ms；extended 句间 120–200 ms、段间 300–500 ms。
 - 句间停顿只通过 PCM 前补静音实现，不改 `seq/is_last` 语义。

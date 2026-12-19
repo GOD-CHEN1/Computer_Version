@@ -539,7 +539,7 @@ export function mount(bootstrap, send, adapters = {}) {
   }
   const startVision = adapters.startVision ?? (async (video, observe, isCurrent, reportState) => {
     const [runtime, clock] = await Promise.all([
-      import("/vision/runtime/index.js"), import("/wanghao/web/audio/clock.js"),
+      import("/vision/runtime/index.js"), import("/web/audio/clock.js"),
     ]);
     now = clock.nowMs;
     const settings = {
@@ -752,7 +752,7 @@ async function initialize() {
   if (liveMode) {
     let memoryView;
     const startCapture = async (options) => {
-      const audio = await import("/wanghao/web/audio/index.js");
+      const audio = await import("/web/audio/index.js");
       return audio.startCapture(options);
     };
     connection = createConnection({

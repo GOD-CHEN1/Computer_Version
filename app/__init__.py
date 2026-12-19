@@ -129,9 +129,9 @@ def create_app(config=None):
     def contract_asset(name):
         return send_from_directory(CONTRACTS, name)
 
-    @app.get("/wanghao/web/audio/<path:name>")
+    @app.get("/web/audio/<path:name>")
     def browser_audio(name):
-        return send_from_directory(ROOT / "wanghao" / "web" / "audio", name)
+        return send_from_directory(ROOT / "web" / "audio", name)
 
     @app.get("/vision/<path:name>")
     def vision_asset(name):

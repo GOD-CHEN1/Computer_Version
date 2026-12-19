@@ -6,9 +6,11 @@
 
 ## 代码与文档范围
 
-- `wanghao/`：语音线主目录（`voice/`、`web/audio/`、`tools/`、`tests/`、`assets/voice/final`）。
-- `voice/`、`web/audio/`：仓库根的转发入口，不重复实现。
-- `docs/voice-*`、`docs/one-click-start.md`：语音与部署文档。
+- `voice/`：语音服务端主模块（ASR / TTS / 实验室客户端 / 联调台）。
+- `web/audio/`：浏览器采集与播放。
+- `tools/voice/`、`tools/asr/`、`tests/voice/`：语音工具与测试。
+- `assets/voice/final/`：三音色成品音频；`docs/voice/`：调参记录、音源与录制说明。
+- `docs/lab-tts-final-guide.md`、`docs/one-click-start.md`：语音与部署文档。
 - 跨模块改动：`app/`、`conversation/`、`web/avatar-preview/` 需与对应负责人确认。
 
 ## 12.20 前交付

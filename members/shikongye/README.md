@@ -8,7 +8,7 @@
 
 - `conversation/`：`service.py`、`policy.yml`、`prompts/generate.txt`、`prompts/review.txt`、记忆与档案。
 - `tests/conversation/`：对话、记忆、安全分支、技术选择测试。
-- 跨模块改动：`app/`、`contracts/`、`wanghao/`、`web/avatar-preview/` 先通知负责人。
+- 跨模块改动：`app/`、`contracts/`、`voice/`、`web/avatar-preview/` 先通知负责人。
 
 ## 12.20 前交付
 

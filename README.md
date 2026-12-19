@@ -95,7 +95,7 @@ flowchart LR
     subgraph B["浏览器（本机）"]
       UI["web/avatar-preview<br/>数字人 / 场景 / 面板"]
       VR["vision/runtime<br/>MediaPipe 478/52 弱线索"]
-      MIC["wanghao/web/audio<br/>麦克风 PCM"]
+      MIC["web/audio<br/>麦克风 PCM"]
     end
     subgraph S["Python 进程（Flask + flask-sock）"]
       APP["app/__init__.py<br/>HTTP + 静态 + Cookie"]
@@ -122,16 +122,16 @@ flowchart LR
 | `app/` | Flask 应用、HTTP 路由、WebSocket 传输、会话/回合状态机、媒体适配、旧文字联调页 |
 | `conversation/` | 确定性路由、政策/提示词、生成/审核 provider、轮次层、SQLite 记忆、七字段摘要 |
 | `vision/` | 浏览器端视觉运行时（信号/事件/校准/聚合/Worker）、评估与回放工具、训练 v1/v2、测试与文档 |
-| `wanghao/` | 语音线主体实现：ASR、云端/实验室 TTS 客户端与服务端、浏览器音频、语音工具与测试（`voice/` 为兼容转发层） |
-| `web/` | 数字人 live/离线预览前端、播放器、设备与视觉接线、反射/场景/面板 |
+| `voice/` | 语音域主模块：ASR、云端/实验室 TTS 客户端、实验室 TTS 服务端接口与联调台（路径已从 `wanghao/` 归并） |
+| `web/` | 数字人 live/离线预览前端、播放器、设备与视觉接线、反射/场景/面板；`web/audio/` 为浏览器采集与播放 |
 | `contracts/` | 唯一机读事件契约 `events.v1.json` 与 5 组回放样例 |
-| `tools/` | 启动逻辑、契约/长对话回放、实验室 SSH 隧道、旧 live/preview 工具、浏览器核验 |
+| `tools/` | 启动逻辑、契约/长对话回放、实验室 SSH 隧道、语音工具与 TTS 服务端（`tools/voice/`、`tools/asr/`）、旧 live/preview 工具、浏览器核验 |
 | `devpack/` | 跨平台安装脚本、自检、忽略 env 文件读取、实验室语音配置模板 |
-| `assets/` | 数字人分层素材、表情/嘴型/眼睑、场景光照与环境声 |
-| `tests/` | Python 单元/集成/devpack 测试、Node web 测试、T6/T7/T5 夹具 |
-| `members/` · `reports/` · `wangjie/` · `docs/` | 成员脱敏日志/证据与模板、语音基线报告、视觉个人文档、设计与发布文档（索引见 [docs/README.md](docs/README.md)） |
+| `assets/` | 数字人分层素材、场景光照与环境声、三音色成品音频（`assets/voice/final/`） |
+| `tests/` | Python 单元/集成/devpack/语音测试（`tests/voice/`）、Node web 测试、T6/T7/T5 夹具 |
+| `members/` · `reports/` · `docs/` | 成员脱敏日志/证据与模板（含视觉个人文档 `members/wangjie/`）、语音基线报告、设计与发布文档（索引见 [docs/README.md](docs/README.md)） |
 
-完整边界、事件流、降级矩阵、依赖矩阵、测试/CI 地图与“未接线清单”见 [docs/architecture.md](docs/architecture.md)。工程化重构保留所有既有代码/契约/测试路径，避免破坏被导入、路由和 CI 锁定的结构。
+完整边界、事件流、降级矩阵、依赖矩阵、测试/CI 地图与“未接线清单”见 [docs/architecture.md](docs/architecture.md)。2026-12-19 架构重构已把原 `wanghao/`、`wangjie/` 个人顶层目录归并到 `voice/`、`web/audio/`、`tools/`、`tests/voice/`、`assets/voice/final/`、`docs/voice/` 与 `members/wangjie/`；核心模块目录保持边界清晰。
 
 ---
 
@@ -199,7 +199,7 @@ cp devpack/lab-tts.env.example devpack/lab-tts.env
 | `requirements-live.txt` | 运行页面/WS/云端客户端（Flask、flask-sock、simple-websocket、dashscope）；devpack 默认安装 |
 | `requirements.txt` | CI 与测试基线（Flask、Flask-Sock、Pillow、pytest 等锁定依赖）；运行完整 pytest 时安装 |
 | `requirements-cv.txt` | 离线训练/旧 YOLO+ByteTrack 工具的重依赖（torch/ultralytics/OpenCV 等）；浏览器端视觉不需要 |
-| `wanghao/requirements-asr.txt` | 可选 FunASR 本地流式 ASR（需先装 `torch==2.14.1`，见 `devpack/setup.* -WithAsr`） |
+| `requirements-asr.txt` | 可选 FunASR 本地流式 ASR（需先装 `torch==2.14.1`，见 `devpack/setup.* -WithAsr`） |
 
 更多启动细节见 [docs/one-click-start.md](docs/one-click-start.md) 与 [docs/lab-tts-final-guide.md](docs/lab-tts-final-guide.md)。
 

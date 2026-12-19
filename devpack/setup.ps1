@@ -73,7 +73,7 @@ if ($WithAsr) {
         Write-Error "torch installation failed."
         exit $LASTEXITCODE
     }
-    & $venvPy -m pip install -r "wanghao\requirements-asr.txt"
+    & $venvPy -m pip install -r "requirements-asr.txt"
     if ($LASTEXITCODE -ne 0) {
         Write-Error "FunASR installation failed."
         exit $LASTEXITCODE

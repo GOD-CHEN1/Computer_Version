@@ -7,7 +7,7 @@
 ## 代码与文档范围
 
 - `vision/`：运行时、信号、事件、手势、回放指标、质量门。
-- `wangjie/`：个人实验与对照材料。
+- `members/wangjie/`：个人实验、工作记录与对照材料（`vision-worklog.md`、`docs/`）。
 - `vision/tests/`：信号、手势、回放、长录像测试。
 - 跨模块改动：`contracts/`、`app/`、`web/avatar-preview/` 先通知负责人。
 

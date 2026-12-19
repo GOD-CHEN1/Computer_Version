@@ -101,7 +101,7 @@ async function connect() {
     voice.hidden = !info.features.tts;
     if (info.features.asr || info.features.tts) {
       try {
-        audioModule ??= await import("/wanghao/web/audio/index.js");
+        audioModule ??= await import("/web/audio/index.js");
       } catch {
         microphone.hidden = voice.hidden = true;
       }

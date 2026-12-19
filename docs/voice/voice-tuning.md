@@ -14,7 +14,7 @@
 
 ## 1. 本项目当前的约束
 
-现有基线见 [Demo 开发基线与验收标准](demo-development-baseline.md) 第 4.1 节和第 8 节。
+现有基线见 [Demo 开发基线与验收标准](../demo-development-baseline.md) 第 4.1 节和第 8 节。
 
 - 基线模型：`Qwen3-TTS-12Hz-1.7B-CustomVoice`，备选 `CosyVoice2-0.5B`。
 - 基线候选：**Serena**（温和女声，首选）、**Vivian**（明亮女声）、**Dylan**（北京男声）。
@@ -48,10 +48,10 @@
 
 ### 2.1 现成试听样例
 
-- [`assets/voice/demos/qwen3tts/index.html`](../assets/voice/demos/qwen3tts/index.html)：**本地 Qwen3-TTS-12Hz-1.7B-CustomVoice 真模型**，Serena / Vivian / Dylan / Uncle_Fu × 正常 / 温柔 / 慢速，共 12 条。同一文本、同一采样参数，只改 instruct；已统一到约 -20 dBFS RMS。生成脚本 `tools/voice/synth_qwen_samples.py`。
-- [`assets/voice/demos/qwen3tts-serena-tones/index.html`](../assets/voice/demos/qwen3tts-serena-tones/index.html)：Serena 按 §6 的四种项目语调（neutral/gentle/practice/check_in）各一条，用于核对 instruct 是否真的改变了语气。
-- [`assets/voice/demos/qwen3tts-serena-short/index.html`](../assets/voice/demos/qwen3tts-serena-short/index.html)：check_in 与 practice 改成 14 字短句后的版本，验证“文本承担长短、instruct 只管语气”的做法。
-- [`assets/voice/demos/edge/index.html`](../assets/voice/demos/edge/index.html)：4 个 Edge 参考音色 × 3 档调音，仅用于对照“温柔一点、慢一点”的听感方向。
+- `assets/voice/demos/qwen3tts/index.html`（本地生成、未入库）：**本地 Qwen3-TTS-12Hz-1.7B-CustomVoice 真模型**，Serena / Vivian / Dylan / Uncle_Fu × 正常 / 温柔 / 慢速，共 12 条。同一文本、同一采样参数，只改 instruct；已统一到约 -20 dBFS RMS。生成脚本 `tools/voice/synth_qwen_samples.py`。
+- `assets/voice/demos/qwen3tts-serena-tones/index.html`（本地生成、未入库）：Serena 按 §6 的四种项目语调（neutral/gentle/practice/check_in）各一条，用于核对 instruct 是否真的改变了语气。
+- `assets/voice/demos/qwen3tts-serena-short/index.html`（本地生成、未入库）：check_in 与 practice 改成 14 字短句后的版本，验证“文本承担长短、instruct 只管语气”的做法。
+- `assets/voice/demos/edge/index.html`（本地生成、未入库）：4 个 Edge 参考音色 × 3 档调音，仅用于对照“温柔一点、慢一点”的听感方向。
 
 两组都**不是 Maia/Chelsie 原声**（那是云端音色）；本地可复现的是 Serena/Vivian/Dylan/Uncle_Fu。试听结论要落到盲听分数，不要只看 instruct 写了什么：实测 Serena 的“温柔”档时长几乎没变，Vivian 明显变慢，说明不同音色对同一指令的敏感度不同。
 
@@ -436,7 +436,7 @@ python3 tools/voice/analyze_audio.py assets/voice/samples
 python3 tools/voice/make_blind_test.py --input assets/voice/samples --out blind-test --seed 7
 ```
 
-生成匿名 A/B/C 盲听页，评分结果可导出 JSON。`blind-test/mapping.json` 保存真实音色映射，评分结束前不要让听者打开。详细用法见 [tools/voice/README.md](../tools/voice/README.md)。
+生成匿名 A/B/C 盲听页，评分结果可导出 JSON。`blind-test/mapping.json` 保存真实音色映射，评分结束前不要让听者打开。详细用法见 [tools/voice/README.md](../../tools/voice/README.md)。
 
 ## 9. 本周执行清单
 

@@ -60,7 +60,7 @@ def test_check_env_runs_without_secrets():
 def test_devpack_and_guide_match_voice_source():
     guide = (ROOT / "docs" / "lab-tts-final-guide.md").read_text(encoding="utf-8")
     example = (ROOT / "devpack" / "lab-tts.env.example").read_text(encoding="utf-8")
-    lab_py = (ROOT / "wanghao" / "voice" / "lab.py").read_text(encoding="utf-8")
+    lab_py = (ROOT / "voice" / "lab.py").read_text(encoding="utf-8")
 
     for needle in (
         "Windows", "macOS", "devpack/setup.ps1", "devpack/setup.sh",

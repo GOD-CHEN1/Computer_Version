@@ -9,7 +9,7 @@ import pytest
 pytest.importorskip("torch", reason="服务端导入需要 torch")
 pytest.importorskip("fastapi", reason="服务端导入需要 fastapi")
 
-from wanghao.tools.voice import lab_tts_server as server
+from tools.voice import lab_tts_server as server
 
 
 def _task(maxsize=1):

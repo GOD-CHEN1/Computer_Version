@@ -38,10 +38,9 @@ import uuid
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent      # wanghao/voice
-PKG = HERE.parent                           # wanghao
-ROOT = PKG.parent                           # 仓库根：静态服务从这里起，页面地址才能是 /wanghao/...
-ASSETS = PKG / "assets" / "voice" / "final"
+HERE = Path(__file__).resolve().parent      # voice
+ROOT = HERE.parent                          # 仓库根：静态服务从这里起，页面地址才能是 /tools/...
+ASSETS = ROOT / "assets" / "voice" / "final"
 CREDS: str | None = None
 TTS_MODE = "clips"      # clips | cloud | lab
 SESSIONS: dict[str, "Session"] = {}
@@ -484,7 +483,7 @@ def main() -> None:
 
     srv = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     print(f"联调台已起：识别 {os.environ['VOICE_ASR_BACKEND']}，配音 {TTS_MODE}\n"
-          f"http://127.0.0.1:{args.port}/wanghao/tools/voice/live.html", flush=True)
+          f"http://127.0.0.1:{args.port}/tools/voice/live.html", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

@@ -5,7 +5,7 @@ import pytest
 # CI 的最小测试环境未安装 numpy；指标测试应跳过，而不是让整个 pytest 收集失败。
 np = pytest.importorskip("numpy", reason="长文本指标需要 numpy")
 
-from wanghao.tools.voice import long_text_eval as m
+from tools.voice import long_text_eval as m
 
 
 def _tone_wav(tmp_path, *, lead=0.5, speech=1.0, gap=0.6,

@@ -91,8 +91,8 @@
 
 | 现状 | 位置 | 后果 |
 |---|---|---|
-| ASR 单段硬上限 20 s | `wanghao/voice/asr/stream.py:97` | 用户说 3 分钟被切成约 9 段 |
-| 静音 700 ms 即结束一段 | `wanghao/voice/asr/stream.py:96` | 一次思考停顿就被当成“说完了” |
+| ASR 单段硬上限 20 s | `voice/asr/stream.py:97` | 用户说 3 分钟被切成约 9 段 |
+| 静音 700 ms 即结束一段 | `voice/asr/stream.py:96` | 一次思考停顿就被当成“说完了” |
 | 每个 final 片段调用 `accept_text(..., "voice_input")` | `app/transport.py:368` | 每段建一个回合，并取消正在播放的旧回合 |
 | 文字输入上限 2000 字 | `app/transport.py:244` | 更长的独白直接被拒绝 |
 | 单回合 12 s 截止 | `conversation/deadline.py:6` | 长文本生成容易超时 |
@@ -326,7 +326,7 @@ brief 的硬约束：
   - 定时器/循环：在 `deliver_asr` 或主循环里检查 hold；到期才提交。
   - `turn.state`：开口发 `listening`，静音等待发 `waiting`，提交发 `preparing`。
   - `stop_turn` / `cancel`：用户重新开口时取消 THINKING/SPEAKING。
-- `wanghao/voice/asr/stream.py`
+- `voice/asr/stream.py`
   - 保留内部 20 s 切段，但把 `max_segment_ms` 改成可配置（默认仍 20 s），避免一次性改后端行为。
   - 不改 `open_stream` 合同；transport 负责合并。
 - `conversation/deadline.py` 或新 `conversation/turn_taking.py`

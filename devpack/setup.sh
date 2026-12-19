@@ -61,7 +61,7 @@ echo "Installing requirements-live.txt ..."
 if [[ "$with_asr" == "1" ]]; then
   echo "Installing optional local ASR dependencies (large download) ..."
   "$VENV_PY" -m pip install "torch==2.14.1"
-  "$VENV_PY" -m pip install -r "$ROOT/wanghao/requirements-asr.txt"
+  "$VENV_PY" -m pip install -r "$ROOT/requirements-asr.txt"
 fi
 
 "$VENV_PY" "$ROOT/devpack/check_env.py"

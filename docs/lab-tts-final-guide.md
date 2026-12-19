@@ -6,8 +6,8 @@
 
 本指南基于仓库内的真实实现整理：
 
-- 语音客户端：[`wanghao/voice/lab.py`](../wanghao/voice/lab.py)、[`wanghao/voice/tts.py`](../wanghao/voice/tts.py)
-- 实验室 TTS 服务：[`wanghao/tools/voice/lab_tts_server.py`](../wanghao/tools/voice/lab_tts_server.py)
+- 语音客户端：[`voice/lab.py`](../voice/lab.py)、[`voice/tts.py`](../voice/tts.py)
+- 实验室 TTS 服务：[`tools/voice/lab_tts_server.py`](../tools/voice/lab_tts_server.py)
 - 隧道脚本：[`tools/lab_tts_tunnel.py`](../tools/lab_tts_tunnel.py)
 - 媒体适配：[`app/media.py`](../app/media.py)
 - 一键启动：[`start-psyche.py`](../start-psyche.py)、[`tools/run_local_demo.py`](../tools/run_local_demo.py)
@@ -343,7 +343,7 @@ export PSYCHE_TTS_URL="http://127.0.0.1:18440"
 
 ### 5.6 服务端接口、队列与取消
 
-`wanghao/tools/voice/lab_tts_server.py`（单进程，单 worker 串行推理，队列上限 32；基础模型和小卡 LoRA 两个模型常驻）：
+`tools/voice/lab_tts_server.py`（单进程，单 worker 串行推理，队列上限 32；基础模型和小卡 LoRA 两个模型常驻）：
 
 | 方法与路径 | 用途 |
 |---|---|
@@ -476,7 +476,7 @@ ASR 是可选增强；不装时使用文字输入即可。FunASR/torch 包较大
 | `devpack/lab-tts.env.example` | 本地语音环境变量模板（复制为忽略文件后填写） |
 | `tools/lab_tts_tunnel.py` | SSH 隧道：`127.0.0.1:18440 → 实验室 8440`（自定义参数） |
 | `app/media.py` | 语音后端选择、静音裁剪、TTS 错误降级 |
-| `wanghao/voice/lab.py` | 实验室 TTS 客户端：情绪、语速、叠字、笑声、取消 |
-| `wanghao/tools/voice/lab_tts_server.py` | 实验室 TTS 服务端源码（队列/取消/参考音） |
+| `voice/lab.py` | 实验室 TTS 客户端：情绪、语速、叠字、笑声、取消 |
+| `tools/voice/lab_tts_server.py` | 实验室 TTS 服务端源码（队列/取消/参考音） |
 | `docs/one-click-start.md` | 原有通用一键启动说明 |
 | `docs/release-2026-12-19.md` | 本次版本范围、项目创新评估与验证记录 |
