@@ -69,7 +69,7 @@ for (let t = 0; t < DURATION; t += STEP) {
     push(t, {});
   } else if (t < 4400) {
     // 视线偏离（需要 gaze）
-    push(t, {}, { gaze: { gazeX: 0.85, gazeY: 0.05 } });
+    push(t, {}, { gaze: { gazeX: 0.85, gazeY: 0.05, source: "iris" } });
   } else if (t < 5000) {
     // 转头（需要 head）
     push(t, {}, { head: { yaw: 0.8, pitch: 0.05, roll: 0.02 } });

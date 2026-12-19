@@ -8,6 +8,7 @@ import {
   DEFAULT_THRESHOLDS,
   eyeGaze,
   faceBox,
+  gazeFromBlendshapes,
   headPose,
   mouthActivity,
 } from "../runtime/signals.js";
@@ -209,6 +210,7 @@ test("eyeGaze：虹膜居中≈0，整体偏移给出方向，缺虹膜返回 nu
   });
   const centered = eyeGaze(base);
   assert.ok(Math.abs(centered.gazeX) < 0.05, `centered gazeX=${centered.gazeX}`);
+  assert.equal(centered.source, "iris", "虹膜来源必须显式标注，事件检测只认 iris");
 
   const shifted = eyeGaze({ ...base, 468: { x: 0.44, y: 0.45 }, 473: { x: 0.6, y: 0.45 } });
   assert.ok(shifted.gazeX > 0.2, `shifted gazeX=${shifted.gazeX}`);
@@ -339,24 +341,26 @@ test("个人偏航基线：天生偏头的人不再被误判成转头", () => {
   assert.equal(emitted.filter((item) => isHeadStart(item)).length, 0, "不该再报转头");
 });
 
-test("转头：小幅单帧尖峰要两帧才触发，大幅快速转头一帧就触发", () => {
-  // 小幅：偏移刚过起判（0.16），单帧不算，连续两帧才算
-  const small = centeredFace({ 1: { x: 0.522, y: 0.55 } });
-  const smallTracker = createSignalTracker();
-  const base = { blendshapes: blend([["jawOpen", 0.02]]), brightness: 130 };
-  for (let t = 0; t <= 150; t += 50) {
-    smallTracker.push({ ...base, landmarks: centeredFace(), t_ms: t });
-  }
-  assert.equal(smallTracker.push({ ...base, landmarks: small, t_ms: 200 }), null, "单帧小幅不算转头");
-  assert.equal(smallTracker.push({ ...base, landmarks: small, t_ms: 280 })?.event, "head_turn");
+test("转头：单帧尖峰不触发，同方向连续两帧才触发", () => {
+  const tracker = createSignalTracker();
+  const events = [];
+  const nose = (x) => centeredFace({ 1: { x, y: 0.55 } });
+  // 单帧大幅偏转后立刻回正：不应触发
+  tracker.push({ t_ms: 0, landmarks: nose(0.5), blendshapes: blend([["jawOpen", 0.03]]), brightness: 130 });
+  events.push(tracker.push({ t_ms: 100, landmarks: nose(0.75), blendshapes: blend([["jawOpen", 0.03]]), brightness: 130 }));
+  events.push(tracker.push({ t_ms: 200, landmarks: nose(0.5), blendshapes: blend([["jawOpen", 0.03]]), brightness: 130 }));
+  assert.equal(events.filter((item) => item?.event === "head_turn").length, 0, "单帧不应触发");
 
-  // 大幅快速：一帧就够（角速度兜底）
-  const fast = centeredFace({ 1: { x: 0.62, y: 0.55 } });
-  const fastTracker = createSignalTracker();
-  for (let t = 0; t <= 150; t += 50) {
-    fastTracker.push({ ...base, landmarks: centeredFace(), t_ms: t });
+  // 同方向连续两帧：触发一次
+  for (let i = 0; i < 2; i += 1) {
+    events.push(tracker.push({
+      t_ms: 400 + i * 100,
+      landmarks: nose(0.75),
+      blendshapes: blend([["jawOpen", 0.03]]),
+      brightness: 130,
+    }));
   }
-  assert.equal(fastTracker.push({ ...base, landmarks: fast, t_ms: 200 })?.event, "head_turn", "快速转头应立刻触发");
+  assert.equal(events.filter((item) => item?.event === "head_turn").length, 1);
 });
 
 test("转头：一直偏着头也只在跨越时发一条，不再按冷却刷屏", () => {
@@ -416,4 +420,41 @@ test("连续左右扫头：每换一次向都要记一条，不需要停下来",
 
   // 两轮扫动 = 至少 4 次换向，应各记一条（允许边界少一条，但不能只有 1 条）
   assert.ok(emitted.length >= 3, "连续扫头应每换向记一条，实际 " + emitted.length + " 条：" + JSON.stringify(emitted));
+});
+
+test("eyeGaze：虹膜饱和（|gazeX|≥0.98）时返回 null，不编造“一直没看屏幕”", () => {
+  const landmarks = Array.from({ length: 478 }, () => ({ x: 0.5, y: 0.5, z: 0 }));
+  // 眼睛外/内角：宽度 0.1；虹膜被放到眼角外 → 偏移远大于半宽 → 饱和
+  landmarks[33] = { x: 0.40, y: 0.50, z: 0 };  // leftEyeOuter
+  landmarks[133] = { x: 0.45, y: 0.50, z: 0 }; // leftEyeInner
+  landmarks[362] = { x: 0.55, y: 0.50, z: 0 }; // rightEyeInner
+  landmarks[263] = { x: 0.60, y: 0.50, z: 0 }; // rightEyeOuter
+  // 两只虹膜同向偏移（都偏右），否则平均后互相抵消
+  landmarks[468] = { x: 0.70, y: 0.50, z: 0 }; // leftIris
+  landmarks[473] = { x: 0.80, y: 0.50, z: 0 }; // rightIris
+  assert.equal(eyeGaze(landmarks), null);
+});
+
+test("eyeGaze：虹膜在眼中心附近时给出有限值", () => {
+  const landmarks = Array.from({ length: 478 }, () => ({ x: 0.5, y: 0.5, z: 0 }));
+  landmarks[33] = { x: 0.40, y: 0.50, z: 0 };
+  landmarks[133] = { x: 0.45, y: 0.50, z: 0 };
+  landmarks[362] = { x: 0.55, y: 0.50, z: 0 };
+  landmarks[263] = { x: 0.60, y: 0.50, z: 0 };
+  landmarks[468] = { x: 0.425, y: 0.50, z: 0 };
+  landmarks[473] = { x: 0.575, y: 0.50, z: 0 };
+  const gaze = eyeGaze(landmarks);
+  assert.ok(gaze, "应返回对象");
+  assert.ok(Math.abs(gaze.gazeX) < 0.5, String(gaze.gazeX));
+});
+
+test("gazeFromBlendshapes：两眼同向时方向一致，反向时抵消为 0", () => {
+  // 都看向左：左眼 out、右眼 in
+  const left = gazeFromBlendshapes({ eyeLookOutLeft: 0.8, eyeLookInRight: 0.8 });
+  assert.ok(left && left.gazeX > 0.5, JSON.stringify(left));
+  // 都看向右：左眼 in、右眼 out
+  const right = gazeFromBlendshapes({ eyeLookInLeft: 0.8, eyeLookOutRight: 0.8 });
+  assert.ok(right && right.gazeX < -0.5, JSON.stringify(right));
+  // 没有 eyeLook 数据 → null，不编造
+  assert.equal(gazeFromBlendshapes({ jawOpen: 0.3 }), null);
 });

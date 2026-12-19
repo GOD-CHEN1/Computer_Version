@@ -17,10 +17,14 @@ export function createPipeline(options = {}) {
   const tracker = createSignalTracker({ thresholds: options.thresholds });
 
   // M2：加载期校准——复用同一条流水线采样，不额外加载模型
-  const calibrationOptions = { durationMs: options.calibrateMs, thresholds: options.thresholds };
+  const calibrationOptions = { durationMs: options.calibrateMs, thresholds: options.thresholds ?? {} };
   let calibration = options.calibrateMs > 0 ? createCalibration(calibrationOptions) : null;
   let calibrationReported = false;
   let calibrationSummary = null;
+  // 联调五段：已采样 → 已计算 → 已接纳 → 已送达 → 已采用
+  const counters = { sampled: 0, computed: 0, accepted: 0, delivered: 0, adopted: 0 };
+  let lastFrameAt = null;
+  const expiredMs = Number.isFinite(options.expiredMs) ? options.expiredMs : 1000;
   let driftStreak = 0;
   const driftFrames = Math.max(1, options.driftFrames ?? 5);
 
@@ -51,9 +55,25 @@ export function createPipeline(options = {}) {
      * @returns {{t_ms:number,event:string,quality:string,confidence:number}|null}
      */
     feed(frame) {
+      counters.sampled += 1;
+      const gap = lastFrameAt === null ? 0 : frame.t_ms - lastFrameAt;
+      lastFrameAt = frame.t_ms;
       // 校准窗口内不对外发事件：此时还没有个人基线，"没动"也可能被判成转头
       const calibrating = Boolean(calibration && !calibrationReported);
+      // 断流/关镜：超过 expiredMs 没有新帧，先作废旧状态并明确报 expired，
+      // 不能把"很久没数据"混在"低质"或"无脸"里。
+      // 校准期内则绝不外发任何观察（包括 unavailable），但仍把该帧送入校准采样。
+      if (gap > expiredMs) {
+        tracker.reset();
+        if (!calibrating) {
+          counters.computed += 1;
+          const expired = { t_ms: frame.t_ms, event: "unavailable", quality: "unavailable", confidence: 0, reasons: ["expired"] };
+          if (options.onObservation) { options.onObservation(expired); counters.delivered += 1; }
+          return expired;
+        }
+      }
       const observation = tracker.push(frame);
+      counters.computed += 1;
       const snapshot = tracker.debug();
 
       if (calibration && !calibrationReported) {
@@ -91,7 +111,8 @@ export function createPipeline(options = {}) {
         if (options.onDebug) options.onDebug(snapshot, null);
         return null;
       }
-      if (observation && options.onObservation) options.onObservation(observation);
+      if (observation && observation.quality !== "unavailable") counters.accepted += 1;
+      if (observation && options.onObservation) { options.onObservation(observation); counters.delivered += 1; }
       // M4：每帧都回调判据快照（与是否发事件无关），供调试面板展示依据
       if (options.onDebug) options.onDebug(snapshot, observation);
       return observation;
@@ -103,7 +124,11 @@ export function createPipeline(options = {}) {
       // 否则开局会先冒一条 model_result（neutral），看着像"系统自己判断了情绪"
       if (calibration && !calibrationReported) return null;
       const observation = tracker.pushModelResult(payload);
-      if (options.onObservation) options.onObservation(observation);
+      if (observation) {
+        counters.accepted += 1;
+        counters.adopted += 1;
+      }
+      if (options.onObservation) { options.onObservation(observation); counters.delivered += 1; }
       return observation;
     },
 
@@ -111,6 +136,7 @@ export function createPipeline(options = {}) {
     finishCalibration() {
       if (calibration && !calibrationReported) {
         calibrationReported = true;
+        calibration.finish?.();
         calibrationSummary = calibration.result();
         tracker.reset();
         tracker.setYawBaseline(
@@ -120,6 +146,15 @@ export function createPipeline(options = {}) {
         );
         options.onCalibration?.(calibrationSummary);
       }
+    },
+
+    /** 五段计数快照（只读副本，联调/测试用） */
+    get counters() {
+      return { ...counters };
+    },
+
+    resetCounters() {
+      for (const key of Object.keys(counters)) counters[key] = 0;
     },
 
     /** 当前的 52 维基线（可能为 null） */

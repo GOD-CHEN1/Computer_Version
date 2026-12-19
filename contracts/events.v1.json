@@ -298,7 +298,8 @@
       },
       "optional": {
         "evidence": "affect_evidence_list",
-        "consistency": "affect_consistency"
+        "consistency": "affect_consistency",
+        "conflict": "bool"
       }
     },
     "affect_summary": {

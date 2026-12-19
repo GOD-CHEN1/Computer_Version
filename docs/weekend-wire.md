@@ -66,7 +66,7 @@ HTTP JSON 使用 UTF-8。记忆接口共享浏览器会话 Cookie，每次按当
 
 **视觉扩类。** `model_result` 携带非空 `model_version` 和最多 12 条 `labels`。只有显式声明 `emission_status="unknown"` 时允许空标签。`classification_status` 可取 `ok` 或 `unknown`。模型的正式分类默认使用 0.5 阈值。模型弃权但有合格弱候选时保留原始分数，例如 `"classification_status":"unknown","labels":[{"label_id":"sadness","score":0.45}]`。面板把低于 0.5 的结果显示为未判定。对话可消费已知、非中性且达到 0.4 的弱候选，用于语气与节奏。
 
-浏览器在 `/api/session/bootstrap` 返回 `features.vision_revision >= 2` 时启用过程量上报。WebSocket 帧继续使用 `v: 1`。新版上报 `event="affect_state"`，其中 `affect` 包含 `valence/arousal/confidence/source`，可选的区域、动作、注视和姿态字段见事件契约。原始 52 维数组和视频图像保留在浏览器。若有可用分类提示与足够置信度的当前动作估计，对话使用动作直算的效价与唤醒值。
+浏览器在 `/api/session/bootstrap` 返回 `features.vision_revision >= 2` 时启用过程量上报。WebSocket 帧继续使用 `v: 1`。新版上报 `event="affect_state"`，其中 `affect` 包含 `valence/arousal/confidence/source`（可选 `conflict` 表示正负动作证据同时很强、置信度已下调），可选的区域、动作、注视和姿态字段见事件契约。原始 52 维数组和视频图像保留在浏览器。若有可用分类提示与足够置信度的当前动作估计，对话使用动作直算的效价与唤醒值。
 
 传输层支持保留 12 条分类结果。对话服务只识别已登记的 FER+ 八类。包含其他类别的分类帧仍可保存在传输层，但整帧不用于对话提示。
 

@@ -1,0 +1,128 @@
+{
+  "durationMs": 7968,
+  "outputStates": 77,
+  "eventList": [
+    {
+      "kind": "smile_onset",
+      "state": "start",
+      "start_ms": 1660,
+      "announce_ms": 1826
+    },
+    {
+      "kind": "smile_onset",
+      "state": "end",
+      "start_ms": 1660,
+      "announce_ms": 2407
+    },
+    {
+      "kind": "brow_flash",
+      "state": "start",
+      "start_ms": 2739,
+      "announce_ms": 2905
+    },
+    {
+      "kind": "brow_flash",
+      "state": "end",
+      "start_ms": 2739,
+      "announce_ms": 2988
+    },
+    {
+      "kind": "blink",
+      "state": "start",
+      "start_ms": 3237,
+      "announce_ms": 3320
+    },
+    {
+      "kind": "blink",
+      "state": "end",
+      "start_ms": 3237,
+      "announce_ms": 3486
+    },
+    {
+      "kind": "gaze_aversion",
+      "state": "start",
+      "start_ms": 3818,
+      "announce_ms": 4067
+    },
+    {
+      "kind": "gaze_aversion",
+      "state": "end",
+      "start_ms": 3818,
+      "announce_ms": 4482
+    },
+    {
+      "kind": "head_turn",
+      "state": "start",
+      "start_ms": 4565,
+      "end_ms": null,
+      "peak_ms": 4565,
+      "announce_ms": 4565
+    }
+  ],
+  "byKind": {
+    "smile_onset:start": 1,
+    "smile_onset:end": 1,
+    "brow_flash:start": 1,
+    "brow_flash:end": 1,
+    "blink:start": 1,
+    "blink:end": 1,
+    "gaze_aversion:start": 1,
+    "gaze_aversion:end": 1,
+    "head_turn:start": 1
+  },
+  "pass": {
+    "latency": true,
+    "flips": true,
+    "zero": true,
+    "zeroBasis": "intensity-to-rest-floor",
+    "stop": true
+  },
+  "measured": {
+    "stop": true,
+    "latency": true,
+    "flips": true
+  },
+  "latency": {
+    "all": {
+      "p50": 0,
+      "p95": 249,
+      "n": 9
+    },
+    "start": {
+      "p50": 249,
+      "p95": 249,
+      "n": 4
+    },
+    "end": {
+      "p50": 0,
+      "p95": 0,
+      "n": 4
+    }
+  },
+  "flipsPer2s": 0.25,
+  "flipsWorst2s": 1,
+  "labelSequence": [
+    "happiness",
+    "happiness",
+    "happiness",
+    "neutral",
+    "neutral",
+    "neutral",
+    "neutral",
+    "neutral",
+    "neutral",
+    "neutral",
+    "neutral",
+    "neutral"
+  ],
+  "baselineFrames": 20,
+  "fingerprint": "a8838d676054053a",
+  "deterministic": true,
+  "missingEvents": [],
+  "failedChecks": [],
+  "untested": [],
+  "passed": true,
+  "input": "vision/tests/fixtures/replay-demo.jsonl",
+  "generatedAt": "2026-12-19T09:28:35.178Z",
+  "commit": "a67eef24847eef6c11c72c83574cff6efb484f90"
+}

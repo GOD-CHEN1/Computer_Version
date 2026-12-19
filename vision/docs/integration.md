@@ -228,3 +228,60 @@ node vision/tools/model_readiness.mjs --bundle <权重包目录>
 node vision/tools/model_readiness.mjs --bundle vision/training                        # fixture 包 → 报告"还缺真实权重"
 node vision/tools/model_readiness.mjs --bundle vision/tests/fixtures/bundle-resnet   # 结构齐全 → 全绿，证明链路就绪
 ```
+
+## 时序模块接入（`emotionTemporal`，布尔开关，主线程与 Worker 都支持）
+
+`startVision(video, onObservation, { emotionTemporal: true })` 开启时序证据模块（`vision/runtime/emotion/temporal.js`，负责人郭子毅）：
+
+- **只认严格布尔 `true`**，默认 `false`（旧行为：`blendshape-au-v1` 单帧规则打分）；
+- 开启后默认 `predict` 用 `scoreEmotions(blendshapes, temporalEvidence)` 把时序 boost 并入打分，`model_version` 标为 `blendshape-temporal-v2`；
+- 校准拿到个人基线后 `setBaseline(baseline)` 调 `dynamics.calibrate(baseline)` 并清空旧时序累积（个人静息基线生效）；
+- `speaking=true` 时暂停除 `surprise` 外的口部时序增强；低质帧（`quality !== "good"`）重置时序状态；
+- 输出状态可带 `temporal`（逐类证据）与 `temporal_events`（已完成的时序事件）；
+- **Worker 支持**：`workerInitConfig` 把 `emotionTemporal: config.emotionTemporal === true` 传入 Worker `init`，worker body 用 `temporal: config.emotionTemporal === true` 创建 tracker，主线程与 Worker 行为一致（`vision/tests/speech-policy.test.mjs`、`index-wiring.test.mjs`）；
+- 离线复算：`computeMetrics(frames, { emotionTemporal: true, emotionSpeechPolicy: "mask" })` 透传同一配置（`replay-metrics.test.mjs`）；
+- `extras.lk` 仍可作为时序证据的可选输入（形状 `{t_ms, mouth, cheek, mode}`），但**LK 光流采集模块未随本 PR 交付**（见下节），默认不提供。
+
+### 讲话干扰策略（speechPolicy）
+
+startVision({ emotionSpeechPolicy: "off" | "mask" | "downweight" })：
+
+| 策略 | 行为 | 用途 |
+| --- | --- | --- |
+| off（默认） | 原样送分类器 | 保持旧行为 |
+| mask | 讲话时把 jawOpen 置 0 | 消除“只张口→惊讶”的路径 |
+| downweight | 讲话时 jawOpen ×0.3 | 保留部分口部证据 |
+
+只调整**送进分类器**的口部输入；`mouth.active` 与 `mouth_motion` 事件仍用原始值，
+续说判断不受影响。**主线程与 Worker 都接通**：pump 每帧消息带 `speaking: readSpeaking(config)`
+（布尔/函数/字符串配置统一求值后序列化），worker body 以 `message.speaking === true` 送入 tracker；
+`emotionTemporal` 与 `emotionSpeechPolicy` 都经 `workerInitConfig` 进 Worker。
+
+## v2 片段适配器（接口已冻结，待郭子毅的包）
+
+§06 改动四要求 v2 接收 **224 维片段统计**、输出四个头。仓库当前没有正式片段包，
+所以只冻结接口，不冒充接通：
+
+```js
+import { buildSegmentVector, segmentTensorShape } from "./segment-adapter.js";
+
+const spec = { featureOrder: manifest.feature_order, statsOrder: ["mean", "std", "max", "delta"] };
+const vector = buildSegmentVector(statsByChannel, spec); // Float32Array(224)
+// 输入形状 [1, 224]；缺通道/非有限值直接抛错，不补零
+```
+
+- 56 通道 × 4 统计量 = 224；通道顺序与统计量顺序必须由 manifest 显式给出；
+- `SEGMENT_SPEC_VERSION = "v2-224"`，字段顺序变化必须升版本；
+- 现有 `createOnnxClassifier` 是单图/测试替身，**不能**只换文件名当成 v2 接通；
+  郭子毅的片段包到位后，再在适配器上接 session 与四个输出头。
+
+## LK 光流（未随本 PR 交付，仅实验分支）
+
+**状态：未交付 / 不可在本 head 复跑。** 当前树中没有 `vision/runtime/emotion/lk.js`，也没有
+`startVision({ lk: true })` 选项或 demo 勾选框；运行时实现只在实验分支 `exp/lk-runtime`
+（提交未随本 PR 入库，未核验）。本 PR 只交付：
+
+- 时序证据对 `extras.lk` 的可选接口（`{t_ms, mouth, cheek, mode}`；`createTemporalEvidence.update(map, t, speaking, lk)` 可接受，缺省/过期/低覆盖时忽略）；
+- 离线研究工具 `vision/tools/lk_eval.py`、`lk_extract.py`、`lk_fuse.mjs`、`lk_replay.mjs` 与离线文档（不是产品运行时能力）。
+
+不要按“已接入 LK 运行时”的说明调用 `startVision({ lk: true })`：该选项在本 head 不存在。

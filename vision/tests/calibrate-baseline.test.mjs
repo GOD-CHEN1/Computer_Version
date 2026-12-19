@@ -98,17 +98,18 @@ test("pipeline：校准产出基线，条件漂移后自动重采并回调", () 
     ...overrides,
   });
 
-  for (let t = 0; t <= 300; t += 50) pipeline.feed(frame(t));
+  // 200 ms 窗口 + 40 ms 步进 → 6 帧，正好达到默认 minFrames=6
+  for (let t = 0; t <= 300; t += 40) pipeline.feed(frame(t));
   assert.equal(reports.length, 1, "第一次校准");
   assert.ok(reports[0].baseline, "第一次校准应带基线");
   assert.ok(pipeline.baseline, "pipeline.baseline 可读");
 
   // 光照突变：连续 3 帧触发漂移
-  for (let t = 350; t <= 650; t += 50) pipeline.feed(frame(t, { brightness: 20 }));
+  for (let t = 360; t <= 660; t += 40) pipeline.feed(frame(t, { brightness: 20 }));
   assert.equal(stales.length, 1, "应触发一次重采");
 
   // 重采期间继续喂（新条件）→ 再次产出基线
-  for (let t = 700; t <= 1000; t += 50) pipeline.feed(frame(t, { brightness: 20 }));
+  for (let t = 700; t <= 1000; t += 40) pipeline.feed(frame(t, { brightness: 20 }));
   assert.equal(reports.length, 2, "重采后应再报一次校准");
   // 低光下 verdict 至少不能是 good（low 或 unavailable 都算合理判定）
   assert.notEqual(reports[1].verdict, "good", "低光条件下不应判 good");
@@ -173,4 +174,30 @@ test("校准期间不发事件：没动也不会先冒一条 head_turn", () => {
   assert.equal(duringCalibration.length, 0, `校准期间不应发事件：${JSON.stringify(duringCalibration)}`);
   const turns = emitted.filter((item) => item.event === "head_turn" && item.phase !== "end");
   assert.equal(turns.length, 0, `静止不该报转头：${JSON.stringify(turns)}`);
+});
+
+test("自然超时样本不足 minFrames 判 insufficient_samples，不拿几帧建基线（回归 #52 校准超时）", () => {
+  const calibration = createCalibration({ durationMs: 200, minFrames: 6 });
+  calibration.add(faceFrame(0));
+  calibration.add(faceFrame(100));
+  calibration.add(faceFrame(200));
+  assert.equal(calibration.done(), true);
+  const result = calibration.result();
+  assert.equal(result.ok, false);
+  assert.equal(result.verdict, "insufficient_samples");
+  assert.equal(result.baseline, null);
+  assert.deepEqual(result.reasons, ["insufficient_samples"]);
+
+  const reports = [];
+  const pipeline = createPipeline({ calibrateMs: 200, onCalibration: (r) => reports.push(r) });
+  const frame = (t) => ({
+    t_ms: t,
+    landmarks: Array.from({ length: 478 }, (_, i) => ({ x: i % 2 ? 0.45 : 0.62, y: i % 3 ? 0.42 : 0.8 })),
+    blendshapes: blend([["jawOpen", 0.2]]),
+    brightness: 130,
+  });
+  for (const t of [0, 100, 200]) pipeline.feed(frame(t));
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0].verdict, "insufficient_samples");
+  assert.equal(pipeline.baseline, null, "样本不足时不得产出个人基线");
 });

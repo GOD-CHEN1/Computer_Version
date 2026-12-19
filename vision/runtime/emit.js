@@ -57,7 +57,9 @@ export function toVisionFrame(observation, context, { contractVersion = 1 } = {}
   // 兼容旧服务端时，保留原来的 v1 字段。
   if (Number(contractVersion) >= 2) {
     for (const key of EXTENDED_KEYS) {
-      if (observation[key] !== undefined) frame[key] = observation[key];
+      // 无人脸/无虹膜时 emotion 会给 gaze/head/blink/affect = null；
+      // 契约里这些是 object（非 nullable），写 null 会被服务端判为不合规帧，直接省略。
+      if (observation[key] !== undefined && observation[key] !== null) frame[key] = observation[key];
     }
   }
   return assertVisionFrame(frame);
@@ -151,6 +153,13 @@ export function assertVisionFrame(frame, { allowedEvents = VISION_EVENTS } = {})
     }
     if (typeof affect.source !== "string" || !affect.source) fail("affect 必须带 source");
     if (frame.events !== undefined && !Array.isArray(frame.events)) fail("events 必须是数组");
+    // 对象字段不允许显式 null（无数据请省略字段），与 Python parse_frame 契约校验保持一致
+    for (const key of ["gaze", "head"]) {
+      if (frame[key] === null) fail(`${key} 不能为 null（无数据请省略字段）`);
+      if (frame[key] !== undefined && (typeof frame[key] !== "object" || Array.isArray(frame[key]))) {
+        fail(`${key} 必须是对象`);
+      }
+    }
   }
   return frame;
 }
@@ -179,7 +188,9 @@ export function toAffectObservation(state) {
     confidence: affect.confidence,
   };
   for (const key of EXTENDED_KEYS) {
-    if (state[key] !== undefined) frame[key] = state[key];
+    // 与 toVisionFrame 一致：无脸/无虹膜时 tracker 会给 gaze/head 等 null；
+    // 契约里这些字段是 object（非 nullable），写 null 会被服务端 parse_frame 拒绝，必须省略
+    if (state[key] !== undefined && state[key] !== null) frame[key] = state[key];
   }
   return frame;
 }

@@ -85,3 +85,33 @@ test("回放台：stop 之后的行为事件（mouth_motion）也必须计入 af
   assert.ok(metrics.afterStopOutputs > 0, `应计入手势/行为事件，实际 ${metrics.afterStopOutputs}`);
   assert.equal(metrics.pass.stop, false);
 });
+
+test("回放台：speaking + emotionSpeechPolicy 抑制说话帧的 surprise 误报，off 时保留", () => {
+  // 说话时张嘴（jawOpen）叠加抬眉/睁眼：off 时被规则版读成 surprise，mask 屏蔽 jawOpen 后回到 neutral。
+  const frames = [];
+  for (let t = 0; t <= 4000; t += 80) {
+    const active = t >= 1600 && t < 2400;
+    frames.push(frame(t, active
+      ? { jawOpen: 0.6, browOuterUpLeft: 0.5, browOuterUpRight: 0.5, eyeWideLeft: 0.5, eyeWideRight: 0.5 }
+      : {}, { speaking: active }));
+  }
+  const off = computeMetrics(frames);
+  const mask = computeMetrics(frames, { emotionSpeechPolicy: "mask" });
+  assert.ok(off.labels.sequence.includes("surprise"), JSON.stringify(off.labels.sequence));
+  assert.ok(!mask.labels.sequence.includes("surprise"), JSON.stringify(mask.labels.sequence));
+});
+
+test("回放台：emotionTemporal 开关透传到 tracker（弱微笑时序增强）", () => {
+  // 弱微笑（0.25 + 轻挤眼）不达静态阈值；开启 temporal 后时序证据把它抬成 happiness。
+  const frames = [];
+  for (let t = 0; t <= 3200; t += 80) {
+    const smiling = t >= 1600 && t < 2800;
+    frames.push(frame(t, smiling
+      ? { mouthSmileLeft: 0.25, mouthSmileRight: 0.25, cheekSquintLeft: 0.1, cheekSquintRight: 0.1 }
+      : {}));
+  }
+  const base = computeMetrics(frames);
+  const temporal = computeMetrics(frames, { emotionTemporal: true });
+  assert.ok(!base.labels.sequence.includes("happiness"), JSON.stringify(base.labels.sequence));
+  assert.ok(temporal.labels.sequence.includes("happiness"), JSON.stringify(temporal.labels.sequence));
+});

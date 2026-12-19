@@ -28,3 +28,14 @@ test("worker 生成物包含 onClassifierError 回传（错误不能静默）", 
 test("worker 生成物里没有 import/export 残留（classic 脚本）", () => {
   assert.equal(/^\s*(import|export)\s/m.test(bundle), false);
 });
+
+test("worker 生成物包含主/Worker 一致性的接线：聚合 reporter、calibrationStale、无脸喂样（回归 #52 F5/F7）", () => {
+  for (const token of [
+    "createVisionStateReporter",
+    "calibrationStale",
+    "emotionTemporal === true",
+    "speaking === true",
+  ]) {
+    assert.ok(bundle.includes(token), `worker.classic.js 缺少 ${token}（请运行 build_worker.mjs）`);
+  }
+});

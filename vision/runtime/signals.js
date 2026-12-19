@@ -47,6 +47,8 @@ export const DEFAULT_THRESHOLDS = {
   /** blendshape 归一化分值超过它才算活动（实测：静默时残余约 0.02–0.05，故起判点要抬高） */
   mouthOn: 0.09,
   mouthOff: 0.055,
+  /** 两次转头 episode 的最小间隔：正负交替的噪声不应连续触发 */
+  headTurnCooldownMs: 0,
   /** 连续多少帧超过 mouthOn 才认定"在动嘴"，压住单帧噪声 */
   mouthFramesToArm: 2,
   /** 头部偏航（= 鼻尖相对脸框中心的位移 ×100）超过它就算"转头"；0.02 ≈ 2% 画幅宽 */
@@ -58,10 +60,12 @@ export const DEFAULT_THRESHOLDS = {
   minFaceRatio: 0.02,
   /** 亮度 0-255 的下限 */
   minBrightness: 38,
+  /** 亮度上限（过曝）：与 calibrate.js 的 maxBrightness 保持一致 */
+  maxBrightness: 210,
   /** 判定"画面不可用"前允许的无人脸时长（毫秒） */
   faceGraceMs: 1200,
   /** 同类事件的最小间隔（冷却），避免一帧一条刷屏 */
-  cooldownMs: 320,
+  cooldownMs: 500,
   /** EMA 平滑系数 */
   smooth: 0.35,
   /** M5：滑动窗口长度（基线要求 0.5–1 秒），用于给出可解释的窗口统计 */
@@ -70,7 +74,7 @@ export const DEFAULT_THRESHOLDS = {
   gazeCenter: 0.3,
   gazeVertical: 0.4,
   /** 自适应基线：起判点 = 静息基线 + mouthRise；释放点比起判低 mouthHysteresis */
-  mouthRise: 0.07,
+  mouthRise: 0.12,
   mouthHysteresis: 0.035,
   /** 基线最多把起判点抬高多少（防止抬到永远触发不了） */
   mouthFloorMax: 0.25,
@@ -112,16 +116,10 @@ export function sumScores(map, keys) {
  * 它只作为"停声"的证据（见 mouthClosed）。
  */
 export function mouthActivity(map) {
-  const open = (map.jawOpen ?? 0) + (map.mouthFunnel ?? 0) * 0.5;
-  const shape =
-    (map.mouthPucker ?? 0) +
-    (map.mouthStretchLeft ?? 0) * 0.5 +
-    (map.mouthStretchRight ?? 0) * 0.5 +
-    (map.mouthUpperUpLeft ?? 0) * 0.25 +
-    (map.mouthUpperUpRight ?? 0) * 0.25 +
-    (map.mouthLowerDownLeft ?? 0) * 0.25 +
-    (map.mouthLowerDownRight ?? 0) * 0.25;
-  return clamp01(open + shape * 0.8);
+  // 真机静息数据：jawOpen p50=0.042、p99=0.131；但 pucker/stretch/upper/lower
+  // 这些唇形通道在静息时也有 0.1–0.6 的噪声峰值，全部相加会把“没动”算成 0.3+ 活动
+  // （36 s 静息曾刷出 58 次 mouth_motion）。嘴部活动只认“张口 + 漏斗”，唇形只做嘴型描述。
+  return clamp01((map.jawOpen ?? 0) + (map.mouthFunnel ?? 0) * 0.5);
 }
 
 /** 唇闭合程度 0..1，用于"停声/说完"的佐证。 */
@@ -183,6 +181,8 @@ const dist = (a, b) => (a && b ? Math.hypot(a.x - b.x, a.y - b.y) : NaN);
  * 返回弧度近似值；缺关键点时返回 null。
  */
 export function headPose(landmarks) {
+  // 占位点（0,0）不是真实关键点：否则“输入 0”会回读出 -16.47 这种伪偏航
+  const isPlaceholder = (point) => point && point.x === 0 && point.y === 0;
   const nose = pick(landmarks, LM.noseTip);
   const lIn = pick(landmarks, LM.leftEyeInner);
   const rIn = pick(landmarks, LM.rightEyeInner);
@@ -190,19 +190,16 @@ export function headPose(landmarks) {
   const rOut = pick(landmarks, LM.rightEyeOuter);
   const chin = pick(landmarks, LM.chin);
   if (!nose || !lIn || !rIn || !chin) return null;
+  if ([nose, lIn, rIn, chin].some(isPlaceholder)) return null;
 
   const eyeMidX = (lIn.x + rIn.x) / 2;
   const eyeMidY = (lIn.y + rIn.y) / 2;
   const eyeSpan = dist(lOut ?? lIn, rOut ?? rIn) || dist(lIn, rIn);
   if (!Number.isFinite(eyeSpan) || eyeSpan <= 0) return null;
 
-  // 偏航：直接用"鼻尖相对脸部外接框中心的横向位移"（归一化坐标，×100 放大成百分之一脸宽）。
-  // 教训：归一化（除以眼距/脸宽）再钳位，会让真实数据长期顶在上限，
-  // 人再转数值也不变 → 偏差恒 0 → 永远不出事件（现场原始偏航曾恒为 -1.2 / -2）。
-  // 位移量本身已经包含"转头"的信息，阈值按归一化坐标给（0.02 ≈ 2% 画幅宽）。
-  const box = faceBox(landmarks);
-  const yawCenter = box ? box.centerX : eyeMidX;
-  const yaw = (nose.x - yawCenter) * 100;
+  // 用眼间距归一：同姿态下人脸缩小一半，offset 与 eyeSpan 同比缩小，读数不变。
+  // ×25 是为了让常见转头幅度与旧阈值（8）保持同一量级；代理值仍不写作角度。
+  const yaw = ((nose.x - eyeMidX) / eyeSpan) * 25;
 
   const chinDx = Math.abs(chin.y - eyeMidY) || 1;
   const pitch = clamp((nose.y - eyeMidY) / chinDx, 0, 1) * 2 - 1;
@@ -212,7 +209,7 @@ export function headPose(landmarks) {
   if (rOut && lOut) {
     roll = (Math.atan2(rOut.y - lOut.y, rOut.x - lOut.x) * 180) / Math.PI;
   }
-  return { yaw, pitch, roll, eyeSpan, noseX: nose.x, yawCenter };
+  return { yaw, pitch, roll, eyeSpan, noseX: nose.x, yawCenter: eyeMidX };
 }
 
 /**
@@ -258,7 +255,44 @@ export function eyeGaze(landmarks) {
     }
   }
 
-  return { gazeX: round3(gazeX), gazeY: gazeY === null ? null : round3(gazeY) };
+  // 实测：虹膜不可靠时 gazeX 会饱和在 ±1（12-04 录像 100% 帧都是 1.000）。
+  // 这种值不能当"用户一直没看屏幕"，按契约"无虹膜时 gaze=null，不编造"处理。
+  if (Math.abs(gazeX) >= 0.98) return null;
+  // 来源必须显式标注：事件检测只接受虹膜来源（blendshape 回退值饱和不可信）
+  return { gazeX: round3(gazeX), gazeY: gazeY === null ? null : round3(gazeY), source: "iris" };
+}
+
+/**
+ * 用 blendshape 的 eyeLook* 估算视线方向（虹膜不可用时的回退）。
+ *
+ * MediaPipe 的虹膜点在不 refine 的情况下可能全是 0（实测 gazeX 饱和在 ±1），
+ * 而 eyeLookOut/In/Up/Down 是模型直接输出的注视方向证据，量级稳定。
+ *
+ * 约定：gazeX > 0 表示看向用户自身的左侧（与 eyeLookOutLeft 一致），
+ * 只用于"是否在屏"这类弱判断，不做精确角度。
+ */
+export function gazeFromBlendshapes(map) {
+  if (!map || typeof map !== "object") return null;
+  const outL = map.eyeLookOutLeft ?? 0;
+  const inL = map.eyeLookInLeft ?? 0;
+  const outR = map.eyeLookOutRight ?? 0;
+  const inR = map.eyeLookInRight ?? 0;
+  const upL = map.eyeLookUpLeft ?? 0;
+  const upR = map.eyeLookUpRight ?? 0;
+  const downL = map.eyeLookDownLeft ?? 0;
+  const downR = map.eyeLookDownRight ?? 0;
+  const any = outL + inL + outR + inR + upL + upR + downL + downR;
+  if (any <= 0) return null;
+  // 两只眼睛看向同一侧时，一只 out、另一只 in
+  const horizontal = (outL + inR) / 2 - (inL + outR) / 2;
+  const vertical = (upL + upR) / 2 - (downL + downR) / 2;
+  // 与虹膜一致：饱和值不可信（实测真机导出里出现过常驻 ±1），按不可用处理
+  if (Math.abs(horizontal) >= 0.98) return null;
+  return {
+    gazeX: clamp(horizontal, -1, 1),
+    gazeY: clamp(vertical, -1, 1),
+    source: "blendshape",
+  };
 }
 
 /**
@@ -272,6 +306,7 @@ export function assessQuality({ landmarks, brightness = null, thresholds = DEFAU
 
   if (box.area < thresholds.minFaceRatio) reasons.push("face_too_small");
   if (typeof brightness === "number" && brightness < thresholds.minBrightness) reasons.push("too_dark");
+  if (typeof brightness === "number" && brightness > (thresholds.maxBrightness ?? 255)) reasons.push("too_bright");
 
   const pose = headPose(landmarks);
   if (pose && Math.abs(pose.yaw - yawOffset) > (thresholds.turnedYaw ?? thresholds.yawOn)) reasons.push("turned_away");
@@ -309,6 +344,10 @@ export function createSignalTracker(options = {}) {
   let prevYawDelta = 0;
   // 这一轮转头是否已经发过事件：一直偏着头不能按冷却反复发
   let headEmitted = false;
+  let lastHeadEventAt = -Infinity;
+  // 连续同方向帧：交替抖动方向每帧翻转，永远凑不满两帧，不会起 episode
+  let headDir = 0;
+  let headDirRun = 0;
   let yawOffset = 0;
   let lastFaceMs = -Infinity;
   let faceSince = null;
@@ -384,6 +423,10 @@ export function createSignalTracker(options = {}) {
     headAbove = 0;
     headEmitted = false;
     headPeak = 0;
+    headStartMs = 0;
+    headPeakMs = 0;
+    headDir = 0;
+    headDirRun = 0;
     yawRef = null;
     prevYawSigned = null;
     prevYawDelta = 0;
@@ -393,8 +436,23 @@ export function createSignalTracker(options = {}) {
     smoothedMouth = 0;
     mouthActive = false;
     mouthAbove = 0;
+    mouthStartMs = 0;
+    mouthPeak = 0;
+    mouthPeakMs = 0;
     headTurned = false;
     headAbove = 0;
+    // 断流/过期复位必须清空头转内部状态：否则 headEmitted 仍为 true，
+    // 下一次转头永远不再发 head_turn start（事件丢失）
+    headEmitted = false;
+    headPeak = 0;
+    headStartMs = 0;
+    headPeakMs = 0;
+    headDir = 0;
+    headDirRun = 0;
+    yawRef = null;
+    prevYawSigned = null;
+    prevYawDelta = 0;
+    lastHeadEventAt = -Infinity;
     lastFaceMs = -Infinity;
     unavailableSent = false;
     lastEmit = { mouth_motion: -Infinity, head_turn: -Infinity, unavailable: -Infinity };
@@ -525,22 +583,27 @@ export function createSignalTracker(options = {}) {
     const yawDelta = pose && prevYawSigned !== null ? yawSigned - prevYawSigned : 0;
     const yawSpeed = Math.abs(yawDelta);
     if (pose) prevYawSigned = yawSigned;
-    const headSignal = Math.max(yawDev, yawSpeed);
+    // 起判只用相对参考的偏移：帧间速度会把 1% 的左右抖动放大成“转头”
+    const headSignal = yawDev;
     // 比较结束后再更新，避免自己和自己比
     const lastDelta = prevYawDelta;
 
     if (!headTurned) {
-      const fastTurn = headSignal >= thresholds.yawFastOn;
-      if (headSignal >= thresholds.yawOn) {
-        headAbove += 1;
-        if (fastTurn || headAbove >= thresholds.headFramesToArm) {
+      // 起判要“同一方向连续两帧”：单帧尖峰与正负交替都不算转头。
+      const dir = pose ? Math.sign(yawSigned - (yawRef ?? yawSigned)) : 0;
+      if (headSignal >= thresholds.yawOn && dir !== 0) {
+        if (dir === headDir) headDirRun += 1;
+        else { headDir = dir; headDirRun = 1; }
+        if (headDirRun >= thresholds.headFramesToArm) {
           headTurned = true;
+          lastHeadEventAt = t;
           headPeak = headSignal;
           headStartMs = t;
           headPeakMs = t;
         }
       } else {
-        headAbove = 0;
+        headDir = 0;
+        headDirRun = 0;
       }
     } else {
       if (headSignal > headPeak) {
@@ -561,6 +624,7 @@ export function createSignalTracker(options = {}) {
       if ((yawDev <= thresholds.yawOff || centered || reversed) && (yawSpeed <= 0.12 || reversed)) {
         const wasEmitted = headEmitted;
         headTurned = false;
+        lastHeadEventAt = t;
         headAbove = 0;
         headEmitted = false;
         const ended = wasEmitted
