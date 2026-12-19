@@ -43,12 +43,15 @@ def test_env_file_missing_is_noop(tmp_path):
     assert environ == {}
 
 
-def test_check_env_runs_without_secrets():
+def test_check_env_runs_without_secrets(tmp_path):
     env = dict(os.environ)
     env["PYTHONUTF8"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
+    for key in ("PSYCHE_TTS_BACKEND", "PSYCHE_TTS_URL", "PSYCHE_TTS_TOKEN"):
+        env.pop(key, None)
     result = subprocess.run(
-        [sys.executable, "-B", "devpack/check_env.py"],
+        [sys.executable, "-B", "devpack/check_env.py",
+         "--env-file", str(tmp_path / "missing.env")],
         cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
         env=env, timeout=30,
     )

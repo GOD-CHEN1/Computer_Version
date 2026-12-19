@@ -123,7 +123,7 @@ flowchart LR
 | `conversation/` | 确定性路由、政策/提示词、生成/审核 provider、轮次层、SQLite 记忆、七字段摘要 |
 | `vision/` | 浏览器端视觉运行时（信号/事件/校准/聚合/Worker）、评估与回放工具、训练 v1/v2、测试与文档 |
 | `voice/` | 语音域主模块：ASR、云端/实验室 TTS 客户端、实验室 TTS 服务端接口与联调台（路径已从 `wanghao/` 归并） |
-| `web/` | 数字人 live/离线预览前端、播放器、设备与视觉接线、反射/场景/面板；`web/audio/` 为浏览器采集与播放 |
+| `web/` | `/user` 用户对话页与 `/demo` 答辩演示页、3D 捏脸/写实预设/照片形象、数字人播放器、反射/场景/面板；`web/audio/` 为浏览器采集与播放 |
 | `contracts/` | 唯一机读事件契约 `events.v1.json` 与 5 组回放样例 |
 | `tools/` | 启动逻辑、契约/长对话回放、实验室 SSH 隧道、语音工具与 TTS 服务端（`tools/voice/`、`tools/asr/`）、旧 live/preview 工具、浏览器核验 |
 | `devpack/` | 跨平台安装脚本、自检、忽略 env 文件读取、实验室语音配置模板 |
@@ -183,7 +183,7 @@ cp devpack/lab-tts.env.example devpack/lab-tts.env
 - Linux：`./start-psyche.sh`；
 - 任意系统：`python start-psyche.py`。
 
-默认打开 `http://127.0.0.1:8421/web/avatar-preview/index.html?live=1`；端口占用时自动顺延到 8422–8440（显式 `--port`/`PSYCHE_PORT` 被占用则报错）。
+默认打开[用户对话页](http://127.0.0.1:8421/user)（[答辩演示页](http://127.0.0.1:8421/demo) 可查看开发参数与会话时间轴）；端口占用时自动顺延到 8422–8440（显式 `--port`/`PSYCHE_PORT` 被占用则报错）。完整说明见 [一键启动与部署](docs/one-click-start.md)。
 
 | 参数 | 作用 |
 | --- | --- |

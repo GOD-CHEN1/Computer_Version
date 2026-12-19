@@ -17,12 +17,14 @@ const MOUTH_RELEASE_MS = 45;
 const MOUTH_SILENT_LEVEL = 0.025;
 const MOUTH_FULL_OPEN_LEVEL = 0.70;
 const MOUTH_STEPS = 32;
+const PASSIVE_STATES = new Set(["listening", "waiting", "ready", "closing"]);
 
 export function mount(bootstrap, send, {
   createPlayer = createBrowserPlayer,
   onView = () => {},
   onEvent = () => {},
   onTiming = () => {},
+  onAudit,
   expressionFor = () => null,
 } = {}) {
   const view = createReplay();
@@ -42,7 +44,12 @@ export function mount(bootstrap, send, {
   let mouthLevel = 0;
   let smoothedLevel = 0;
   let levelAt = 0;
+  const transcriptSegments = new Map();
   let transcript = "";
+  let transcriptDraft = false;
+  let transcriptSealed = false;
+  let replyProgress = null;
+  let deferredState = null;
   let sceneBase = bootstrap.scene_id;
   let sceneTurn;
   let sceneLocked = false;
@@ -53,7 +60,11 @@ export function mount(bootstrap, send, {
 
   const player = createPlayer({ onPlayback, onLevel, onError: fallback, onTiming });
   const head = () => queue.values().next().value;
-  const publish = (change) => onView({ ...view, mouth, mouthLevel, transcript, connected }, change);
+  const publish = (change) => {
+    const sentence = head();
+    const voiceQueued = Boolean(sentence?.voice && !sentence.fallback && sentence.turn === view.turn);
+    onView({ ...view, mouth, mouthLevel, transcript, transcriptDraft, replyProgress, connected, voiceQueued }, change);
+  };
   const reduce = (message) => applyFrame(view, { message });
   // 这些集合只增不删会随 30 分钟长会话单调增长；重连时整段连接状态已作废。
   function resetConnectionState() {
@@ -64,7 +75,14 @@ export function mount(bootstrap, send, {
     view.cancelled.clear();
   }
   const message = (type, fields) => ({ ...fields, v: 1, type, session_id: bootstrap.session_id });
-  const emit = (type, fields) => connected && !disposed && send(message(type, fields)) !== false;
+  const emit = (type, fields) => {
+    if (!connected || disposed || send(message(type, fields)) === false) return false;
+    if (type === "input.text") {
+      transcriptSealed = true;
+      onAudit?.({type:"input", kind:"文字"});
+    }
+    return true;
+  };
   const readyFields = () => ({ audio_output: audioOutput, ...(voiceId ? { voice: voiceId } : {}) });
 
   function receipt(turn, sentence, state, time = performance.now()) {
@@ -90,6 +108,13 @@ export function mount(bootstrap, send, {
       ?? "attentive";
   }
 
+  function displaySentence(entry, status) {
+    const lines = [...(replyProgress?.lines ?? [])];
+    lines[entry.number - 1] = { text: entry.text, status };
+    replyProgress = { ...replyProgress, current: entry.number, caption: entry.text, lines, status };
+    view.caption = lines.map(line => line.text).join("\n");
+  }
+
   function complete(entry, state, time) {
     queue.delete(entry.key);
     clearTimeout(timeout);
@@ -98,7 +123,13 @@ export function mount(bootstrap, send, {
     reduce(message("reply.playback", { turn_id: entry.turn, sentence_id: entry.sentence, state }));
     view.playback = null;
     view.sentences.delete(entry.key);
+    displaySentence(entry, state === "ended" ? "ended" : degraded.has(entry.turn) && entry.fallback ? "failed" : "shown");
+    if (!head() && deferredState) {
+      reduce(deferredState);
+      deferredState = null;
+    }
     publish();
+    onAudit?.({type:state, turnId:entry.turn, tMs:time, failed:Boolean(entry.failed || entry.fallback)});
     receipt(entry.turn, entry.sentence, state, time);
     pump();
   }
@@ -114,12 +145,14 @@ export function mount(bootstrap, send, {
     if (entry?.key !== key || view.cancelled.has(turn)) return;
     if (state === "started") {
       spoken.add(key);
+      onAudit?.({type:"started", turnId:turn, tMs:time});
       mouth = "slightly_open";
       mouthLevel = smoothedLevel = 0.08;
       levelAt = time;
       reduce(message("reply.playback", { turn_id: turn, sentence_id: sentence, state }));
       // 同一句的字幕、口型和表情：只在真正开始出声时切换。
       if (entry.expression) view.expression = entry.expression;
+      displaySentence(entry, "started");
       publish();
       receipt(turn, sentence, state, time);
     } else if (state === "ended") {
@@ -216,8 +249,10 @@ export function mount(bootstrap, send, {
     }
   }
 
-  function cancelTurn(turn, reason, notify) {
+  function cancelTurn(turn, reason, notify, source) {
     if (!turn || view.cancelled.has(turn)) return "already_cancelled";
+    onAudit?.({type:"cancel", turnId:turn, tMs:performance.now(),
+      kind:source ?? (reason === "connection_closed" ? "断线" : reason === "next_turn" ? "换轮" : "服务端")});
     const result = reduce(message("turn.cancel", { turn_id: turn, reason }));
     const changedHead = head()?.turn === turn;
     for (const [key, entry] of queue) {
@@ -228,6 +263,11 @@ export function mount(bootstrap, send, {
     if (view.turn === turn) {
       mouth = "closed";
       mouthLevel = 0;
+      deferredState = null;
+      if (replyProgress) replyProgress = {
+        ...replyProgress, interrupted: true, status: "cancelled",
+        lines: replyProgress.lines?.map(line => line.status === "started" ? { ...line, status: "cancelled" } : line),
+      };
     }
     if (turnExpressionTurn === turn) {
       turnExpression = turnExpressionTurn = undefined;
@@ -236,11 +276,42 @@ export function mount(bootstrap, send, {
       sceneTurn = undefined;
       if (!sceneLocked) view.scene = sceneBase;
     }
+    if (changedHead) clearTimeout(timeout);
     player.stopTurn(turn);
     publish();
     if (notify) emit("turn.cancel", { turn_id: turn, reason });
     if (changedHead) pump();
     return result;
+  }
+
+  function holdPlaybackState(event) {
+    const playingTurn = head()?.turn;
+    if (!playingTurn) {
+      if (view.state !== "preparing" || event.turn_id === view.turn || !PASSIVE_STATES.has(event.state)) return false;
+      onEvent(event, "ignore");
+      return true;
+    }
+    if (PASSIVE_STATES.has(event.state)) {
+      // The player owns the displayed turn until the last queued sentence finishes.
+      deferredState = event;
+      onEvent(event, "deferred_playback");
+      return true;
+    }
+    if (event.state === "interrupted" || (event.state === "preparing" && event.turn_id === playingTurn)) {
+      onEvent(event, "ignore");
+      return true;
+    }
+    return false;
+  }
+
+  function updateTranscript({ input_id, text, is_final }) {
+    if (transcriptSealed && !transcriptSegments.has(input_id)) {
+      transcriptSegments.clear();
+      transcriptSealed = false;
+    }
+    transcriptSegments.set(input_id, { text, is_final });
+    transcript = Array.from(transcriptSegments.values(), (segment) => segment.text).filter(Boolean).join("\n");
+    transcriptDraft = !is_final;
   }
 
   function applyEvent(event) {
@@ -262,12 +333,17 @@ export function mount(bootstrap, send, {
       return;
     }
     if (event.type === "turn.state" && !view.cancelled.has(turn)) {
+      if (holdPlaybackState(event)) return;
       if (event.state === "preparing" && turn !== view.turn) {
         // 只有“新一轮开始生成”才允许顶掉旧回合；listening/waiting/ready/closing
         // 可能是同一段话或用户刚开口，绝不能因此取消正在播放的回复。
         if (head()?.turn === view.turn) cancelTurn(view.turn, "next_turn", false);
         turnExpression = turnExpressionTurn = undefined;
         view.notice = "";
+        replyProgress = null;
+        view.caption = "";
+        transcriptSealed = true;
+        transcriptDraft = false;
       }
       // 服务端偶尔会带整轮表情（例如用户刚有新鲜视觉线索）。它只属于该轮，
       // 进入下一轮时已经清空；客户端本地的逐句计划仍然优先。
@@ -277,7 +353,14 @@ export function mount(bootstrap, send, {
         turnExpressionTurn = turn;
       }
     }
-    if (event.type === "reply.text" && receivedText.has(key)) return;
+    if (event.type === "reply.text") {
+      if (receivedText.has(key)) return;
+      if (turn !== view.turn && !view.cancelled.has(turn)) {
+        onEvent(event, "ignore");
+        return;
+      }
+    }
+    if (event.type === "transcript" && transcriptSegments.get(event.input_id)?.is_final) return;
     const result = reduce(event);
     onEvent(event, result);
     if (result !== "handle") return;
@@ -293,12 +376,19 @@ export function mount(bootstrap, send, {
       }
     }
 
+    if (event.type === "transcript" && event.is_final) onAudit?.({type:"input", kind:"语音"});
+    if (event.type === "turn.state" && event.state === "preparing") onAudit?.({type:"preparing", turnId:turn});
     switch (event.type) {
       case "reply.text": {
+        onAudit?.({type:"text", turnId:turn});
         receivedText.add(key);
+        const received = replyProgress?.turn === turn ? replyProgress.received + 1 : 1;
+        replyProgress = replyProgress?.turn === turn
+          ? { ...replyProgress, received }
+          : { turn, received, current: 0, interrupted: false };
         const wasEmpty = queue.size === 0;
         queue.set(key, {
-          key, turn, sentence: event.sentence_id, voice: audioOutput, nextSeq: 0, frames: [],
+          key, turn, number: received, text: event.text, sentence: event.sentence_id, voice: audioOutput, nextSeq: 0, frames: [],
           // 表情计划随这句话入队锁定；没有出声（shown/取消）就不会启用。
           expression: sentenceExpression(turn, event.voice_style),
           fallback: degraded.has(turn) ? "语音暂不可用，已切换到字幕。" : undefined,
@@ -321,6 +411,7 @@ export function mount(bootstrap, send, {
         return;
       }
       case "session.error": {
+        if (["ASR_UNAVAILABLE","AUDIO_GAP"].includes(event.code)) transcriptDraft = false;
         if (event.code === "AUDIO_GAP") {
           // 上行音频丢块只重置该段 ASR；提示“再说一次”，下行语音继续正常播放。
           view.notice = event.message || "音频序号不连续，已重新开始这一段，请再说一次。";
@@ -339,7 +430,7 @@ export function mount(bootstrap, send, {
         break;
       }
       case "transcript":
-        transcript = event.text;
+        updateTranscript(event);
         break;
       case "scene.set":
         sceneTurn = turn;
@@ -349,8 +440,8 @@ export function mount(bootstrap, send, {
     publish();
   }
 
-  function interrupt(reason = "barge_in", turn = getActiveTurn()) {
-    if (turn === view.turn) cancelTurn(turn, reason, true);
+  function interrupt(reason = "barge_in", turn = getActiveTurn(), source = "语音") {
+    if (turn && turn === view.turn) cancelTurn(turn, reason, true, source);
   }
 
   function getActiveTurn() {
@@ -366,6 +457,8 @@ export function mount(bootstrap, send, {
     view.expression = "neutral";
     turnExpression = turnExpressionTurn = undefined;
     resetConnectionState();
+    transcriptDraft = false;
+    transcriptSealed = true;
     publish();
   }
 

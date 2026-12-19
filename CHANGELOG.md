@@ -19,6 +19,10 @@
   - 移除个人姓名顶层目录 `wanghao/`、`wangjie/`：语音服务端归并到 `voice/`（真实包，替换原兼容转发）、浏览器音频归并到 `web/audio/`、语音工具归并到 `tools/voice/` 与 `tools/asr/`、语音测试归并到 `tests/voice/`、配音成品归并到 `assets/voice/final/`、语音文档归并到 `docs/voice/`；视觉个人文档归并到 `members/wangjie/`（工作记录 `vision-worklog.md`）。
   - 同步更新 `app/__init__.py` 的 `/web/audio/...` 静态路由、`web/avatar-preview` 与 `app/static` 引用、`devpack` 检查/ASR 依赖路径、`tools/voice` 与 `tests/voice` 的导入和根路径、README/架构/部署文档与测试。
   - 业务逻辑与接口契约未变，仅调整模块路径、导入、静态路由与文档引用。
+- **2026-12-19 数字人 UI 重构与 3D 捏脸/写实形象集成**
+  - 合入原 PR #45：3D HumanForge 捏脸、写实/插画预设、临时照片生成形象（`POST /api/avatars/generate`，Pillow 去元数据）与舞台右栏；新增 `tests/integration/test_portrait.py`、`tests/web/portraits.test.mjs` 与素材许可文件。
+  - 合入原 PR #38：`/user` 用户对话页、`/demo` 答辩演示页、用户当前对话记录/结束会话、字幕逐句进度、打断按钮与移动端布局、`acceptance.mjs` 和对应前端/路由测试；保留当前 main 的 6 秒素材超时与离线占位 `render()`，并修复打断按钮双图标与输入字幕 aria-live。
+  - `devpack/check_env.py` 新增 `--env-file` 以隔离测试与本机 `devpack/lab-tts.env`；`requirements-live.txt` 增加 `Pillow==11.3.0`。
 
 ## [2026-12-19]
 

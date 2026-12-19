@@ -214,7 +214,7 @@ def main() -> None:
     else:
         print("正在加载应用与语音模型，首次启动可能需要十几秒……", flush=True)
         application = create_app()
-    url = f"http://{args.host}:{port}/web/avatar-preview/index.html?live=1"
+    url = f"http://{args.host}:{port}/user"
     print(f"数字人页：{url}")
     if args.offline:
         print("离线文字模式，未启用外部生成、语音与视觉。")
