@@ -1,3 +1,12 @@
+# 成员日志：只放行 members/*/logs/ 直属的 Markdown 报告；
+# 目录名以 .md 结尾时也不能把整个目录放行。
+logs/
+!members/*/logs/
+members/*/logs/*
+members/*/logs/*.md/
+!members/*/logs/*.md
+members/*/logs/*.md/*
+
 # macOS
 .DS_Store
 ._*
@@ -55,7 +64,6 @@ instance/
 *.sqlite-shm
 *.db
 *.log
-logs/
 
 # Datasets, recordings and model weights stay local.
 # Force-add a small, license-cleared fixture if the team agrees.
@@ -81,3 +89,5 @@ assets/voice/analysis/
 
 # ASR sandbox interpreter
 .venv-asr/
+# 日志目录下也不放行 .env.example
+members/*/logs/.env.example
