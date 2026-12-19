@@ -57,6 +57,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--probe-tts", action="store_true",
                         help="访问 PSYCHE_TTS_URL/health 检查实验室 TTS 是否已加载")
     parser.add_argument("--timeout", type=float, default=2.5, help="TTS 探活超时秒数")
+    parser.add_argument("--env-file", default=None,
+                        help="覆盖默认 devpack/lab-tts.env 的本地配置文件路径")
     args = parser.parse_args(argv)
 
     failures: list[str] = []
@@ -83,8 +85,10 @@ def main(argv: list[str] | None = None) -> int:
         ok = _module_available(module)
         print(f"可选 {label}: {'已安装' if ok else '未安装（不影响文字/摄像头启动）'}")
 
-    loaded = load_env_file(DEFAULT_ENV_FILE)
-    print("本地语音配置 devpack/lab-tts.env：" + ("已读取 " + ", ".join(loaded) if loaded else "未读取或为空"))
+    env_file = Path(args.env_file) if args.env_file else DEFAULT_ENV_FILE
+    loaded = load_env_file(env_file)
+    env_label = args.env_file or "devpack/lab-tts.env"
+    print(f"本地语音配置 {env_label}：" + ("已读取 " + ", ".join(loaded) if loaded else "未读取或为空"))
     backend = os.environ.get("PSYCHE_TTS_BACKEND", "auto")
     url = os.environ.get("PSYCHE_TTS_URL", "http://127.0.0.1:8430")
     token_set = bool(os.environ.get("PSYCHE_TTS_TOKEN", "").strip())

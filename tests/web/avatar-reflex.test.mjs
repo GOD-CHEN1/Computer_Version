@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildTrend } from "../../web/avatar-preview/affect-trend.mjs";
-import { audienceStatus, createReflex, mapAffectToExpression } from "../../web/avatar-preview/reflex.mjs";
+import { audienceCaption, audienceStatus, createReflex, mapAffectToExpression } from "../../web/avatar-preview/reflex.mjs";
 import { createTeacherTimeline } from "../../web/avatar-preview/teacher-timeline.mjs";
 
 test("trend captions never leak percentages or emotion words", () => {
@@ -33,7 +33,7 @@ test("local reflex drives blink, nod and mirrored gaze, and records paint latenc
   assert.equal(mark.mark, 950);
 
   let pose = reflex.pose(1010);
-  assert.equal(pose.eyelid, "closed");
+  assert.equal(pose.eyelid, "half");
   assert.equal(pose.nod, true);
   assert.equal(pose.expression, "concern");
 
@@ -51,6 +51,14 @@ test("local reflex drives blink, nod and mirrored gaze, and records paint latenc
   assert.equal(latencies.length, 1);
   assert.equal(latencies[0].ms, 80);
   assert.equal(mapAffectToExpression({ valence: 0.5, arousal: 0.6 }), "relief");
+});
+
+test("an interrupted reply never replays the opening subtitle", () => {
+  const opening = "今天想从什么开始聊？";
+  assert.equal(audienceCaption({ state: "ready", turn: null }, opening), opening);
+  assert.equal(audienceCaption({ state: "interrupted", turn: "a", caption: "" }, opening), "已停止回复。");
+  assert.equal(audienceCaption({ state: "preparing", turn: "b", caption: "" }, opening), "等待字幕");
+  assert.equal(audienceCaption({ state: "speaking", turn: "b", caption: "下一句" }, opening), "下一句");
 });
 
 test("audience status contains no scores, jargon or emotion words", () => {
@@ -122,6 +130,12 @@ test("local mouth pause nods once and an unavailable frame breaks the transition
   reflex.debug({ face: false, quality: "unavailable" }, 780);
   assert.equal(reflex.debug({ ...frame, mouthActive: false }, 900), null);
   reflex.observe({ quality: "good", events: ["blink"] }, 1000);
-  assert.equal(reflex.nextChange(1000), 1145);
+  assert.equal(reflex.pose(999).eyelid, "open");
+  assert.equal(reflex.pose(1000).eyelid, "half");
+  assert.equal(reflex.nextChange(1000), 1036);
+  assert.equal(reflex.pose(1036).eyelid, "closed");
+  assert.equal(reflex.nextChange(1036), 1084);
+  assert.equal(reflex.pose(1084).eyelid, "half");
+  assert.equal(reflex.nextChange(1084), 1145);
   assert.equal(reflex.pose(1145).eyelid, "open");
 });

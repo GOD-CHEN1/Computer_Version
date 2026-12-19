@@ -3,10 +3,12 @@ import { mountScene } from "./scene.mjs";
 import { createConnection } from "./connection.mjs";
 import { bindDevices } from "./devices.mjs";
 import { createLivePanel } from "./live-panel.mjs";
+import { createUserClient } from "./user-ui.mjs";
 import { createVisionPanel } from "./vision-panel.mjs";
 import { mount as mountSession } from "./live-session.mjs";
 import { createMouthRenderer } from "./mouth-renderer.mjs";
-import { createReflex, audienceStatus } from "./reflex.mjs";
+import { audienceCaption, audienceStatus, composeAvatarPose, createReflex } from "./reflex.mjs";
+import { bindAcceptance } from "./acceptance.mjs";
 import { bindInspector } from "./inspector.mjs";
 import { bindPortraits } from "./portraits.mjs";
 
@@ -73,12 +75,15 @@ let view = createReplay();
 let cursor = 0;
 let mismatches = 0;
 let timer = null;
-let liveMode = document.body.dataset.mode === "live" || new URLSearchParams(location.search).get("live") === "1";
+const pageParams = new URLSearchParams(location.search);
+const userMode = pageParams.get("ui") === "user";
+let liveMode = document.body.dataset.mode === "live" || pageParams.get("live") === "1" || userMode;
 let liveView = { ...createReplay(), mouth: "closed" };
 let livePanel;
 let visionPanel;
 let liveSession;
 let connection;
+let userClient;
 let devices;
 let lastDrawing;
 let lastFaceDrawing;
@@ -171,15 +176,7 @@ function applyReflex(mark, sourceNow, receivedAt) {
 }
 
 function avatarPose(view) {
-  const local = motionLevel !== "off" ? reflex?.pose() : null;
-  const listening = ["ready", "listening", "waiting"].includes(view.state);
-  return {
-    ...view,
-    expression: (listening && local?.expression) || view.expression,
-    eyelid: local?.eyelid ?? "open",
-    gazeX: local?.gazeX ?? 0,
-    gazeY: local?.gazeY ?? 0,
-  };
+  return composeAvatarPose(view, motionLevel === "off" ? null : reflex?.pose());
 }
 
 function startFrameMeter() {
@@ -203,6 +200,11 @@ function stopFrameMeter() {
   frameMeter = undefined;
 }
 
+const checks = liveMode && !userMode ? bindAcceptance() : null;
+function reportTiming(mark) {
+  checks?.record(mark);
+  livePanel.timeline.timing(mark);
+}
 const inspector = bindInspector({
   trigger: teacherToggle,
   panel: document.querySelector("#developer-inspector"),
@@ -376,6 +378,8 @@ function drawAvatar(pose) {
     lastDrawing = lastFaceDrawing = undefined;
     stage.dataset.mouth = pose.mouth;
     stage.dataset.mouthOpening = String(pose.mouthLevel ?? 0);
+    stage.dataset.eyeExpression = pose.eyeExpression ?? pose.expression;
+    stage.dataset.eyelid = pose.eyelid;
     portraits.draw(context, pose);
     return;
   }
@@ -383,15 +387,21 @@ function drawAvatar(pose) {
   const requested = manifest.expressions[pose.expression];
   const expression = requested.layers.head && !images.has(requested.layers.head)
     ? manifest.expressions.neutral : requested;
+  const eyeExpression = pose.eyeExpression ?? pose.expression;
+  const eyes = manifest.expressions[eyeExpression] ?? expression;
   const layers = { ...manifest.base_layers, ...expression.layers };
   const animated = Boolean(liveMode && mouthRenderer && !anchors.checked && !reference.checked && images.has(layers.head));
   const unit = canvas.width / 480;
   const opening = pose.mouthLevel ?? 0;
-  const gazeKey = [Math.round((pose.gazeX ?? 0) * 8), Math.round((pose.gazeY ?? 0) * 8)].join(",");
-  const faceDrawing = [pose.expression, pose.eyelid, gazeKey, anchors.checked, reference.checked, images.size].join("/");
+  const gazeX = Math.round((pose.gazeX ?? 0) * 3 * unit);
+  const gazeY = Math.round((pose.gazeY ?? 0) * 1.5 * unit);
+  const faceDrawing = [pose.expression, eyeExpression, pose.eyelid, gazeX, gazeY,
+    anchors.checked, reference.checked, images.size].join("/");
   const drawing = [faceDrawing, pose.mouth, animated ? opening : ""].join("/");
   stage.dataset.mouth = pose.mouth;
   stage.dataset.mouthOpening = String(opening);
+  stage.dataset.eyeExpression = eyeExpression;
+  stage.dataset.eyelid = pose.eyelid;
   if (drawing === lastDrawing) return;
   lastDrawing = drawing;
 
@@ -409,16 +419,14 @@ function drawAvatar(pose) {
       context.drawImage(referenceImage, 0, 0);
     } else {
       if (!images.has(layers.head)) drawPlaceholder(pose);
-      if (pose.eyelid !== "open") delete layers.pupils;
-      const eyelid = expression.eyelids?.[pose.eyelid] ?? manifest.eyelids[pose.eyelid];
-      const gazeX = pose.gazeX ?? 0;
-      const gazeY = pose.gazeY ?? 0;
+      const { pupils = manifest.base_layers.pupils } = eyes.layers;
+      layers.pupils = pose.eyelid === "open" ? pupils : null;
+      const eyelid = eyes.eyelids?.[pose.eyelid] ?? manifest.eyelids[pose.eyelid];
       for (const [name, path] of [...Object.entries(layers), ["eyelid", eyelid]]) {
         const layer = images.get(path);
         if (!layer) continue;
         if (name === "pupils" && (gazeX !== 0 || gazeY !== 0)) {
-          // 瞳孔层按视觉状态做小幅镜像位移；这是反射环唯一直接改变人物像素的地方。
-          context.drawImage(layer, Math.round(gazeX * 10 * unit), Math.round(gazeY * 5 * unit));
+          context.drawImage(layer, gazeX, gazeY);
         } else {
           context.drawImage(layer, 0, 0);
         }
@@ -466,15 +474,18 @@ function render() {
     ? audienceStatus(pose)
     : [labels.state[pose.state], labels.expression[pose.expression], labels.scene[pose.scene]].join(" · ");
   if (stageStatus.textContent !== statusText) stageStatus.textContent = statusText;
-  const subtitle = displayed.caption || (liveMode && characterOpening) || "等待字幕";
-  if (caption.textContent !== subtitle) caption.textContent = subtitle;
+  const subtitle = liveMode
+    ? audienceCaption(displayed, characterOpening)
+    : displayed.caption || "等待字幕";
+  if (liveMode) renderSubtitle(displayed, subtitle);
+  else if (caption.textContent !== subtitle) caption.textContent = subtitle;
   notice.hidden = !displayed.notice;
   if (notice.textContent !== displayed.notice) notice.textContent = displayed.notice;
   drawAvatar(pose);
   if (liveMode && pose.state === "interrupted" && pose.mouth === "closed"
     && previousMouth && previousMouth !== "closed") {
     requestAnimationFrame((frameStartMs) => {
-      requestAnimationFrame((tMs) => livePanel.timeline.timing({ type: "mouth-closed", turnId: pose.turn, frameStartMs, tMs }));
+      requestAnimationFrame((tMs) => reportTiming({ type: "mouth-closed", turnId: pose.turn, frameStartMs, tMs }));
     });
   }
 
@@ -488,6 +499,69 @@ function render() {
   }
 }
 
+let scrollBox, jump, lastLines, lastSubtitle, followText = true;
+function setupConversationLayout() {
+  const get = selector => document.querySelector(selector);
+  scrollBox = document.createElement("div");
+  scrollBox.className = "dialog-scroll";
+  scrollBox.tabIndex = 0;
+  scrollBox.setAttribute("aria-label", "对话正文与记录");
+  scrollBox.setAttribute("role", "region");
+  get(".conversation-panel").prepend(scrollBox);
+  if (userMode) get(".header-actions").append(get("#end-session"));
+  scrollBox.append(get(".conversation-messages"), get("#conversation-history"), get("#user-tools"), get("#memory-manager"));
+  jump = document.createElement("button");
+  jump.type = "button";
+  jump.className = "latest-line";
+  jump.textContent = "回到最新 ↓";
+  jump.hidden = true;
+  get(".conversation-panel").append(jump);
+  jump.onclick = () => {
+    scrollBox.scrollTop = scrollBox.scrollHeight;
+    jump.hidden = true;
+    followText = true;
+  };
+  scrollBox.addEventListener("scroll", () => {
+    followText = scrollBox.scrollHeight - scrollBox.scrollTop - scrollBox.clientHeight < 24;
+    jump.hidden = followText;
+  });
+  get("#memory-toggle").addEventListener("click", () => requestAnimationFrame(() => {
+    const panel = get("#memory-manager");
+    if (!panel.hidden) panel.scrollIntoView({block:"nearest"});
+  }));
+  const viewport = window.visualViewport;
+  if (viewport) {
+    const resize = () => {
+      document.body.classList.toggle("keyboard-open", viewport.scale === 1 && viewport.height < window.innerHeight - 100); if (viewport.scale === 1) document.body.style.setProperty("--available", viewport.height + "px");
+    };
+    viewport.addEventListener("resize", resize);
+    resize();
+  }
+}
+
+function renderSubtitle(view, text) {
+  const lines = view.replyProgress?.interrupted ? null : view.replyProgress?.lines;
+  if (lastLines === lines && lastSubtitle === text) return;
+  lastLines = lines;
+  lastSubtitle = text;
+  if (!lines?.length) caption.textContent = text;
+  else {
+    const fragment = document.createDocumentFragment();
+    for (const [index, line] of lines.entries()) {
+      if (index) fragment.append("\n");
+      const span = document.createElement(line.status === "started" ? "mark" : "span");
+      span.textContent = line.text;
+      span.dataset.playback = line.status;
+      fragment.append(span);
+    }
+    caption.replaceChildren(fragment);
+  }
+  if (scrollBox && followText && !scrollBox.querySelector("details[open], #memory-manager:not([hidden])")) {
+    scrollBox.scrollTop = scrollBox.scrollHeight;
+  }
+}
+
+
 function setupLivePanel() {
   if (livePanel) return;
   document.querySelector("#live-controls").hidden = false;
@@ -495,19 +569,36 @@ function setupLivePanel() {
   document.querySelector("#offline-controls").hidden = true;
   document.querySelector("#avatar").setAttribute("aria-label", "数字人普绪喀");
   document.body.dataset.view = "live";
-  teacherToggle.hidden = false;
+  setupConversationLayout();
+  teacherToggle.hidden = userMode;
+  document.querySelector("#user-page-link").hidden = userMode;
+  if (userMode) {
+    document.body.dataset.interface = "user";
+    document.title = "和普绪喀聊聊";
+    userClient = createUserClient({
+      onEnd() {
+        dispose();
+        liveView = {
+          ...createReplay(), scene: liveView.scene, state: "closing",
+          caption: "对话已结束。", mouth: "closed", mouthLevel: 0,
+        };
+        livePanel.connection("ended", "对话已结束");
+        render();
+      },
+    });
+  }
   anchors.checked = reference.checked = false;
   visionPanel = createVisionPanel({ onAffect: setStageAffect });
   livePanel = createLivePanel({
     labels,
+    userMode,
     submit(value) {
       if (connection) return connection.submit(value);
       const text = value.trim();
       if (!text || !liveSession) return false;
-      liveSession.interrupt("input_text");
       return liveSession.emit("input.text", { input_id: crypto.randomUUID(), text });
     },
-    interrupt: () => liveSession?.interrupt(),
+    interrupt: () => liveSession?.interrupt("barge_in", undefined, "手动"),
     reconnect: () => connection?.open(),
     setVoice: (value) => liveSession?.setVoice(value),
     setVoiceId: (value) => liveSession?.setVoiceId(value),
@@ -529,11 +620,14 @@ export function mount(bootstrap, send, adapters = {}) {
   scheduleBlink();
   setupLivePanel();
   if (inspector.isOpen()) startFrameMeter();
+  userClient?.begin(bootstrap);
   livePanel.setup(bootstrap, ambientEnabled);
   visionPanel.resetHistory();
   visionPanel.show(Boolean(bootstrap.features.vision && navigator.mediaDevices));
   liveView = { ...createReplay(), scene: bootstrap.scene_id, mouth: "closed" };
+  checks?.resetSession();
   liveSession = mountSession(bootstrap, send, {
+    onAudit: checks?.record,
     createPlayer: adapters.createPlayer,
     // 用户此刻的倾听表情随字幕入队，绑定到该句；播放开始时才切过去。
     // 关闭动效或页面不可见时不提供，回退到语调基线。
@@ -548,15 +642,17 @@ export function mount(bootstrap, send, adapters = {}) {
       }
       if (!connection) livePanel.connection(next.connected ? "online" : "offline");
       livePanel.view(next, liveSession.getActiveTurn());
+      userClient?.view(next);
       if (next.connected) devices.ready();
       render();
     },
     onEvent(event, result) {
-      livePanel.timeline.event("收", event, result);
+      if (!userMode) livePanel.timeline.event("收", event, result);
       if (result === "handle" && event.type === "reply.text") livePanel.reply(event.text);
+      userClient?.observe(event, result);
       adapters.onEvent?.(event, result);
     },
-    onTiming: (mark) => livePanel.timeline.timing(mark),
+    onTiming: reportTiming,
   });
   function applyVisionState(entry) {
     const receivedAt = performance.now();
@@ -644,6 +740,8 @@ export function applyEvent(event) {
 }
 
 export function dispose() {
+  devices?.dispose();
+  devices = undefined;
   connection?.dispose();
   connection = undefined;
   // 关闭设备会同步触发 onCameraState("off")，它仍需重置表情控制器。
@@ -656,6 +754,7 @@ export function dispose() {
   setStageAffect(null);
   stopFrameMeter();
   liveSession?.dispose();
+  liveSession = undefined;
   const ambient = document.querySelector("#ambient");
   ambient.checked = false;
   ambient.dispatchEvent(new Event("change"));
@@ -809,9 +908,12 @@ async function initialize() {
         });
       },
       onStatus: (state, message) => livePanel.connection(state, message),
-      onSend: (event) => livePanel.timeline.event("发", event),
+      onSend(event) {
+        if (!userMode) livePanel.timeline.event("发", event);
+      },
       onUnconfirmed: (texts) => livePanel.recoverDraft(texts),
     });
+    if (pageParams.get("acceptance") === "1") checks?.open();
     connection.open();
     window.addEventListener("pagehide", dispose, { once: true });
   }
