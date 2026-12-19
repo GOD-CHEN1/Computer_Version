@@ -224,7 +224,7 @@ export PSYCHE_TTS_URL="http://127.0.0.1:18440"
 ./start-psyche.command --no-creds
 ```
 
-此时页面、摄像头视觉、内置安全短句和记忆 UI 可用；TTS 不可用时仍显示字幕。若当前分支已包含 PR #51 的离线文字启动项，还可以使用 `python start-psyche.py --offline`（不会读取凭据、不会加载外部生成/语音/视觉）。
+此时页面、摄像头视觉、内置安全短句和记忆 UI 可用；TTS 不可用时仍显示字幕。还可以使用 `python start-psyche.py --offline`（PR #51 已合入；不会读取凭据、不会加载外部生成/语音/视觉）。
 
 ---
 
@@ -255,7 +255,7 @@ export PSYCHE_TTS_URL="http://127.0.0.1:18440"
 | `--no-creds` | 跳过凭据 CSV，保留当前环境变量 |
 | `--creds PATH` | 指定 DashScope 凭据 CSV |
 | `--host 0.0.0.0` | 允许局域网访问（需自行处理防火墙/HTTPS） |
-| `--offline` | （PR #51 合入后）仅本地文字，禁用外部生成、语音和视觉 |
+| `--offline` | 仅本地文字，禁用外部生成、语音和视觉（PR #51 已合入） |
 
 ### 4.2 启动后的三项检查
 
