@@ -24,7 +24,7 @@ flowchart LR
     subgraph Browser["浏览器（本机）"]
         UI["web/avatar-preview<br/>数字人页 / 协议预览"]
         VR["vision/runtime<br/>MediaPipe 478/52 + 弱线索事件"]
-        MIC["wanghao/web/audio<br/>麦克风 PCM 采集"]
+        MIC["web/audio<br/>麦克风 PCM 采集"]
         AV["数字人表演/场景/视觉面板"]
         UI --- VR
         UI --- MIC
@@ -55,7 +55,7 @@ flowchart LR
     MEDIA --> LAB
     MEDIA --> CLOUD
     CONV --> LLM
-    APP -->|"/contracts /vision /assets /web /wanghao/web/audio"| Browser
+    APP -->|"/contracts /vision /assets /web"| Browser
 ```
 
 **边界要点**：
@@ -64,7 +64,7 @@ flowchart LR
 - `app/__init__.py` 负责 HTTP 路由、同源校验、匿名 Cookie 身份（`user_id`）、静态资源与 WebSocket 挂载；不是生产账号系统。
 - `app/transport.py` 管理单个 WebSocket 会话的生命周期、话语聚合、回合状态机、并发槽位、音频队列与取消；不直接决定心理策略。
 - `conversation/` 是确定性规则与可选 LLM 的组合层：安全路由、回复模式、生成/审核、记忆与摘要；所有安全分支在调用模型之前完成。
-- `app/media.py` 统一 ASR/TTS provider 选择与退化；语音细节（IndexTTS 三音色、情绪、叠字、笑声、取消队列）在 `wanghao/voice/lab.py` 与 `wanghao/tools/voice/lab_tts_server.py`，`voice/` 只是兼容转发层。
+- `app/media.py` 统一 ASR/TTS provider 选择与退化；语音细节（IndexTTS 三音色、情绪、叠字、笑声、取消队列）在 `voice/lab.py`、`voice/tts.py`、`voice/asr/` 与 `tools/voice/lab_tts_server.py`。`voice/` 为唯一服务端语音包，`web/audio/` 为唯一浏览器音频模块。
 
 ## 3. 一轮对话的数据流
 
@@ -92,21 +92,19 @@ flowchart LR
 | `app/` | Flask 应用、HTTP 路由、WebSocket 传输、会话/回合状态机、媒体适配、旧联调模板 | `create_app`、`serve`、`Media.from_environment` |
 | `conversation/` | 确定性路由、政策/提示词、生成/审核 provider、长对话轮次层、SQLite 记忆、七字段摘要 | `service.respond/configure/health`、`policy.yml`、`prompts/`、`memory.py`、`summary.py` |
 | `vision/` | 浏览器端视觉运行时、质量/基线/聚合/评估、训练与标注流程、测试与文档 | `runtime/index.js`、`worker.classic.js`（生成物）、`evaluation/`、`training/` |
-| `wanghao/` | 语音线主体实现：ASR 流式包、云端/实验室 TTS 客户端与服务端、浏览器音频采集/播放、语音工具与测试 | `voice/lab.py`、`voice/tts.py`、`voice/asr/`、`tools/voice/lab_tts_server.py` |
-| `voice/` | 兼容转发到 `wanghao.voice` 的薄层 | 不复制第二份实现 |
-| `web/` | 数字人 live/离线预览前端、播放器、设备接入、反射、场景与视觉/开发面板 | `avatar-preview/` ES 模块；`web/audio/` 兼容旧页 |
+| `voice/` | 语音域主模块：ASR 流式包、云端/实验室 TTS 客户端、实验室 TTS 服务端接口与联调台 | `voice/asr/`、`voice/tts.py`、`voice/lab.py`、`voice/live_server.py` |
+| `web/` | 数字人 live/离线预览前端、播放器、设备接入、反射、场景与面板；浏览器音频采集/播放 | `avatar-preview/` ES 模块；`web/audio/` 采集/播放（原兼容层已合并） |
 | `contracts/` | 唯一机读事件契约与回放样例 | `events.v1.json`、`examples.v1.json` |
-| `tools/` | 启动逻辑、契约/长对话回放、SSH 隧道、旧 live/preview 工具、浏览器核验 | `run_local_demo.py`、`replay_contract.py`、`replay_long_dialogue.py` |
+| `tools/` | 启动逻辑、契约/长对话回放、SSH 隧道、语音工具与实验室 TTS 服务端、旧 live/preview 工具 | `run_local_demo.py`、`replay_contract.py`、`tools/voice/`、`tools/asr/feed_wav.py` |
 | `devpack/` | 跨平台安装脚本、自检、忽略 env 文件读取、实验室语音配置模板 | `setup.ps1`、`setup.sh`、`check_env.py`、`envfile.py` |
-| `assets/` | 数字人分层素材/表情/嘴型/眼睑、场景光照与环境声 | 原始素材索引 `manifest.json` |
-| `tests/` | Python 单元/集成/devpack 测试、Node web 测试、固定夹具 | `tests/conversation/`、`tests/integration/`、`tests/web/`、`tests/fixtures/` |
-| `members/` | 成员说明、脱敏部署日志、证据与模板（不放第二份运行代码） | `members/<name>/logs/`、`evidence/` |
+| `assets/` | 数字人素材、场景光照与环境声、三音色成品音频 | `assets/avatar/`、`assets/scene/`、`assets/voice/final/` |
+| `tests/` | Python 单元/集成/devpack/语音测试、Node web 测试、固定夹具 | `tests/conversation/`、`tests/integration/`、`tests/devpack/`、`tests/voice/`、`tests/web/` |
+| `members/` | 成员说明、脱敏部署日志、证据与模板；视觉个人文档与调研 | `members/<name>/logs/`、`evidence/`、`members/wangjie/docs/` |
 | `reports/` | 语音基线、长文本指标与探针报告 | `reports/voice/` |
-| `docs/` | 设计、协议、部署、心理学依据、发布记录与历史文档 | 索引见 [docs/README.md](README.md) |
-| `wangjie/` | 视觉线个人调研/环境/交接文档（运行时代码在 `vision/`） | 历史/过程材料 |
+| `docs/` | 设计、协议、部署、语音调参、心理学依据、发布记录与历史文档 | 索引见 [docs/README.md](README.md)；语音文档在 `docs/voice/` |
 | `.github/` | PR 模板与 `contract` CI workflow | `workflows/contract.yml` |
 
-**不要随意移动的路径**：`app/`、`conversation/`、`vision/`、`web/`、`wanghao/`、`voice/`、`contracts/`、`tools/`、`devpack/`、`tests/`、`members/wangjie/evidence/` 与根目录启动脚本被导入、路由、测试、契约或 CI 直接引用；本次工程化重构只新增入口/元数据文档，不搬迁代码路径。`docs/lab-tts-final-guide.md` 中若干常量字符串也被 `tests/devpack/test_devpack.py` 断言保护。
+**架构边界（2026-12-19 架构重构）**：原个人顶层目录已归并到领域目录——`wanghao/voice` → `voice/`，`wanghao/web/audio` → `web/audio/`，`wanghao/tools/*` → `tools/`，`wanghao/tests/voice` → `tests/voice/`，`wanghao/assets/voice/final` → `assets/voice/final/`，`wanghao/docs` → `docs/voice/`，`wangjie/` → `members/wangjie/`（工作记录 `members/wangjie/vision-worklog.md`）。当前模块化目录为 `app/`、`conversation/`、`vision/`、`voice/`、`web/`、`contracts/`、`tools/`、`devpack/`、`tests/`、`assets/`、`docs/`、`members/`、`reports/`；后续移动模块需同步更新导入、路由、测试与 CI。`docs/lab-tts-final-guide.md` 中若干常量字符串仍被 `tests/devpack/test_devpack.py` 断言保护。
 
 ## 5. 降级与容错矩阵
 
@@ -126,7 +124,7 @@ flowchart LR
 | `requirements-live.txt` | 本地页面 + WS + 云端客户端（Flask / flask-sock / simple-websocket / dashscope） | 是（devpack 安装这一份） |
 | `requirements.txt` | CI 与测试基线（Flask、Flask-Sock、Pillow、pytest 及锁定传递依赖） | 运行测试/CI 需要 |
 | `requirements-cv.txt` | 离线训练/旧 YOLO+ByteTrack 工具的重依赖（torch/ultralytics/OpenCV 等） | 否；浏览器端视觉不需要 |
-| `wanghao/requirements-asr.txt` | 可选 FunASR 依赖（需先装 `torch==2.14.1`，见 `devpack/setup.* -WithAsr`） | 否；不装则文字输入 |
+| `requirements-asr.txt` | 可选 FunASR 依赖（需先装 `torch==2.14.1`，见 `devpack/setup.* -WithAsr`） | 否；不装则文字输入 |
 | `vision/training/v2/requirements.txt` | v2 训练/评估辅助依赖 | 否 |
 
 > `devpack` 默认只装 `requirements-live.txt`，用于直接运行页面与实验室/云端语音；要运行完整 pytest，请另装 `requirements.txt`（或使用已有开发环境）。
@@ -152,7 +150,7 @@ flowchart LR
 
 > `devpack` 默认只安装 `requirements-live.txt`；要运行完整 pytest，请另装 `requirements.txt`。
 
-CI（`.github/workflows/contract.yml`）：`contract` job 在 Ubuntu 24.04 + Python 3.11 安装 `requirements.txt`，执行 `pip check`、契约回放与 pytest；`vision-node` job 在 Ubuntu 24.04 + Node 20 执行 Worker `--check` 与 Node 测试。2026-12-19 发布记录（`dfc3246`）显示本地 Windows 复验 pytest 1524 passed / 1 skipped、Node 371 passed、契约 5/5、worker 检查 3280 行；本次工程化重构为文档/元数据改动，不改运行时代码，结果以实际运行的 PR/CI 为准。
+CI（`.github/workflows/contract.yml`）：`contract` job 在 Ubuntu 24.04 + Python 3.11 安装 `requirements.txt`，执行 `pip check`、契约回放与 pytest；`vision-node` job 在 Ubuntu 24.04 + Node 20 执行 Worker `--check` 与 Node 测试。2026-12-19 发布记录（`dfc3246`）显示本地 Windows 复验 pytest 1524 passed / 1 skipped、Node 371 passed、契约 5/5、worker 检查 3280 行；随后的架构重构只归并路径与导入/文档引用，不改业务逻辑，结果以实际运行的 PR/CI 为准。
 
 ## 8. 当前明确未接线或仅为设计的能力
 

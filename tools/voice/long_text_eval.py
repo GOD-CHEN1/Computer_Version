@@ -6,10 +6,10 @@
 拼接静音算成模型的长停顿。
 
 用法：
-  python3 wanghao/tools/voice/long_text_eval.py --limit 1          # 冒烟
-  python3 wanghao/tools/voice/long_text_eval.py --resume           # 全量
-  python3 wanghao/tools/voice/long_text_eval.py --analyse-only     # 只重算指标
-  python3 wanghao/tools/voice/long_text_eval.py --analyse-only --only-existing \\
+  python3 tools/voice/long_text_eval.py --limit 1          # 冒烟
+  python3 tools/voice/long_text_eval.py --resume           # 全量
+  python3 tools/voice/long_text_eval.py --analyse-only     # 只重算指标
+  python3 tools/voice/long_text_eval.py --analyse-only --only-existing \\
       --asr auto --asr-model /path/to/ct2-model                   # 用现成 WAV 补 CER
 
 ASR 默认 auto：依次尝试 faster-whisper、openai-whisper、mlx-whisper；装了哪个
@@ -42,7 +42,7 @@ from urllib.parse import unquote_plus
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 

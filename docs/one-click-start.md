@@ -20,7 +20,7 @@ Windows 如果 `python` 指向 Microsoft Store 的占位程序，请用：
 py -3 -m pip install -r requirements-live.txt
 ```
 
-`requirements-live.txt` 只包含网页、WebSocket 和 DashScope 客户端。需要麦克风 ASR 时，再按 `wanghao/requirements-asr.txt` 安装 FunASR；不装也能用文字输入和摄像头，ASR 会自动降级。
+`requirements-live.txt` 只包含网页、WebSocket 和 DashScope 客户端。需要麦克风 ASR 时，再按 `requirements-asr.txt` 安装 FunASR；不装也能用文字输入和摄像头，ASR 会自动降级。
 
 ## 2. 准备 DashScope 凭据（可选）
 

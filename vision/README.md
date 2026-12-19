@@ -6,8 +6,8 @@
 > 周六：接摄像头事件、置信度和画面质量，记录版本。
 > 周日：接郭子毅交付物，完成至少 24 段标注片段的有无视觉对照与故障回退。
 
-> 📌 进度、未完成任务与交付入口汇总在 [`wangjie/README.md`](../wangjie/README.md)；
-> 调研/环境/交接文档在 [`wangjie/docs/`](../wangjie/docs/)。
+> 📌 进度、未完成任务与交付入口汇总在 [`members/wangjie/vision-worklog.md`](../members/wangjie/vision-worklog.md)；
+> 调研/环境/交接文档在 [`members/wangjie/docs/`](../members/wangjie/docs/)。
 
 ## 目录
 
@@ -44,7 +44,7 @@ vision/
 └── README.md              本文件
 ```
 
-文档（调研 / 环境 / 交接单）在 [`wangjie/docs/`](../wangjie/docs/)。
+文档（调研 / 环境 / 交接单）在 [`members/wangjie/docs/`](../members/wangjie/docs/)。
 
 ## 接口边界（谁负责什么）
 
@@ -145,7 +145,7 @@ Pages 的限制：需要能连外网（模型走 CDN）；摄像头需要 https 
 | `models/wasm/vision_wasm_module_internal.{wasm,js}` | 14.0 MB / 321 KB | 同上（`useModule` 时才用） |
 
 `face_landmarker.task` 的 SHA-256：`64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`
-（基线要求"小组共享权重时记下来源和 SHA-256"，换版本时同步更新这里与 `../wangjie/docs/environment.md`）。
+（基线要求"小组共享权重时记下来源和 SHA-256"，换版本时同步更新这里与 `../members/wangjie/docs/environment.md`）。
 
 `demo.html` / `replay.html` 默认先加载本地资产，失败时自动回退到 CDN，所以断网也能跑。
 

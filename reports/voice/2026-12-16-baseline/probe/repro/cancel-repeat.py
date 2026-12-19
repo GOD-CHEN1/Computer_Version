@@ -8,7 +8,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(".").resolve()))
-from wanghao.voice import lab  # noqa: E402
+from voice import lab  # noqa: E402
 
 TEXT = "嗯，我在。你不用急着说清楚，想到哪儿说到哪儿就行。"
 ROUNDS = 20

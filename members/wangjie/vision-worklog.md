@@ -9,7 +9,7 @@
 
 ```
 wangjie/
-  README.md            本文件：职责、跑法、交付入口、进度与未完成
+  vision-worklog.md     本文件：职责、跑法、交付入口、进度与未完成
   docs/
     research.md        前期调研：契约硬规则、MediaPipe API 事实、事件映射、24 段实验设计、风险
     environment.md     本机环境记录：3.11.11 基线、实测帧率与冷启动、参数冻结值、踩过的坑
@@ -82,14 +82,14 @@ node vision/tools/build_worker.mjs
 | 接上家（郭子毅 `predict.py`） | 完成 | `model_result_adapter.py`：权重包核对（M6）+ 结果转 `model_result`；`unknown` 不发事件；已用上游 fixture 端到端跑通 |
 | 端到端联调（Flask transport） | 完成 | 2026-11-29：真 WebSocket + 真 cookie 会话；高置信视觉把 `turn.state` 置为 `expression=attentive`，低置信不触发；无 `session.error` |
 | 给下家（陈跃权页面） | 完成 | `attach.js` 一行接入；已内置 `transport.py` 的 `quality=good && confidence≥0.5 && seq 严格递增` 门槛 |
-| M7 24 段采集方案 | 完成 | wangjie/docs/collection-plan.md：4 组×6 段、台词脚本、标注流程、打点分工 |
+| M7 24 段采集方案 | 完成 | members/wangjie/docs/collection-plan.md：4 组×6 段、台词脚本、标注流程、打点分工 |
 | M2 加载期校准 | 完成 | `calibrate.js` + `onCalibration`；6 项单测 |
 | M3 回视/视线代理 | 完成 | `eyeGaze()` + `lookingAtCamera`；含单测 |
 | M5 滑窗口径 | 完成 | `windowMs=600`，`window.mean/activeRatio` 进调试快照 |
 | M1 固定时间轴替身 | 完成 | `runtime/timeline.js` + `timeline.html` + `tests/fixtures/timeline-demo.json`；6 项单测；支持只打印 / 直连 WebSocket |
 | M4 调试依据输出 | 完成 | `onDebug` / `vision.lastDebug`：raw、smoothed、yaw、quality、reasons、brightness、faceRatio；含 1 项单测 |
 | 24 段对照的指标与格式 | 完成 | `evaluation/metrics.py` 可出四类指标；样例日志跑通 |
-| 文档 | 完成 | `wangjie/docs/` 三份 |
+| 文档 | 完成 | `members/wangjie/docs/` 三份 |
 
 | 表情分类器可注入（接郭子毅权重） | 进行中 | emotion-model.js 提供 validateBundle + createOnnxClassifier；preprocess.js 对齐训练规格并有跨语言测试；真实权重未到，ONNX 运行时由页面注入 |
 

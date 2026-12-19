@@ -52,8 +52,8 @@
 
 - 视觉：`vision/README.md`（目录与接口说明，部分测试数/未实现清单为旧快照）、`vision/docs/integration.md`、`vision/docs/validation-protocol.md`、`vision/docs/vision-state-12s.md`、`vision/docs/replay-events.md`、`vision/docs/acceptance.md`、`vision/docs/lk-optical-flow-chapter.md`（光流法算法章节/运行时未交付边界）、`vision/docs/open-issues/`
 - 对话：`conversation/README.md`（记忆/摘要/接口细节，部分描述与实际接线有差异，以 `conversation/` 代码与 `docs/architecture.md` 为准）
-- 语音：`wanghao/voice/README.md`、`wanghao/voice/asr/README.md`、`wanghao/docs/`、`docs/lab-tts-final-guide.md`
-- 视觉个人材料：`wangjie/README.md`、`wangjie/docs/`
+- 语音：`voice/README.md`、`voice/asr/README.md`、`docs/voice/`、`docs/lab-tts-final-guide.md`
+- 视觉个人材料：`members/wangjie/README.md`、`members/wangjie/vision-worklog.md`、`members/wangjie/docs/`
 - 成员与日志：`members/README.md`、`members/<name>/README.md`、`members/<name>/logs/`
 
 ## 5. 文档写作与检查约定

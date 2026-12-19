@@ -31,8 +31,8 @@ REQUIRED_FILES = (
     "contracts/events.v1.json",
     "web/avatar-preview/index.html",
     "vision/runtime/worker.classic.js",
-    "wanghao/voice/lab.py",
-    "wanghao/voice/tts.py",
+    "voice/lab.py",
+    "voice/tts.py",
 )
 
 

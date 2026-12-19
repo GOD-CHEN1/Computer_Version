@@ -7,7 +7,7 @@
 渲染一组对照，先听时长有没有被拉长、句间停顿是不是自然。
 
 用法：
-  ~/.cache/cloud-venv/bin/python wanghao/tools/voice/audition_delivery.py \
+  ~/.cache/cloud-venv/bin/python tools/voice/audition_delivery.py \
       --creds "<控制台导出的 csv>" --out-dir /tmp/voice-audition
 
 不打印凭据；凭据只在 load_creds 里读一次。产物：wavs/*.wav、

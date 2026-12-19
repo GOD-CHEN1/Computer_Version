@@ -1,6 +1,6 @@
 # 语音试听小工具
 
-五个只依赖 Python 标准库的小工具（生成器额外依赖 qwen-tts 环境），配合 [语音调音手册](../../docs/voice-tuning.md) 使用。现成样例见 [`assets/voice/demos/qwen3tts/index.html`](../../assets/voice/demos/qwen3tts/index.html)（本地真模型）和 [`assets/voice/demos/edge/index.html`](../../assets/voice/demos/edge/index.html)（Edge 参考音色）。
+五个只依赖 Python 标准库的小工具（生成器额外依赖 qwen-tts 环境），配合 [语音调音手册](../../docs/voice/voice-tuning.md) 使用。现成样例见 `assets/voice/demos/qwen3tts/index.html`（本地生成、未入库）（本地真模型）和 `assets/voice/demos/edge/index.html`（本地生成、未入库）（Edge 参考音色）。
 
 ## 1. 检查 WAV 样本
 

@@ -55,7 +55,7 @@ Flask 在服务端按用户分区生成可重复的 `request_id`。聊天写入�
 
 ## 3. 王皓 → 陈尧武、陈跃权
 
-代码在 `wanghao/` 下（按人分目录，便于最后统一组装）。下表的导入路径不变：仓库根
+代码按模块放在 `voice/`、`web/audio/`、`tools/voice/`、`tests/voice/` 等目录。下表的导入路径不变：仓库根
 `voice/`、`web/audio/` 是一行转发，`from voice.asr import open_stream` 与
 `/web/audio/index.js` 照旧可用。
 

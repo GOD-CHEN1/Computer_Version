@@ -15,6 +15,10 @@
   - 未改动运行时代码、契约路径与启动入口。
 - **2026-12-19 光流法创新说明补充（文档）**
   - 在 `README.md` 与 `docs/innovation.md` 补充 LK 稀疏光流 + 头部运动补偿 + RANSAC 局部残差 + DTW 离线对齐的方法、参数与接口说明，并明确主线仅入库算法章节/离线工具/`extras.lk`/`fuseClipLK` 接口，运行时 `lk.js`/`startVision({lk:true})`/A0–A3 对照未交付、实验分支未核验。
+- **2026-12-19 main 架构重构（领域目录归并）**
+  - 移除个人姓名顶层目录 `wanghao/`、`wangjie/`：语音服务端归并到 `voice/`（真实包，替换原兼容转发）、浏览器音频归并到 `web/audio/`、语音工具归并到 `tools/voice/` 与 `tools/asr/`、语音测试归并到 `tests/voice/`、配音成品归并到 `assets/voice/final/`、语音文档归并到 `docs/voice/`；视觉个人文档归并到 `members/wangjie/`（工作记录 `vision-worklog.md`）。
+  - 同步更新 `app/__init__.py` 的 `/web/audio/...` 静态路由、`web/avatar-preview` 与 `app/static` 引用、`devpack` 检查/ASR 依赖路径、`tools/voice` 与 `tests/voice` 的导入和根路径、README/架构/部署文档与测试。
+  - 业务逻辑与接口契约未变，仅调整模块路径、导入、静态路由与文档引用。
 
 ## [2026-12-19]
 

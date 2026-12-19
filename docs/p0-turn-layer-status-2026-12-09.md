@@ -8,7 +8,7 @@
 |---|---|---|
 | 1. UtteranceBuffer | ASR 片段按 `input_id` 聚成逻辑话轮；hold 到期、明确结束或 5 分钟硬上限才提交一次；能量 VAD 仍报有声时不提前提交 | `conversation/turn_taking.py`、`app/transport.py` |
 | 2. 七态与前端不误取消 | 服务端发 `listening/waiting/preparing/speaking/ready/interrupted/closing`；只有新 `preparing` 才允许顶掉旧回合，`listening/waiting/ready/closing` 不再触发取消 | `app/transport.py`、`web/avatar-preview/live-session.mjs`、`web/avatar-preview/replay.mjs` |
-| 3. hold 使用真实末次发声 | `SegmentInfo.last_voice_t_ms` + `last_voice_at_from_media()`；700 ms endpoint 尾静音不再算作用户说话 | `wanghao/voice/asr/stream.py`、`conversation/turn_taking.py` |
+| 3. hold 使用真实末次发声 | `SegmentInfo.last_voice_t_ms` + `last_voice_at_from_media()`；700 ms endpoint 尾静音不再算作用户说话 | `voice/asr/stream.py`、`conversation/turn_taking.py` |
 | 4. brief / extended | brief 默认（1–3 句、≤180 字）；明确总结/方法/练习请求或 ≥260 字长独白才 extended（6–12 句、300–600 字）；两种模式都最多一个问题；extended 使用 2000 token、60 s 单请求超时、90 s 回合预算 | `conversation/policy.yml`、`conversation/service.py`、`conversation/provider.py`、`conversation/deadline.py`、`conversation/prompts/` |
 | 5. 七字段摘要 + provenance | 人物/事件/目标/承诺/禁忌/情绪走向/上次停在哪；每条带 `turn_ids` 与 `ts`；按 40/150 分层；创伤、诊断、用药、视觉推断整轮排除；摘要不新增 v1 事件 | `conversation/summary.py`、`conversation/memory.py`、`conversation/fixture_memory.py` |
 | 6. 22050 Hz | 契约 `output_rate` 增加 22050，播放端同步接受 | `contracts/events.v1.json`、`web/avatar-preview/player.mjs`、`tests/integration/test_media.py` |
@@ -17,7 +17,7 @@
 ## 验证结果
 
 ```bash
-python -m pytest -q --ignore=wanghao/tests/voice/test_long_text_metrics.py
+python -m pytest -q --ignore=tests/voice/test_long_text_metrics.py
 # 367 passed
 
 python tools/replay_long_dialogue.py --set t5
