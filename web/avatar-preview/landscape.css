@@ -1,0 +1,58 @@
+.scenery-choice {
+  width:min(410px,92vw);padding:0;border:0;border-radius:24px;
+  background:#fffcf5;color:#303e30;box-shadow:0 20px 90px #13221945;
+}
+.scenery-choice::backdrop {background:#1723185e;backdrop-filter:blur(5px)}
+.view-strip {height:clamp(75px,19vh,145px);overflow:hidden}
+.view-strip img {width:100%;height:100%;object-fit:cover;object-position:center 47%}
+.choice-body {padding:22px 25px 14px}
+.choice-body h2 {font-size:1.24rem;letter-spacing:.02em}
+.choice-body p {font-size:.9rem;line-height:1.8;color:#596353;margin:10px 0 18px}
+.choice-body button {display:block;width:100%;margin-top:8px;min-height:44px;border-radius:14px;font-size:.93rem}
+.choice-body .capture-view {background:#405d48;color:white;border-color:#405d48}
+.choice-body .keep-room {border:none;background:transparent;color:#526456;font-size:.85rem}
+.scenery-layer,.scenery-layer img,.scenery-layer i,.scenery-loading {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.scenery-layer {overflow:hidden;animation:reveal-scene .8s ease-out}
+.scenery-layer ~ .stage-room {visibility:hidden}
+.scenery-layer ~ .stage-aura {opacity:.14!important}
+.scenery-layer img {display:block;object-fit:cover;object-position:center 50%}
+.scenery-layer[data-kind=dian] img {object-position:center 53%}
+.scenery-layer[data-kind=urban] img {object-position:center 64%}
+.scenery-layer:not([data-kind=lake],[data-kind=dian],[data-kind=room]) i {display:none}
+.scenery-layer[data-tone=night] img {filter:brightness(.58) saturate(.75)}
+.scenery-layer[data-tone=dawn] img {filter:brightness(.9)}
+.scenery-layer[data-tone=sunset] img {filter:sepia(.23)}
+#stage[data-weather=cloudy] .scenery-layer,#stage[data-weather=rain] .scenery-layer {filter:brightness(.86) saturate(.76)}
+.pick-photo summary {text-align:center;cursor:pointer;padding:10px 0;margin-top:6px;font-size:14px}
+.pick-photo div {display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:6px}
+.pick-photo button {margin:0;padding:0 0 5px;overflow:hidden;font-size:13px}
+.pick-photo img {display:block;width:100%;height:72px;object-fit:cover;margin-bottom:4px}
+.pick-photo button:hover {background:#dce9d9}
+.scenery-choice {max-height:90vh}
+.scenery-layer[data-kind=room]::after {display:none}
+.scenery-layer i {
+  background:repeating-linear-gradient(177deg,transparent 0 8px,#fff4cb44 9px,transparent 10px 18px);
+  mask-image:radial-gradient(ellipse 22% 16% at 25% 80%,black,transparent);
+  animation:stream 7s ease-in-out infinite alternate;
+}
+.scenery-layer[data-kind="room"] i {background:radial-gradient(ellipse at 23% 18%,#fffddf77,transparent 52%);mask-image:none}
+.scenery-layer::after {content:"";position:absolute;inset:0;background:radial-gradient(ellipse 40% 8% at 15% 54%,#fff5,transparent),radial-gradient(ellipse 28% 5% at 80% 60%,#fff4,transparent);animation:mist 18s ease-in-out infinite alternate}
+.scenery-layer[data-light="night"]::after {opacity:.3}
+#stage[data-weather=rain] .scenery-layer::after {background:repeating-linear-gradient(100deg,#cde3f355 0 1px,transparent 2px 39px);mask-image:repeating-linear-gradient(179deg,#000 0px,transparent 22px 64px);animation:drizzle 1.5s linear infinite}
+#stage .scenery-badge {position:absolute;z-index:4;right:12px;top:12px;max-width:70%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border:1px solid #fff7;color:#243e33;background:#fffdf1dc;border-radius:20px;padding:6px 12px;min-height:32px;font-size:.8rem}
+.scenery-note:not(:empty) {position:absolute;z-index:5;bottom:12px;right:10px;background:#243d35e8;color:white;border-radius:10px;font-size:13px;padding:7px 12px;max-width:70%}
+.scenery-loading:not([hidden]) {z-index:6;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;background:#243e3abb;backdrop-filter:blur(9px);color:white;pointer-events:auto}
+.scenery-loading i {width:46px;height:46px;border:2px solid #fff5;border-top-color:#ffe4a7;border-radius:50%;animation:turn 1.2s linear infinite}
+.scenery-loading button {background:#fff2;border:1px solid #fff9;color:white}
+body[data-interface="user"] #camera-frame {display:none!important}
+#stage .scenery-loading button[hidden]{display:none}
+@keyframes turn{to{transform:rotate(360deg)}}
+@keyframes stream{to{transform:translate(4%,1.5%);opacity:.45}}
+@keyframes mist{to{transform:translateX(15%)}}
+@keyframes drizzle{to{mask-position:0 64px}}
+@keyframes reveal-scene{from{opacity:.15}}
+body:is([data-motion="off"],[data-motion="reduce"]) :is(.scenery-layer,.scenery-layer i,.scenery-loading i),
+body:is([data-motion="off"],[data-motion="reduce"]) .scenery-layer::after{animation:none}
+@media(prefers-reduced-motion:reduce){
+  .scenery-layer,.scenery-layer i,.scenery-loading i,.scenery-layer::after{animation:none}
+}

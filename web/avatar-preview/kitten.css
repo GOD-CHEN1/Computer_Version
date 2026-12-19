@@ -1,0 +1,36 @@
+#stage button.room-kitten {
+ position:absolute;left:10%;bottom:21%;translate:-50% 0;width:min(16%,33cqh);
+ padding:0;background:transparent;border:0;box-shadow:none;z-index:3;isolation:isolate;
+ min-width:0;min-height:0;height:auto;display:block;cursor:pointer;overflow:visible;
+}
+#stage .room-kitten[hidden]{display:none}
+#stage .room-kitten::before{
+ content:"";position:absolute;inset:76% 5% -3% -1%;
+ background:radial-gradient(ellipse,#391a0aca,transparent 71%);filter:blur(3px);z-index:-1
+}
+#stage .room-kitten img,#stage .room-kitten canvas{
+ display:block;width:100%;height:auto;filter:saturate(.82) brightness(.93) drop-shadow(0 3px 2px #44291866);
+ pointer-events:none
+}
+#stage .room-kitten canvas{position:absolute;inset:0;height:100%;transform:none;translate:none}
+#stage .room-kitten:focus-visible{outline:2px solid white;outline-offset:3px}
+#stage.shade .room-kitten{filter:brightness(.84) saturate(.9)}
+#stage .room-kitten b{position:absolute;top:-30%;left:64%;opacity:0;color:#a85436;font:26px serif;text-shadow:0 1px 4px white}
+
+/* Chair seat at (258, 849) in room.jpg. Keep the same anchor for both cover axes. */
+#stage:has(.scenery-layer[data-kind="room"]) {
+  --seat-x:16.125%;
+  --seat-y:clamp(70.75cqh,calc(50cqh + 15.5625cqw),min(82cqh,100cqh - 34px));
+  --photo-unit:max(.0625cqw,.08333333cqh);
+}
+#stage .scenery-layer[data-kind="room"] img {
+  object-position:var(--seat-x) calc(var(--seat-y) - 849 * var(--photo-unit));
+}
+#stage button.room-kitten.sunlit {
+  left:var(--seat-x);
+  width:min(calc(164 * var(--photo-unit)),15cqw,29cqh);
+  bottom:calc(100% - var(--seat-y));
+  /* The near armrest and draped fabric are in front of the cat. */
+  clip-path:polygon(-10% -100%,110% -100%,110% 82%,85% 88%,86% 100%,0% 116%,-10% 116%);
+}
+#stage .room-kitten.sunlit::before {inset:79% 9% -1% 3%}

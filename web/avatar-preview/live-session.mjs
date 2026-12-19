@@ -41,7 +41,7 @@ export function mount(bootstrap, send, {
   let voiceRequest = 0;
   let timeout;
   let mouth = "closed";
-  let mouthLevel = 0;
+  let mouthLevel = 0, mouthTone = 0.45, jawLevel = 0;
   let smoothedLevel = 0;
   let levelAt = 0;
   const transcriptSegments = new Map();
@@ -63,7 +63,7 @@ export function mount(bootstrap, send, {
   const publish = (change) => {
     const sentence = head();
     const voiceQueued = Boolean(sentence?.voice && !sentence.fallback && sentence.turn === view.turn);
-    onView({ ...view, mouth, mouthLevel, transcript, transcriptDraft, replyProgress, connected, voiceQueued }, change);
+    onView({ ...view, mouth, mouthLevel, mouthTone, jawLevel, transcript, transcriptDraft, replyProgress, connected, voiceQueued }, change);
   };
   const reduce = (message) => applyFrame(view, { message });
   // 这些集合只增不删会随 30 分钟长会话单调增长；重连时整段连接状态已作废。
@@ -119,6 +119,8 @@ export function mount(bootstrap, send, {
     queue.delete(entry.key);
     clearTimeout(timeout);
     mouth = "closed";
+    mouthTone = 0.45;
+    jawLevel = 0;
     mouthLevel = 0;
     reduce(message("reply.playback", { turn_id: entry.turn, sentence_id: entry.sentence, state }));
     view.playback = null;
@@ -147,6 +149,8 @@ export function mount(bootstrap, send, {
       spoken.add(key);
       onAudit?.({type:"started", turnId:turn, tMs:time});
       mouth = "slightly_open";
+      mouthTone = 0.45;
+      jawLevel = 0;
       mouthLevel = smoothedLevel = 0.08;
       levelAt = time;
       reduce(message("reply.playback", { turn_id: turn, sentence_id: sentence, state }));
@@ -161,7 +165,7 @@ export function mount(bootstrap, send, {
     }
   }
 
-  function onLevel(turn, sentence, value, time = performance.now()) {
+  function onLevel(turn, sentence, value, time = performance.now(), tone = 0.45) {
     if (disposed || view.playback !== keyOf(turn, sentence)) return;
     const level = Math.max(0, Math.min(1, Number(value) || 0));
     const elapsed = Math.max(0, time - levelAt);
@@ -177,7 +181,14 @@ export function mount(bootstrap, send, {
     else if (smoothedLevel >= openThreshold) next = "slightly_open";
     const normalized = Math.min(1, (smoothedLevel - MOUTH_SILENT_LEVEL) / (MOUTH_FULL_OPEN_LEVEL - MOUTH_SILENT_LEVEL));
     const opening = next === "closed" ? 0 : Math.max(1, Math.round(normalized * MOUTH_STEPS)) / MOUTH_STEPS;
-    if (mouth === next && mouthLevel === opening) return;
+    const previousTone = mouthTone;
+    const previousJaw = jawLevel;
+    const targetTone = Number.isFinite(tone) ? Math.min(1, Math.max(0, tone)) : 0.45;
+    mouthTone = opening ? targetTone + (mouthTone - targetTone) * Math.exp(-elapsed / 42) : 0.45;
+    jawLevel = opening ? opening + (jawLevel - opening) * Math.exp(-elapsed / 52) : 0;
+    if (mouth === next && mouthLevel === opening &&
+        Math.round(previousTone * 32) === Math.round(mouthTone * 32) &&
+        Math.round(previousJaw * 32) === Math.round(jawLevel * 32)) return;
     mouth = next;
     mouthLevel = opening;
     publish("mouth");
@@ -262,6 +273,8 @@ export function mount(bootstrap, send, {
     }
     if (view.turn === turn) {
       mouth = "closed";
+      mouthTone = 0.45;
+      jawLevel = 0;
       mouthLevel = 0;
       deferredState = null;
       if (replyProgress) replyProgress = {

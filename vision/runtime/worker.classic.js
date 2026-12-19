@@ -1,4 +1,4 @@
-const WORKER_VERSION = "3428988909310089";
+const WORKER_VERSION = "e6f8a524847fb470";
 /** 生成文件：不要直接编辑。源文件是 signals.js + calibrate.js + emotion/*.js + emotion.js + pipeline.js + worker.classic.body.js */
 /* eslint-disable */
 /**
@@ -678,6 +678,7 @@ function createSignalTracker(options = {}) {
       brightness: typeof frame.brightness === "number" ? Math.round(frame.brightness) : null,
       faceRatio: box ? round3(box.area) : 0,
       centerX: box ? round3(box.centerX) : 0.5,
+      centerY: box ? round3(box.centerY) : 0.5,
       // M3：视线代理（不是真实视点，只表示"眼睛可能朝哪边"）
       gazeX: gaze ? gaze.gazeX : null,
       gazeY: gaze ? gaze.gazeY : null,

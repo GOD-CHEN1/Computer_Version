@@ -45,7 +45,7 @@ export function bindDevices(bootstrap, session, {
 
   function cameraUnavailable(force = false) {
     if (force) unavailable = false;
-    observe({ t_ms: nowMs(), event: "unavailable", quality: "unavailable", confidence: 0 });
+    observe({ t_ms: Math.max(0, Math.round(nowMs())), event: "unavailable", quality: "unavailable", confidence: 0 });
   }
 
   function announce(state, message = "") {

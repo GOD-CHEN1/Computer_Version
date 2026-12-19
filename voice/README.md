@@ -56,7 +56,7 @@ python3 -m voice.live_server --asr fixture
 
 ## 音色和语速
 
-会话里可调，发 `POST /config?sid=…`，字段 `voice`（`B` 红红 / `01` 小卡 / `13` 小U）、
+会话里可调，发 `POST /config?sid=…`，字段 `voice`（`B` 小红 / `01` 小卡 / `13` 小优）、
 `rate`（0.85–1.10，默认 0.90）、`auto`（是否跟随用户语速）。
 
 - **用户调速**：云端走 `SpeechSynthesizer(speech_rate=…)`，服务端变速，音高不变；
@@ -76,9 +76,9 @@ python3 -m voice.live_server --asr fixture
 
 | 人设 | id | 后端 | 参考音 | 说明 |
 | --- | --- | --- | --- | --- |
-| 红红 | `B` | 零样本（基础模型） | `refs/refix/B_cat4.wav` | 试听后定稿；约 16 秒长参考音，长句更稳 |
+| 小红 | `B` | 零样本（基础模型） | `refs/refix/B_cat4.wav` | 试听后定稿；约 16 秒长参考音，长句更稳 |
 | 小卡 | `01` | LoRA 合并模型 `lora/serve2/01_lr5e6_e1` | `refs/refix/01_cat2.wav` | 服务端固定 `duration_factor` ×1.2 |
-| 小U | `13` | 零样本（基础模型） | `refs/refix/13_cat2.wav` | 试听后定稿 |
+| 小优 | `13` | 零样本（基础模型） | `refs/refix/13_cat2.wav` | 试听后定稿 |
 
 - **感情向量**：三个音色、所有 `voice_style` 都带 emo/alpha，不再有无向量的请求；
   `neutral/steady/soft` 用轻 calm（alpha 0.30），`gentle` 0.35、`check_in` 0.40。
@@ -94,9 +94,9 @@ python3 -m voice.live_server --asr fixture
   对白合同层仍只用 calm/happy；其余情感通过 `lab.synthesize(..., emotion=...,
   alpha=...)` 显式调用，不会自动塞进对白。
 - **叠字稳定解码**：中文叠字（“慢慢来”“好好休息”）在采样解码下偶发只剩一个字。
-  服务端检测到 `([一-鿿])\1` 时自动改用确定性解码：红红 B、小卡 01 用
-  `do_sample=False, num_beams=2`，小U 13 用 `num_beams=3`。
-  红红用 beam=3 仍会丢一个“慢”，beam=2 才稳定；小卡用 beam=3 会保住“慢慢来”
+  服务端检测到 `([一-鿿])\1` 时自动改用确定性解码：小红 B、小卡 01 用
+  `do_sample=False, num_beams=2`，小优 13 用 `num_beams=3`。
+  小红用 beam=3 仍会丢一个“慢”，beam=2 才稳定；小卡用 beam=3 会保住“慢慢来”
   但把“刚才”读成“当餐/汤菜”，beam=2 两句都正确。普通句子仍用采样；请求可用
   `stable=true/false` 强制，响应头 `X-Decode` 标明实际模式。
 - **语速**：`lab.py` 把 `speech_rate` 换成 `duration_factor = 1/(rate × 1.05)`，

@@ -675,6 +675,7 @@ export function createSignalTracker(options = {}) {
       brightness: typeof frame.brightness === "number" ? Math.round(frame.brightness) : null,
       faceRatio: box ? round3(box.area) : 0,
       centerX: box ? round3(box.centerX) : 0.5,
+      centerY: box ? round3(box.centerY) : 0.5,
       // M3：视线代理（不是真实视点，只表示"眼睛可能朝哪边"）
       gazeX: gaze ? gaze.gazeX : null,
       gazeY: gaze ? gaze.gazeY : null,

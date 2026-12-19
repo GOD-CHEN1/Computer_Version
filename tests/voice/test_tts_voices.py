@@ -9,7 +9,7 @@ def test_voices_lists_local_clones(tmp_path, monkeypatch):
     state.write_text(json.dumps({"p351": {"voice": "cloud-01"}, "p35B": {"voice": "cloud-B"}}))
     monkeypatch.setattr(tts, "STATE", state)
     assert tts.voices() == (
-        {"id": "B", "name": "红红", "voice": "cloud-B"},
+        {"id": "B", "name": "小红", "voice": "cloud-B"},
         {"id": "01", "name": "小卡", "voice": "cloud-01"},
     )
 

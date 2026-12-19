@@ -70,7 +70,7 @@
 
 ### 王皓（语音 / TTS / 验收）
 
-1. **TTS 本轮已改**：`STYLE_PROMPT` 去掉气声、耳语；`SPEECH_RATE_FACTORS` 改为 0.95/1.05/1.2；`live_server` 默认 0.9 → 1.0。默认音色已确认 **红红**（id `B` / `p35B`），小卡、小U 保留为可选音色。
+1. **TTS 本轮已改**：`STYLE_PROMPT` 去掉气声、耳语；`SPEECH_RATE_FACTORS` 改为 0.95/1.05/1.2；`live_server` 默认 0.9 → 1.0。默认音色已确认 **小红**（id `B` / `p35B`），小卡、小优 保留为可选音色。
 2. **模型锁定**：把本轮 qwen-plus/qwen-flash、CosyVoice v3.5-plus、MediaPipe 1.2.3、`blendshape-au-v1` 写进 `docs/model-lock.md`。
 3. **验收记录**：补 20+20 接话/打断的时延、首包、失败回退记录；TTS 失败必须保留字幕。
 4. **口径**：对外只说“规则版表情 + 弱线索”，不把规则版写成训练模型。

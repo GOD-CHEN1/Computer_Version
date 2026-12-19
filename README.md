@@ -65,7 +65,7 @@
 - **同意—来源—可删除的记忆与有界摘要（已实现）**：记忆仅允许 `preference` / `follow_up`；直接保存需匹配授权原文，模型只能提草稿，用户可确认/编辑/丢弃；支持版本冲突、撤回迟到写入、删除、过期、幂等键与跨用户 404 隔离。七字段摘要（people/events/goals/promises/taboos/affect_trend/last_stop）带 `turn_ids + ts` 来源，硬拒绝含创伤/诊断/用药/视觉推断的整轮，按会话存储并在关闭会话时删除；它是确定性抽取，不是模型摘要或跨会话心理档案。
 - **长对话轮次层（已实现，阈值为项目假设）**：HoldPolicy 按连续发声时长等待 900/1600/2200 ms（600–3000 ms 夹取；继续发言 +600、提问 −400、明确说完 0）；UtteranceBuffer 聚合 ASR 片段（上限 300 s）并用真实发声时间；transport 驱动 `ready/listening/waiting/preparing/speaking/interrupted/closing` 七态。目标是让用户说完、不抢话，而不是让助手说更长。
 - **循证分级与心理学技术蓝图（设计已定，未合入 main）**：[docs/话术循证依据-2026-12-07.md](docs/话术循证依据-2026-12-07.md) 把技术分为 `strong / moderate / emerging / limited`，区分“构念/整套疗法证据”与“这句具体中文话术的证据”，给出 10 个技术家族、默认 5 条低风险技术卡（`reflective_listening / open_question / affirmation / validation / autonomy_support`）、降级规则与已拒绝引用记录。但 `techniques.yml`、`select_technique()`、`technique_id`、忠实度运行时审核、`techniques_reviewed`、完整心理情绪档案均**未合入 main**（PR #39 已关闭）。组内复核不等于临床资质，默认话术无 RCT，不能宣称“循证疗法”或临床有效。
-- **语音表达中的心理约束（已实现，参数未临床验证）**：实验室 IndexTTS-2.5 三音色（红红 `B` / 小卡 `01` / 小U `13`）、8 维情感与逐句情绪；自动档只用 calm/happy/surprised，重情绪仅显式调用；线索匹配跳过引号转述、被否定表达、他人主体；字面笑声走 `happy_s11.wav`，叠字自动切确定性 beam，语速换算与 LoRA 时长补偿统一。参数是工程启发式，未做心理/临床验证，首包延迟限制见下。
+- **语音表达中的心理约束（已实现，参数未临床验证）**：实验室 IndexTTS-2.5 三音色（小红 `B` / 小卡 `01` / 小优 `13`）、8 维情感与逐句情绪；自动档只用 calm/happy/surprised，重情绪仅显式调用；线索匹配跳过引号转述、被否定表达、他人主体；字面笑声走 `happy_s11.wav`，叠字自动切确定性 beam，语速换算与 LoRA 时长补偿统一。参数是工程启发式，未做心理/临床验证，首包延迟限制见下。
 
 > 详版与技术库状态：[docs/innovation.md](docs/innovation.md)、[conversation/README.md](conversation/README.md)、[docs/long-dialogue-strategy-2026-12-09.md](docs/long-dialogue-strategy-2026-12-09.md)。
 
@@ -183,7 +183,7 @@ cp devpack/lab-tts.env.example devpack/lab-tts.env
 - Linux：`./start-psyche.sh`；
 - 任意系统：`python start-psyche.py`。
 
-默认打开[用户对话页](http://127.0.0.1:8421/user)（[答辩演示页](http://127.0.0.1:8421/demo) 可查看开发参数与会话时间轴）；端口占用时自动顺延到 8422–8440（显式 `--port`/`PSYCHE_PORT` 被占用则报错）。完整说明见 [一键启动与部署](docs/one-click-start.md)。
+默认打开 [用户对话页](http://127.0.0.1:8421/user)，[答辩演示页](http://127.0.0.1:8421/demo) 可查看开发参数和验收面板；端口占用时自动顺延到 8422–8440（显式 `--port`/`PSYCHE_PORT` 被占用则报错）。
 
 | 参数 | 作用 |
 | --- | --- |

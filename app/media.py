@@ -143,7 +143,7 @@ class Media:
         """会话里选的音色 id → 后端实际音色。
 
         云端：id 映射到复刻 id；实验室：id 本身就是服务端音色，直接透传。
-        没有这条透传，app 里选小卡/小U 都会被换成默认的红红。
+        没有这条透传，app 里选小卡/小优 都会被换成默认的小红。
         """
         if self.cloud_voices:
             return self.cloud_voices.get(voice_id) or self.default_cloud

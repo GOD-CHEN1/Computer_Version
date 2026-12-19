@@ -32,6 +32,7 @@ from conversation.turn_taking import (
 from tools.replay_contract import declared_fields, validate_message
 from voice.asr import SegmentInfo
 
+from .archive_privacy import excluded_from_archive
 from .chat_memory import memory_event
 from .media import enqueue_audio, synthesize_reply
 
@@ -61,6 +62,7 @@ class Turn:
     audio_failed: bool = False
     audio_delivered: set = field(default_factory=set)
     playing: set = field(default_factory=set)
+    archived: bool = False
 
 
 @dataclass
@@ -82,6 +84,7 @@ class LogicalSession:
         self.owner = None
         self.last_seen = monotonic()
         self.opened = False
+        self.archive_enabled = False
         self.last_turn_id = None
         self.active = None
         self.inputs = {}
@@ -156,6 +159,7 @@ class LogicalSession:
         return {
             "user_id": self.user_id, "session_id": self.id, "turn_id": turn_id,
             "input_id": input_id, "background": {}, "history": list(self.history),
+            "archive_enabled": self.archive_enabled, "decision_trace_sink": [],
             "turn_seq": self.turn_seq,
             "affect_state": deepcopy(state),
             "affect_history": deepcopy(list(self.affect_history)),
@@ -292,15 +296,37 @@ def serve(ws, user_id, registry, catalog, logger, media, vision_enabled):
             send("turn.cancel", turn_id=turn_id, reason=reason)
             state(turn_id, "interrupted", reason)
 
+    def archive(op, *args):
+        try:
+            return service.archive_operation(op, user_id, logical.id, *args)
+        except DomainError as exc:
+            logger.warning("会话存档操作失败 operation=%s session_id=%s code=%s",
+                           op, logical.id, exc.code)
+            return False
+
+    def can_archive(turn, reply):
+        if not logical.archive_enabled or not turn.text:
+            return False
+        # Use the summary policy for the entire archived turn, including the
+        # approved sentences that may later be acknowledged as delivered.
+        return not any(excluded_from_archive(text)
+                       for text in [turn.text, *reply["sentences"]])
+
     def publish(turn, reply):
         # 生成线程可能在取消后的同一 tick 才完成；取消后不能再吐字幕/音频。
         if logical.active is not turn or turn.cancelled.is_set():
             return
+        if can_archive(turn, reply):
+            turn.archived = archive("archive_turn", turn.id, turn.text)
         for sentence in reply["sentences"]:
             sentence_id = uuid4().hex
             turn.pending[sentence_id] = sentence
             send("reply.text", turn_id=turn.id, sentence_id=sentence_id,
                  text=sentence, voice_style=reply["voice_style"])
+        trace = turn.ctx["decision_trace_sink"]
+        if trace:
+            logger.info("对话审计 session_id=%s turn_id=%s decision=%s sentence_ids=%s",
+                        logical.id, turn.id, trace[-1]["outcome"], ",".join(turn.pending))
         if audio_output and turn.pending:
             turn.audio_wait.extend(turn.pending)
             turn.audio_deadline = monotonic() + AUDIO_DEADLINE_SECONDS
@@ -373,6 +399,7 @@ def serve(ws, user_id, registry, catalog, logger, media, vision_enabled):
             return
         turn = Turn()
         logical.opened = True
+        logical.archive_enabled = archive("start_archive_session")
         logical.last_turn_id = turn.id
         logical.active = turn
         turn.ctx = logical.context(turn.id)
@@ -467,6 +494,8 @@ def serve(ws, user_id, registry, catalog, logger, media, vision_enabled):
         if receipt == "shown" or (receipt == "ended" and sentence_id in turn.audio_delivered):
             text = turn.pending.pop(sentence_id)
             turn.playing.discard(sentence_id)
+            if turn.archived:
+                archive("archive_sentence", turn.id, sentence_id, text)
             logical.history.append({"role": "assistant", "text": text,
                                     "turn_id": turn.id, "ts": time.time()})
             if not turn.pending:

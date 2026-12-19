@@ -58,9 +58,9 @@
 <div class="cfg" id="cfg" hidden>
   <label>音色
     <select id="voice">
-      <option value="B">红红</option>
+      <option value="B">小红</option>
       <option value="01">小卡</option>
-      <option value="13">小U</option>
+      <option value="13">小优</option>
     </select>
   </label>
   <label>语速
@@ -102,7 +102,7 @@ const player = createPlayer({
 function addTurn(who, text) {
   const el = document.createElement("div");
   el.className = "turn " + who;
-  el.innerHTML = `<div class="who">${who === "me" ? "你" : "红红"}</div><div class="say"></div>`;
+  el.innerHTML = `<div class="who">${who === "me" ? "你" : "小红"}</div><div class="say"></div>`;
   el.querySelector(".say").textContent = text;
   dialog.appendChild(el);
   dialog.scrollTop = dialog.scrollHeight;

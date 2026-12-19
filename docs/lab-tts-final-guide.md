@@ -171,7 +171,7 @@ cp devpack/lab-tts.env.example devpack/lab-tts.env
 期望看到类似：
 
 ```text
-TTS /health: ok=True loaded=True sample_rate=22050 voices=[B=红红, 01=小卡, 13=小U] queue.depth=0 worker_alive=True
+TTS /health: ok=True loaded=True sample_rate=22050 voices=[B=小红, 01=小卡, 13=小优] queue.depth=0 worker_alive=True
 ```
 
 ### 3.3 方式 B：SSH 隧道直连 8440（relay 不可用时的备用路径）
@@ -277,7 +277,7 @@ export PSYCHE_TTS_URL="http://127.0.0.1:18440"
 3. 页面 bootstrap（打开页面或用浏览器开发者工具查看 WebSocket 首帧）：
 
    - `features.tts` 为 `true` 表示 TTS 已挂载；
-   - `voices` 应列出 `红红`、`小卡`、`小U`（使用实验室后端时）；
+   - `voices` 应列出 `小红`、`小卡`、`小优`（使用实验室后端时）；
    - 选择音色后发送新回合，页面右上/字幕应随回复播放音频。
 
 如果页面只显示字幕没有声音：看终端是否出现 `TTS_UNAVAILABLE` 或语音探活失败；先确认 `PSYCHE_TTS_URL` 与 `PSYCHE_TTS_BACKEND`，再检查令牌是否过期/缺失。任何情况下不要把令牌贴到日志或 issue 里。
@@ -292,9 +292,9 @@ export PSYCHE_TTS_URL="http://127.0.0.1:18440"
 
 | 人设 | id | 后端模型 | 参考音 | 固定时长补偿 | 说明 |
 |---|---|---|---|---|---|
-| 红红 | `B` | 基础模型（零样本） | `refs/refix/B_cat4.wav` | ×1.0 | 约 16 秒长参考音，长句更稳；默认音色 |
-| 小卡 | `01` | LoRA 合并模型 `lora/serve2/01_lr5e6_e1` | `refs/refix/01_cat2.wav` | 服务端 ×1.2；客户端再乘 `1.1375` | 1.0 倍语速下最终时长因子约 `1.30`，接近红红自然语速 |
-| 小U | `13` | 基础模型（零样本） | `refs/refix/13_cat2.wav` | ×1.0 | 试听后定稿；叠字稳定解码用 beam=3 |
+| 小红 | `B` | 基础模型（零样本） | `refs/refix/B_cat4.wav` | ×1.0 | 约 16 秒长参考音，长句更稳；默认音色 |
+| 小卡 | `01` | LoRA 合并模型 `lora/serve2/01_lr5e6_e1` | `refs/refix/01_cat2.wav` | 服务端 ×1.2；客户端再乘 `1.1375` | 1.0 倍语速下最终时长因子约 `1.30`，接近小红自然语速 |
+| 小优 | `13` | 基础模型（零样本） | `refs/refix/13_cat2.wav` | ×1.0 | 试听后定稿；叠字稳定解码用 beam=3 |
 
 参考音保存在实验室服务器 `refs/` 下，**不要提交 wav 到仓库**。2026-12-18 维护记录显示实验室 8440 已切换到上述三份定稿参考音；如发现 `/health` 的 `voices` 或听感与表中不符，请联系语音线确认线上实例。
 
@@ -331,8 +331,8 @@ export PSYCHE_TTS_URL="http://127.0.0.1:18440"
 
 - 普通句子保持采样解码（`do_sample=True`, `num_beams=3`）。
 - 检测到「慢慢」「好好」「看看」等实测会掉字的叠字时自动切换确定性 beam search：
-  - 红红 `B`、小卡 `01`：`num_beams=2`
-  - 小U `13`：`num_beams=3`
+  - 小红 `B`、小卡 `01`：`num_beams=2`
+  - 小优 `13`：`num_beams=3`
 - 请求可用 `stable: true/false` 强制开关；响应头 `X-Decode` 标明 `stable` 或 `sample`。`do_sample`/`num_beams` 显式传入时以请求为准。
 
 ### 5.5 字面笑声

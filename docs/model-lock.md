@@ -17,7 +17,7 @@
 | 对话生成 | `qwen-plus`（DashScope compatible-mode） | 本机 125 项对话测试通过；实测 3 句回复、`对话决策：approved` |
 | 对话审核 | `qwen-flash`、`temperature=0` | 独立请求；审核拒绝会带原因重写一次 |
 | ASR | FunASR `paraformer-zh-streaming@v2.0.4`，16 kHz | 本机缓存权重；`VOICE_ASR_BACKEND=funasr` |
-| TTS | `cosyvoice-v3.5-plus`；默认音色 **红红**（id `B` / `p35B`），可选小卡 `p351`、小U `v35p13`；24 kHz PCM | 语速 0.95/1.05/1.2；已去掉气声/耳语指令；2026-11-29 王皓确认默认红红 |
+| TTS | `cosyvoice-v3.5-plus`；默认音色 **小红**（id `B` / `p35B`），可选小卡 `p351`、小优 `v35p13`；24 kHz PCM | 语速 0.95/1.05/1.2；已去掉气声/耳语指令；2026-11-29 王皓确认默认小红 |
 | 视觉 | `@mediapipe/tasks-vision@1.2.3` + `face_landmarker` float16 | 浏览器端；12 FPS；Worker 已能启动（修复 `createCalibration` 缺失） |
 | 表情分类 | 规则版 `blendshape-au-v1` | **不是训练权重**；真权重待郭子毅交付后替换 |
 | 视觉弱线索 | `expression_labels` + `affect.valence/arousal/trend` | 只影响语气/节奏，不能复述标签或数值 |

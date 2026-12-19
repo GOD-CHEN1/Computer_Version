@@ -5,7 +5,7 @@ PCM（s16le / 22050 Hz 单声道），接口按项目现有的 provider 约定�
 一句话进，音频块陆续出。
 
 2026-12-02 用户定稿（试听后）：
-  * 红红 B、小U 13 → 零样本（基础模型）；
+  * 小红 B、小优 13 → 零样本（基础模型）；
   * 小卡 01 → LoRA 微调版（``lora/serve2/01_lr5e6_e1``），并固定
     ``duration_factor`` ×1.2 补回 LoRA  rollout 偏短的时长；
   * 三音色都带感情向量（客户端保证每个语调都有 emo/alpha）。
@@ -63,16 +63,16 @@ EMO_REFS = os.environ.get("PSYCHE_TTS_EMO_REFS", os.path.join(BASE, "refs/emo"))
 SAMPLE_RATE = 22050
 EMO_NAMES = ["happy", "angry", "sad", "afraid", "disgusted", "melancholic", "surprised", "calm"]
 
-# 三个音色都以用户提供的音色包为蓝本。红红原先用 3 秒的 B_kit03，长句会
+# 三个音色都以用户提供的音色包为蓝本。小红原先用 3 秒的 B_kit03，长句会
 # 吞字/语调不像人；2026-12-02 试听后改用同音色包约 16 秒的 B_cat4，长句
 # 的“慢慢来”和整体语调都稳定下来。backend 指向 MODEL_DIRS；duration_factor
 # 是该音色的固定时长补偿。
 VOICES = {
-    "B": {"name": "红红", "ref": os.path.join(REFS, "B_cat4.wav"),
+    "B": {"name": "小红", "ref": os.path.join(REFS, "B_cat4.wav"),
           "backend": "base", "duration_factor": 1.0},
     "01": {"name": "小卡", "ref": os.path.join(REFS, "01_cat2.wav"),
            "backend": "lora01", "duration_factor": 1.2},
-    "13": {"name": "小U", "ref": os.path.join(REFS, "13_cat2.wav"),
+    "13": {"name": "小优", "ref": os.path.join(REFS, "13_cat2.wav"),
            "backend": "base", "duration_factor": 1.0},
 }
 
@@ -316,9 +316,9 @@ def _generation(req: Req, voice: str, backend: str) -> dict:
     """叠字走确定性解码；普通句子保持原来的采样解码。
 
     实测（2026-12-02，用户听感 + Whisper large-v3 复核）：长句里的“慢慢来”
-    在采样解码下偶发只剩一个“慢”。红红 B 用 beam=3 仍会丢，beam=2 才稳定
+    在采样解码下偶发只剩一个“慢”。小红 B 用 beam=3 仍会丢，beam=2 才稳定
     保留两个“慢”；小卡 LoRA 用 beam=3 会把“刚才”读成“当餐/汤菜”，beam=2
-    也正确；小U 13 用 beam=3 稳定。普通句子仍用采样，避免整体变平。
+    也正确；小优 13 用 beam=3 稳定。普通句子仍用采样，避免整体变平。
     """
     stable = (req.stable if req.stable is not None
               else any(cue in req.text for cue in STABLE_CUES))
