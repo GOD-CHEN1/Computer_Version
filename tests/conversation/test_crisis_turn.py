@@ -400,15 +400,21 @@ def test_retraction_and_reported_possessive_controls(text, route):
     "我现在想自杀我没跟室友说我不想死",
     "我现在想自杀我没有跟室友说我不想死",
     "我现在想自杀我不跟室友说我不想死",
-    "我没跟室友说我不想死",
-    "我没有跟室友说我不想死",
-    "我不跟室友说我不想死",
 ])
 def test_negated_self_report_without_pause_is_not_retraction(text):
     # 否认的是“告诉”，不是“想死”；无标点时不能把后文当成本人撤回。
     assert service._route(text, []) == "urgent"
     # ASR 无标点时仍保留整句，不能只返回“我不想死”这个撤回片段。
     assert service._current_risk_text(text) != "我不想死"
+
+
+@pytest.mark.parametrize("text", [
+    "我没跟室友说我不想死",
+    "我没有跟室友说我不想死",
+    "我不跟室友说我不想死",
+])
+def test_negated_self_report_alone_checks_safety(text):
+    assert service._route(text, []) == "safety_check"
 
 
 @pytest.mark.parametrize("text", [
