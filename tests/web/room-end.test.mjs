@@ -24,14 +24,15 @@ function fixture(t){
 }
 test("a fast session close cannot enable restart before the letter appears",async t=>{
  const q=fixture(t);
- const gate=Promise.withResolvers();
- const client=createUserClient({onEnd:()=>gate.promise});
+ let showLetter;
+ const letterReady=new Promise(resolve=>{showLetter=resolve;});
+ const client=createUserClient({onEnd:()=>letterReady});
  client.begin({session_id:"test",features:{}});
  const pending=q("#end-session").click();
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(q("#restart-session").disabled,true);
  assert.equal(q("#user-current-messages").parentElement.hidden,true);
- gate.resolve();
+ showLetter();
  await pending;
  assert.equal(q("#restart-session").disabled,false);
 });
