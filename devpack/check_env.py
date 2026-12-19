@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """检查本地开发包是否具备启动与实验室语音所需条件。
 
-不读取或打印令牌、API Key、凭据 CSV 内容；只检查环境变量是否设置。
+不打印令牌、API Key 或凭据 CSV 内容；只报告环境变量/配置键名与是否已设置。
 用法：
     python devpack/check_env.py
     python devpack/check_env.py --probe-tts

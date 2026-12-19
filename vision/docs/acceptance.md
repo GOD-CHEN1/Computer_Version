@@ -94,13 +94,13 @@ node vision/tools/replay_metrics.mjs --input vision/recordings/synthetic-10min.j
 | --- | --- | --- | --- |
 | 事件起止延迟 P95 | ≤300 ms | **249 ms**（P50 83 ms） | ✅ |
 | 标签翻转率 | ≤1 次/2s | **0.13** | ✅ |
-| 静息后强度归零 | ≤1500 ms | **83 ms** | ✅ |
+| 静息后强度归零 | ≤1500 ms | **4731 ms** | ❌ |
 | stop 之后输出 | 0 条 | **0 条** | ✅ |
 
 事件共 538 条（含 `mouth_motion` 267 次起、`head_turn` 25 对、表情 5 类各 ~19 对、手势若干），
 `truncated` 为 0。样例报告已入库：`vision/docs/samples/metrics-synthetic-10min.md`。
 
-> 这套数字**只说明工具链在 10 分钟规模上可用**，不代表真人指标；真机指标见 5.2（已测），补测与复算见 5.3。
+> 这套数字**只说明工具链在 10 分钟规模上可用**，不代表真人指标；静息归零（口径 A）4731 ms 未达标，与样例报告 `metrics-synthetic-10min.md` 及已知问题一致。真机指标见 5.2（已测），补测与复算见 5.3。
 
 ### 5.2 真机实测结果（2026-12-04，4150 帧 / 614.9 s / 11.2 Hz / quality 全 good）
 

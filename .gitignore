@@ -23,6 +23,7 @@ __pycache__/
 venv/
 env/
 .pytest_cache/
+pytest-of-*/
 .mypy_cache/
 .ruff_cache/
 .coverage
@@ -72,6 +73,10 @@ datasets/
 data/
 recordings/
 models/
+vision-recording-*.jsonl
+*.mp4
+*.mov
+*.webm
 *.pt
 *.pth
 *.onnx
