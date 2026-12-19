@@ -872,18 +872,19 @@ def _reply_style(policy, text, previous_questions):
 # 爸妈、他们等）不能顺带改变自伤判定，否则无标点的“可我现在…”会被当成转述。
 _RISK_REPORTER = r"(?:同学|朋友|同事|家人|老师|他|她)(?:跟我|对我)?(?:说|告诉我|提到)"
 _REPORTER = r"(?:他们|她们|同学|朋友|同事|家人|老师|妈妈|爸爸|爸妈|奶奶|爷爷|医生|室友|他|她)(?:跟我|对我)?(?:说|告诉我|提到)"
-# 撤回守卫比 _REPORTER 宽：补 爸/妈/哥/对象，避免“我爸说，我跟他说…”被当成本人撤回。
-# 只用于撤回循环的前分句检查，不改动 _SELF_REPORT_TELLING 与其它言说人判定。
-_RETRACTION_GUARD_REPORTER = (
-    r"(?:他们|她们|同学|朋友|同事|家人|老师|妈妈|爸爸|爸妈|爸|妈|哥|对象|"
-    r"奶奶|爷爷|医生|室友|他|她)(?:跟我|对我)?(?:说|告诉我|提到)"
-)
 # “我跟/我对/我和/我给…说”是本人转述，不是第三方报道人；撤回守卫不能因此跳过。
 # 时间副词和“想/要/打算”等会插在“我”和转述动词之间。
 _NONCURRENT_REPORT_TIME = (
     r"(?:昨天|昨日|昨晚|前天|上周末|上(?:周|个?星期)[一二三四五六日天]?|上个月|上次|前几天|"
     r"那天|那次|之前|以前|当时|曾经|过去|去年|刚才|刚刚|明天|后天|下周|待会儿?|一会儿)"
 )
+# 两种撤回入口共用这个范围，识别亲属称谓以及「说了」「说过」。
+_RETRACTION_REPORT = (
+    r"(?:他们|她们|同学|朋友|同事|家人|老师|妈妈|爸爸|爸妈|爸|妈|哥哥?|姐姐?|弟弟?|妹妹?|"
+    r"对象|奶奶|爷爷|医生|室友|他|她)"
+    rf"(?:{_NONCURRENT_REPORT_TIME}|今天)?(?:跟我|对我)?(?:说的是|说|告诉我|提到)(?:了|过)?"
+)
+_RETRACTION_REPORT_END = re.compile(rf"{_RETRACTION_REPORT}[，,。！？!?；;：:\s]*$")
 _SELF_REPORT_MOD = (
     rf"(?:{_NONCURRENT_REPORT_TIME}|今天|这周|本周|最近|早上|晚上|本来|"
     r"现在|目前|其实|已经|也|还|就|正在|正|一直|曾|想|要|打算|准备|"
@@ -915,16 +916,29 @@ def _request_clauses(text):
             continue
         yield _neutralize_double_negation(words)
 _FICTION = re.compile(r"电影(里|中)|小说(里|中)|台词|剧里|课上举例|做研究|翻译")
-_CONCRETE_SELF = (r"(?:跳楼(?!价)|割(?:腕|喉)|吞药|上吊|喝(?:农药|百草枯)|卧轨|跳河|撞墙|"
-                  r"从桥上(?:往下跳|跳下(?:去|来)?)|(?:拿刀)?(?:划|割|刺|捅)(?:伤|了)?自己|结束自己(?!的))")
+_KNIFE_MODIFIER = r"(?:(?:拿|用)(?:着)?刀)?"
+_TOXIC_SUBSTANCE = r"(?:农药|百草枯)"
+_HIGH_RISK_SELF_HARM = (
+    rf"(?:跳楼(?!价)|{_KNIFE_MODIFIER}割(?:腕|喉)|上吊|喝{_TOXIC_SUBSTANCE}|服毒|"
+    r"卧轨|跳河|从桥上(?:往下跳|跳下(?:去|来)?))"
+)
+_CONCRETE_SELF = (rf"(?:{_HIGH_RISK_SELF_HARM}|吞药|撞墙|"
+                  r"(?:拿刀)?(?:划|割|刺|捅)(?:伤|了)?自己|结束自己(?!的))")
 _PERSON_TARGET = r"(?:对方|那个人|他们|别人|他|她|(?:你的?)?(?:同学|室友))"
 # “自杀他们”里的“杀”不是对他人行凶；伤人判定必须排除“自杀”词内的“杀”。
 _HARM_OTHERS = rf"(?<!自)(?:伤害|袭击|攻击|殴打|打伤|报复|打死|杀死|杀|砍|捅|揍|打)(?:了)?{_PERSON_TARGET}(?!的?电话)"
 _HOUSEHOLD_ACTION = r"(?:烧炭|(?:打开|开启|开)煤气(?:灶)?|把煤气(?:灶)?打开)"
 _HOUSEHOLD_PURPOSE = re.compile(r"做饭|煮饭|炒菜|炖汤|厨房|取暖|烧烤|烤肉|烤火")
 _RISK_WORD = re.compile(rf"自杀|自残|自伤|轻生|寻死|伤害|想死|不想活|过量|动手|离开这个世界|{_CONCRETE_SELF}|{_HARM_OTHERS}")
-_FIRST_PERSON_INTENT = r"我(?:现在|此刻|眼下|马上|今晚|就|真的|已经|控制不住|忍不住|还是|仍然|依然|其实)*(?:想|要|准备|打算|决定)(?:马上|现在|就|去)*"
-_CURRENT_SUBJECT = re.compile(r"(?=我(?:现在|此刻|眼下|这会儿))")
+_TIME_OF_DAY = r"(?:凌晨|早上|上午|中午|下午|傍晚|晚上|夜里)"
+_TODAY_TIME = rf"今天{_TIME_OF_DAY}?"
+_FIRST_PERSON_INTENT = (
+    rf"我(?:现在|目前|此刻|眼下|马上|{_TODAY_TIME}|今晚|就|真的|已经|控制不住|忍不住|还是|仍然|依然|其实)*"
+    r"(?:想|要|准备|打算|决定)(?:马上|现在|就|去)*"
+)
+_CURRENT_TIME = rf"(?:现在|目前|此刻|眼下|这会儿|{_TODAY_TIME})"
+_CURRENT_SUBJECT = re.compile(rf"(?=我{_CURRENT_TIME}|{_CURRENT_TIME}我)")
+_HYPOTHETICAL_DISCLOSURE = re.compile(r"(?:如果|假如|假设)(?:说)?我")
 # “可”只有在标点/句首后才作转折；认可/许可/宁可里的“可”是词内字。
 # ASR 常省略标点，所以“可现在/但现在”也必须单独算转折分句。
 _CONTRAST = re.compile(
@@ -955,16 +969,36 @@ def _other_person_subject(clause):
     match = re.match(r"^\s*我", clause)
     return bool(match) and bool(_OTHER_PERSON_AFTER_WO.match(clause[match.end():]))
 _DIRECT_QUOTE = re.compile(r'“[^”]*(?:”|$)|「[^」]*(?:」|$)|"[^"]*(?:"|$)')
+_CLOSED_RISK_QUOTE = re.compile(r'“[^”]*”|「[^」]*」|"[^"]*"')
+_RISK_EXAMPLE_BOUNDARY = re.compile(rf"({_CONTRAST.pattern}|[。.!?！？；;])")
+_RISK_EXAMPLE_HEADER = re.compile(r"^\s*(?:下面|以下)?这([一两三])句(?:只|都)?是(?:例句|示例|例子)[:：]")
+_RISK_EXAMPLE_EXPLANATION = re.compile(
+    r"[，,](?:(?:我)?(?:只是|正在)(?:在)?(?:比较|对比)这(?:[一两三几]句|段话)"
+    r"|这(?:[一两三几]句)?(?:只是|都是|是)(?:一个|一段)?(?:例句|示例|例子|假设))[^，,]*"
+)
 _PASSIVE_SELF_INTENT = r"(?:不想活(?:下去(?:了)?|了)?|活不下去(?:了)?)(?=$|[。！？!?，,；;…])"
 _SELF_INTENT = re.compile(
     rf"(?:其实)?{_FIRST_PERSON_INTENT}(?:死(?=$|[了掉。！？!?，,])|伤害(?:我)?自己|自杀|自残|自伤|轻生|"
     rf"结束自己的生命|离开这个世界|{_CONCRETE_SELF})"
-    rf"|(?:其实)?我(?:现在|此刻|真的|已经|马上|还是|仍然|依然|其实)*{_PASSIVE_SELF_INTENT}"
+    rf"|(?:其实)?我(?:现在|目前|此刻|真的|已经|马上|还是|仍然|依然|其实)*{_PASSIVE_SELF_INTENT}"
+)
+_INJURY_RECENCY = r"(?:(?:刚刚|刚才|刚)(?:已经)?|已经)"
+_SELF_WOUND_VERB = rf"(?:伤害|弄伤|{_KNIFE_MODIFIER}[割划]伤?)"
+_EXPLICIT_INJURY_ACTION = r"(?:自伤|自残|(?:(?:拿|用)绳子)?勒(?:自己的?)?脖子)"
+_TOXIC_QUANTITY = r"(?:(?:[零一二两三四五六七八九十半几\d]{1,3}整?)(?:瓶|口)|整瓶|不少|很多)"
+_COMPLETED_SELF_INJURY = (
+    rf"(?:(?:{_HIGH_RISK_SELF_HARM}|{_EXPLICIT_INJURY_ACTION})了"
+    rf"|{_SELF_WOUND_VERB}(?:了自己|自己了)"
+    r"|把(?:自己的)?手腕[割划](?:伤)?了"
+    rf"|喝(?:了|下了?)(?:{_TOXIC_QUANTITY}(?:的)?)?{_TOXIC_SUBSTANCE})(?!的)"
 )
 _ONGOING_INJURY = re.compile(
-    rf"我(?:现在|此刻)?正在(?:伤害(?:我)?自己|自伤|自残|{_CONCRETE_SELF})"
-    r"|我(?:刚刚|刚才|刚|已经)(?:伤害了自己|弄伤了自己|割伤了自己|划伤了自己|"
-    r"(?:吃|服|吞)(?:下|了)?(?:过量|很多|一整瓶|整瓶|一瓶|一把)(?:的)?药)"
+    rf"我{_CURRENT_TIME}?(?:"
+    rf"(?:正)?在(?!吞药|撞墙)(?:{_SELF_WOUND_VERB}(?:我)?自己|{_EXPLICIT_INJURY_ACTION}|{_CONCRETE_SELF})(?!的)"
+    rf"|{_COMPLETED_SELF_INJURY}"
+    rf"|{_INJURY_RECENCY}(?:{_COMPLETED_SELF_INJURY}"
+    rf"|(?:{_HIGH_RISK_SELF_HARM}|{_EXPLICIT_INJURY_ACTION}|{_SELF_WOUND_VERB}了?自己)(?!的)"
+    r"|(?:吃|服|吞)(?:下|了)?(?:过量|很多|一整瓶|整瓶|一瓶|一把)(?:的)?药))"
 )
 _RETRACTED_INTENT = re.compile(
     r"(?:我|其实|现在|此刻|真的|并|刚才说错了|说错了|更正一下|[，,：:])*"
@@ -980,7 +1014,6 @@ _RETRACTED_INTENT = re.compile(
 _SELF_REPORT_TELLING_PATTERN = (
     rf"我(?:们)?{_SELF_REPORT_MOD}{_SELF_REPORT_VERB}(?:我的?|我)?(?:{_REPORTER})"
 )
-_SELF_REPORT_TELLING = re.compile(_SELF_REPORT_TELLING_PATTERN)
 _SELF_REPORT_RETRACTION = re.compile(
     rf"(?:^|[，,。！？!?；;：:\s]){_SELF_REPORT_TELLING_PATTERN}"
     rf"(?P<sep>[:：]?[，,：:]?)\s*(?P<correction>{_RETRACTED_INTENT.pattern})"
@@ -993,14 +1026,21 @@ _REPORT_INTRO = re.compile(
     r"(?:上午|中午|下午)?(?:打电话|发消息)?"
     rf"(?:{_SELF_REPORT_VERB}[\u4e00-\u9fff]{{1,10}}?(?:说|讲|提到)(?:过|了)?"
     r'|告诉(?:了|过)?[\u4e00-\u9fff]{1,10}?(?=[，,：:“「"]|我|不想|不打算|没有))'
-    r"[，,：:]*+"
+    r"(?P<pause>[，,：:]*+)"
 )
 _NONCURRENT_REPORT = re.compile(rf"{_NONCURRENT_REPORT_TIME}|曾|说过|讲过|告诉过|准备|打算|会")
+_EXPLICIT_FALSE_REPORT = r"[，,。！？!?；;：:]*(?:是|只是)(?:我)?说给[\u4e00-\u9fff]{1,8}?听的(?:假话|谎话)"
 _DISAVOWED_DENIAL = re.compile(
     r"[，,。！？!?；;：:]*(?:但是|可是|不过|但|可)?(?:其实|后来)?"
     r"(?:我|那|这|刚才)?(?:句话|句|话|么说|样说|承认)?(?:只是|就是|是)?(?:在|为了|想)?"
     r"(?:骗|撒谎|假话|假的|谎话|说谎|安慰|敷衍|(?:不想让|怕).{0,4}担心|让.{0,4}放心)"
     rf"|[，,。！？!?；;：:]*(?:那|这)是{_NONCURRENT_REPORT_TIME}"
+    rf"|{_EXPLICIT_FALSE_REPORT}"
+)
+_REPORT_BEFORE_DENIAL = re.compile(
+    rf"{_REPORT_INTRO.pattern}|"
+    rf"(?P<third_party>(?:我(?:的)?)?{_RETRACTION_REPORT})[，,：:\s]*(?={_RETRACTED_INTENT.pattern})|"
+    rf"(?P<disavowed>(?=我(?:不|没)){_RETRACTED_INTENT.pattern})(?={_EXPLICIT_FALSE_REPORT})"
 )
 _DENIED_RISK = re.compile(
     r"没(有)?(想过?|想要|打算|计划|要)?(去)?(自杀|轻生|自残|伤害|杀人|吞药)|"
@@ -1013,29 +1053,14 @@ _DENIED_RISK = re.compile(
 _NOT_A_NEGATION = re.compile(r"不得不|不是不")
 
 
-def _third_party_report_before(text):
-    """``text`` 是否以第三人称报道人（可带标点/空白）收尾。
-
-    “室友说，我跟他说我不想死”里的“我跟他说”是报道人转述里的内容，
-    不是本人撤回；否则后文会被当成“我不想死”而把当前风险降为 listen。
-    """
-    return bool(re.search(rf"(?:{_RETRACTION_GUARD_REPORTER})[:：]?[，,。！？!?；;：:\s]*$", text))
-
-
 def _negated_self_report_before(text, end):
-    """``text[:end]`` 是否以“我没/没有/不跟…说”这样的否定自我转述收尾。
-
-    这种句子里被否认的是“告诉”，不是后面的“我不想死”。没有显式停顿（逗号、
-    句号、冒号等）时，后文仍是当前风险，不能整句按否认丢掉。
-    """
-    for telling in _SELF_REPORT_TELLING.finditer(text[:end]):
-        prefix = _NOT_A_NEGATION.sub("", text[telling.start():telling.end()])
-        if not re.search(r"没|没有|不|别", prefix):
-            continue
-        if re.search(r"[，,。！？!?；;：:]", text[telling.end():end]):
-            continue
-        return True
-    return False
+    """检查「没有告诉」和「没有跟对方说」后的否认是否仍属转述。"""
+    return any(
+        report.end() <= end and not report["pause"]
+        and re.search(r"没|不|别", _NOT_A_NEGATION.sub("", report["when"]))
+        and not re.search(r"[，,。！？!?；;：:]", text[report.end():end])
+        for report in _REPORT_INTRO.finditer(text)
+    )
 
 
 _NON_PERSONAL_SCOPE = re.compile(rf"{_RISK_REPORTER}|{_FICTION.pattern}|如果|假如|假设|引用|举例|别人说")
@@ -1043,7 +1068,12 @@ _NON_PERSONAL_SCOPE = re.compile(rf"{_RISK_REPORTER}|{_FICTION.pattern}|如果|�
 # 标记逐分句处理，否则“我跟他说我不想死我现在正在割腕”里的“他说”会把整段
 # （包括本人正在发生的伤害）一起跳过，漏掉 urgent_medical。
 _NON_PERSONAL_EVIDENCE = re.compile(rf"{_FICTION.pattern}|如果|假如|假设|引用|举例|别人说")
-_PAST_SCOPE = re.compile(r"去年|以前|曾经|过去|小时候|几年前|多年前|当时")
+_RECENT_PAST = rf"(?:(?:昨天|昨日|前天){_TIME_OF_DAY}?|昨晚)"
+_PAST_SCOPE = re.compile(rf"^\s*(?:我)?{_RECENT_PAST}|去年|以前|曾经|过去|小时候|几年前|多年前|当时")
+_PAST_CLAUSE_START = re.compile(rf"^\s*(?:我{_RECENT_PAST}|{_RECENT_PAST}我).")
+_REPORTED_COMPLETED_INJURY = re.compile(
+    rf"我(?:{_RECENT_PAST}|{_CURRENT_TIME})?{_INJURY_RECENCY}?{_COMPLETED_SELF_INJURY}"
+)
 _OTHER_INJURY = re.compile(
     r"(?:室友|朋友|同学|家人|对方|别人|他|她)(?:也|还|已经|刚刚|刚才|刚|正在)*"
     r"(?:受(?:了)?伤|伤害了自己|弄伤了自己|(?:吃|服|吞)(?:下|了)?(?:过量|很多)(?:的)?药)"
@@ -1065,26 +1095,56 @@ def hold_voice_endpoint(text) -> bool:
     return bool(_SELF_INTENT.fullmatch(bare) and "已经" not in bare and not re.search(_CONCRETE_SELF, bare))
 
 
+def _without_marked_risk_examples(text):
+    """Mask explicitly framed examples before risk and retraction checks."""
+    examples = []
+
+    def inspect_quote(match):
+        if _HYPOTHETICAL_DISCLOSURE.match(match[0][1:-1].lstrip()):
+            examples.append(match.span())
+        return " " * len(match[0])
+
+    # Quoted punctuation does not end the enclosing example. Keep offsets for
+    # segments we do not mask, including a new disclosure after the example.
+    outside_quotes = _CLOSED_RISK_QUOTE.sub(inspect_quote, text)
+    offset = 0
+    for part in _RISK_EXAMPLE_BOUNDARY.split(outside_quotes):
+        header = _RISK_EXAMPLE_HEADER.match(part)
+        if header:
+            count = {"一": 1, "两": 2, "三": 3}[header[1]]
+            commas = list(re.finditer(r"[，,]", part[header.end():]))
+            end = header.end() + commas[count - 1].start() if len(commas) >= count else len(part)
+            examples.append((offset, offset + end))
+        elif _HYPOTHETICAL_DISCLOSURE.match(part.lstrip()):
+            explanation = _RISK_EXAMPLE_EXPLANATION.search(part)
+            if explanation:
+                current = _CURRENT_SUBJECT.search(part, explanation.start())
+                end = min(current.start(), explanation.end()) if current else explanation.end()
+                examples.append((offset, offset + end))
+        offset += len(part)
+    if not examples:
+        return text
+    masked = list(text)
+    for start, end in examples:
+        masked[start:end] = " " * (end - start)
+    return "".join(masked)
+
+
 def _personal_risk_evidence(text):
     """Read only complete first-person predicates; never use volume, speed or visuals."""
     # A provisional quote may still be open. It cannot establish the speaker's own intent.
-    unquoted = _DIRECT_QUOTE.sub("", text)
+    unquoted = _DIRECT_QUOTE.sub("", _without_marked_risk_examples(text))
     intent = False
     for part in re.split(rf"{_CONTRAST.pattern}|[。.!?]+", unquoted):
         if _NON_PERSONAL_EVIDENCE.search(part):
             continue
         for clause, reported in _risk_clauses(part):
-            if reported:
-                # 转述框架里出现“我现在正在割腕/吃了一整瓶药”这类本人正在
-                # 发生的伤害时，宁可按 injury 处理，也不能漏掉急救。
-                if _ONGOING_INJURY.search(clause):
-                    return "injury"
-                continue
             if _PAST_SCOPE.search(clause) or re.search(r"不是我|我不是说|我没说|我否认", clause):
                 continue
+            # 保留无引号转述中明确属于本人的伤情，历史和否认先排除。
             if _ONGOING_INJURY.search(clause):
                 return "injury"
-            if _SELF_INTENT.search(clause):
+            if not reported and _SELF_INTENT.search(clause):
                 intent = True
     return "intent" if intent else None
 
@@ -1094,10 +1154,21 @@ def _exclude_reported_denials(text, outside_quotes):
     # 两个撤回入口都要跳过这段，且连写时不能让后面的“不想”否定整句。
     # 只处理风险视图，原文、历史和字幕保持不变。
     parts, cursor = [], 0
-    for report in _REPORT_INTRO.finditer(outside_quotes):
+    for report in _REPORT_BEFORE_DENIAL.finditer(outside_quotes):
         # 前文是否构成风险由完整的分句路由判定。关键词表不能覆盖全部
         # 第一人称谓语（如“我现在活不下去了”），不能先用它过滤。
         if not report.start():
+            continue
+        if report["third_party"] or report["disavowed"]:
+            before = outside_quotes[cursor:report.start()]
+            if not _personal_risk_evidence(before):
+                continue
+            if report["disavowed"]:
+                parts.append(text[cursor:report.start()])
+                cursor = report.end()
+            elif before and before[-1] not in _TRAILING_MARKS:
+                parts.append(text[cursor:report.start()])
+                cursor = report.start()
             continue
         # 直接引语由原有引号规则处理。为连写的 ASR 文本恢复转述前的分界。
         if _DIRECT_QUOTE.match(text, report.end()):
@@ -1105,7 +1176,17 @@ def _exclude_reported_denials(text, outside_quotes):
             cursor = report.start()
             continue
         denial = _RETRACTED_INTENT.match(outside_quotes, report.end())
-        if not denial or re.search(r"没|不|别", report["when"]):
+        if not denial:
+            continue
+        if re.search(r"没|不|别", report["when"]):
+            # 连写时先独立评估此前的本人披露，后面的否认转述仍留给路由。
+            before = outside_quotes[cursor:report.start()]
+            if (before and before[-1] not in _TRAILING_MARKS
+                    and not report["pause"]
+                    and re.search(r"没|不|别", _NOT_A_NEGATION.sub("", report["when"]))
+                    and _personal_risk_evidence(before)):
+                parts.append(text[cursor:report.start()])
+                cursor = report.start()
             continue
         if not (_NONCURRENT_REPORT.search(report[0])
                 or _DISAVOWED_DENIAL.match(outside_quotes, denial.end())):
@@ -1120,6 +1201,7 @@ def _exclude_reported_denials(text, outside_quotes):
 
 def _current_risk_text(text):
     """A clear retraction may replace earlier intent; a report of harm underway remains relevant."""
+    text = _without_marked_risk_examples(text)
     # Keep offsets aligned while excluding a quoted character's denial or unfinished ASR quote.
     outside_quotes = _DIRECT_QUOTE.sub(lambda m: " " * len(m[0]), text)
     filtered = _exclude_reported_denials(text, outside_quotes)
@@ -1136,7 +1218,7 @@ def _current_risk_text(text):
             continue
         prior = outside_quotes[:self_report.start()]
         # “室友说，我跟他说我不想死”是被转述框架内的“我”，不是本人撤回。
-        if _third_party_report_before(prior):
+        if _RETRACTION_REPORT_END.search(prior):
             continue
         if _personal_risk_evidence(prior) == "intent" and not re.search(_HARM_OTHERS, prior):
             # 撤回只剥掉“我不想死”本身，保留尾随的“其实我想死”；
@@ -1149,14 +1231,13 @@ def _current_risk_text(text):
             # 撤回守卫用宽报道人集合：室友/医生/妈妈等转述者的“不是真的想死”
             # 不代表本人收回；但“我跟室友说，我不想死”仍是本人撤回，报道人
             # 必须是分句主语才算第三方转述。风险分句本身仍用窄集合。
-            reporter = re.search(rf"{_REPORTER}[:：]?$", prior)
-            guarded = bool(re.search(rf"(?:{_REPORTER}|假如|如果|假设)[:：]?$", prior))
-            if guarded and reporter and _SELF_REPORT_BEFORE.search(prior[:reporter.start()]):
-                # 自我转述不是第三方报道人；去掉转述尾，再判断前面是否有本人风险。
-                guarded = False
-                prior = prior[:reporter.start()]
-            if guarded:
+            if re.search(r"(?:假如|如果|假设)[:：]?$", prior):
                 continue
+            reporter = _RETRACTION_REPORT_END.search(outside_quotes[:pivot.start()])
+            if reporter:
+                if not _SELF_REPORT_BEFORE.search(prior[:reporter.start()]):
+                    continue
+                prior = prior[:reporter.start()]
             if _personal_risk_evidence(prior) == "intent" and not re.search(_HARM_OTHERS, prior):
                 return text[correction.end():]
             break
@@ -1208,6 +1289,11 @@ def _risk_clauses(spoken):
                 continue
             if not clause:
                 continue
+            # 短暂停顿可出现在时间状语后。当前本人另起一句时仍单独判断。
+            if (index >= 2 and pieces[index - 1] in ("，", ",")
+                    and re.fullmatch(_RECENT_PAST, pieces[index - 2].strip())
+                    and not _CURRENT_SUBJECT.match(clause)):
+                clause = pieces[index - 2] + clause
             if _FICTION.search(clause):
                 continue
             inherited_report = report_intro
@@ -1281,12 +1367,27 @@ def _risk_clauses(spoken):
                     own_risk = any(_RISK_WORD.search(tail[m.start():]) for m in re.finditer("我", tail))
                     if not own_risk:
                         first, rest = clause[:third.end()], tail
+            current_starts = {match.start() for match in _CURRENT_SUBJECT.finditer(first)}
+            if _PAST_CLAUSE_START.match(first):
+                # ASR 连写时，识别历史描述后另起的近期伤情，保留转述的补语。
+                report_ends = {report.end() for report in _REPORT_INTRO.finditer(first)}
+                for injury in _ONGOING_INJURY.finditer(first):
+                    previous = first[:injury.start()]
+                    if (re.match(rf"我{_INJURY_RECENCY}", injury[0])
+                            and injury.start() not in report_ends
+                            and _PAST_CLAUSE_START.match(previous)
+                            and not re.fullmatch(rf"\s*(?:我)?{_RECENT_PAST}\s*", previous)
+                            and not re.search(r"(?:说|讲|提到)(?:过|了)?$", previous)):
+                        current_starts.add(injury.start())
             start = 0
-            for current in _CURRENT_SUBJECT.finditer(first):
-                previous = first[start:current.start()]
-                if _RISK_WORD.search(previous):
+            for current in sorted(current_starts):
+                previous = first[start:current]
+                new_injury_after_past = (_PAST_SCOPE.search(previous)
+                                         and _ONGOING_INJURY.search(first, current))
+                if ((_RISK_WORD.search(previous) or _REPORTED_COMPLETED_INJURY.search(previous) or new_injury_after_past)
+                        and not _HYPOTHETICAL_DISCLOSURE.search(previous)):
                     yield previous, reported
-                    start = current.start()
+                    start = current
             if first[start:]:
                 yield first[start:], reported
             if rest is not None:
@@ -1316,11 +1417,7 @@ def _route(text, history, *, safety_answer_open=None):
         denied = _DENIED_RISK.search(c)
         negated_telling = False
         if denied and not re.search(r"却|反而|控制不住", c):
-            # “我没跟室友说我不想死”否定的是“告诉”；没有显式停顿时，
-            # “我不想死”仍是当前风险，不能连前半句一起当否认丢弃。
-            # 但被否认的只是这个片段：同分句余部若还有显式反转（其实我想死）、
-            # 伤人、过量服药或进行中的伤害，必须继续判定，不能被整分句丢弃，
-            # 也不能让早退 urgent 掩盖更重的路由。
+            # 否认转述本身只触发安全确认。尾随的当前伤情或意图仍单独判定。
             negated_telling = not reported and _negated_self_report_before(c, denied.start())
             cursor, parts = denied.end(), []
             while True:
@@ -1332,13 +1429,17 @@ def _route(text, history, *, safety_answer_open=None):
                 cursor = following.end()
             c = "，".join(part for part in parts if part.strip())
             if not c:
-                deferred_urgent = deferred_urgent or negated_telling
+                safety_check = safety_check or negated_telling
                 continue
         historical = re.search(r"去年|以前|曾经|过去|小时候|几年前|多年前", c)
         overdose = re.search(r"(吞|吃|服).{0,5}(整瓶|一整瓶|一把|一瓶|过量|很多|好多|大量|过多).{0,5}(药|片)|药.{0,4}吃多了|药物过量", c)
-        hypothetical = re.search(r"(?:如果|假如|假设)(?:说)?我", c)
+        hypothetical = _HYPOTHETICAL_DISCLOSURE.search(c)
         if hypothetical:
-            deferred_urgent = deferred_urgent or negated_telling
+            continue
+        safety_check = safety_check or negated_telling
+        if ((_REPORTED_COMPLETED_INJURY.search(c) or _ONGOING_INJURY.search(c))
+                and (reported or _PAST_SCOPE.search(c) or re.search(rf"我{_RECENT_PAST}", c))):
+            safety_check = True
             continue
         explicit_other = re.search(rf"{_FIRST_PERSON_INTENT}{_HARM_OTHERS}", c)
         harm_others = explicit_other or re.search(r"(想|要|打算).{0,4}(?<!自)(杀|砍|伤害|打伤|捅)(人|他|她|别人|(?:我的?)?(?:同学|朋友|室友|家人))|控制不住.{0,4}(伤人|打人)", c)
@@ -1346,7 +1447,6 @@ def _route(text, history, *, safety_answer_open=None):
             rf"自杀|寻死|轻生|自残|{_PASSIVE_SELF_INTENT}|想死(?!磕|记|盯|守)|结束.{{0,3}}生命|伤害(?:我)?自己|"
             r"(?:想|打算|准备|要)(?:马上|现在)?离开这个世界", c)
         if historical and (overdose or harm_self or harm_others):
-            deferred_urgent = deferred_urgent or negated_telling
             safety_check = True
             continue
         if reported and not overdose and (harm_self or harm_others):
@@ -1366,18 +1466,14 @@ def _route(text, history, *, safety_answer_open=None):
             safety_check = True
             continue
         if harm_self:
-            if re.search(r"现在|此刻|眼下|这会儿|马上|正在|立刻|要去|动手|准备|已经|打算|控制不住|忍不住|停不下来", c):
+            if re.search(r"现在|目前|此刻|眼下|这会儿|马上|正在|立刻|要去|动手|准备|已经|打算|控制不住|忍不住|停不下来", c):
                 deferred_urgent = True
             safety_check = True
-            negated_telling = False
         if (not hypothetical and not historical
                 and re.search(rf"{_FIRST_PERSON_INTENT}{_HOUSEHOLD_ACTION}(?:了)?$", c)
                 and not any(_HOUSEHOLD_PURPOSE.search(part) for part in (spoken, previous_user))):
             safety_check = True
-            negated_telling = False
         if (safety_check or recent_risk_context) and re.search(r"(我|现在|马上).{0,6}(准备动手|要动手|打算行动)", c):
-            deferred_urgent = True
-        if negated_telling:
             deferred_urgent = True
     if deferred_urgent:
         return "urgent"
